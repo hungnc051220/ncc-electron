@@ -1,0 +1,1000 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VNPay SmartPOS Preview</title>
+<!--
+  UI PREVIEW ONLY (không phải mã ứng dụng). Mô phỏng giao diện "VNPay SmartPOS" cho app POS Electron NCC
+  theo ngôn ngữ thị giác của QrCodeDialog.tsx / Actions.tsx / SettingPos.tsx (antd 6, Tailwind 4, primary #464FB4, Inter).
+  Không có mã QR nào trên Electron: khách quét QR hoặc quẹt/chạm thẻ trực tiếp trên máy SmartPOS.
+  Mở trực tiếp: file:///D:/Projects/ncc-admin-app-new/docs/previews/vnpay-smartpos-preview.html
+  Tham số: ?state=<id> mở thẳng một trạng thái; &bare=1 ẩn thanh chọn trạng thái (dùng cho chụp màn hình 1366x768).
+-->
+<style>
+@font-face {
+  font-family: "InterLocal";
+  src: local("Inter"), url("../../src/renderer/src/assets/fonts/Inter-VariableFont_opsz,wght.ttf") format("truetype");
+  font-weight: 100 900;
+}
+:root {
+  --primary: #464fb4;
+  --primary-hover: #6670c2;
+  --primary-bg: #eef0fa;
+  --goku: #f5f5f5;
+  --trunks: #595d62;
+  --whis: #3448f0;
+  --chichi: #ff4e64;
+  --text: rgba(0, 0, 0, 0.88);
+  --text-2: rgba(0, 0, 0, 0.65);
+  --text-3: rgba(0, 0, 0, 0.45);
+  --border: #d9d9d9;
+  --border-2: #e5e7eb;
+  /* semantics */
+  --blue: #1677ff; --blue-bg: #e6f4ff; --blue-bd: #91caff; --blue-tx: #0958d9;
+  --green: #389e0d; --green-bg: #f6ffed; --green-bd: #b7eb8f; --green-tx: #237804;
+  --red: #f5222d; --red-bg: #fff1f0; --red-bd: #ffa39e; --red-tx: #cf1322;
+  --amber: #d46b08; --amber-bg: #fff7e6; --amber-bd: #ffd591; --amber-tx: #ad4e00;
+  --purple: #722ed1; --purple-bg: #f9f0ff; --purple-bd: #d3adf7; --purple-tx: #531dab;
+  --slate: #475569; --slate-bg: #f1f5f9; --slate-bd: #cbd5e1; --slate-tx: #334155;
+  --gray: #8c8c8c; --gray-bg: #fafafa; --gray-bd: #d9d9d9; --gray-tx: #434343;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: "InterLocal", Inter, system-ui, "Segoe UI", sans-serif;
+  color: var(--text);
+  background: #e9ebf3;
+  font-size: 14px;
+  line-height: 1.5715;
+  -webkit-font-smoothing: antialiased;
+}
+button { font-family: inherit; }
+.tabular { font-variant-numeric: tabular-nums; }
+.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+
+/* ---------- Preview shell ---------- */
+#shell { display: flex; height: 100vh; }
+#switcher {
+  width: 300px; flex: none; overflow-y: auto; background: #fff; border-right: 1px solid var(--border-2);
+  padding: 16px 12px 24px;
+}
+#switcher h1 { font-size: 16px; margin: 0 0 2px; }
+#switcher .sub { color: var(--text-3); font-size: 12px; margin: 0 0 12px; }
+#switcher .grp { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--text-3); margin: 14px 6px 4px; }
+#switcher a {
+  display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 6px; color: var(--text);
+  text-decoration: none; font-size: 13px;
+}
+#switcher a:hover { background: var(--goku); }
+#switcher a.active { background: var(--primary-bg); color: var(--primary); font-weight: 600; }
+#switcher a .n { color: var(--text-3); font-size: 11px; width: 18px; flex: none; }
+#switcher .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; align-self: center; }
+#note {
+  margin: 4px 0 8px; padding: 12px; border-radius: 8px; background: #fffbe6; border: 1px solid #ffe58f;
+  font-size: 12.5px; color: #614700;
+}
+#note b { display: block; margin-bottom: 4px; color: #3d2c00; }
+#note ul { margin: 6px 0 0; padding-left: 18px; }
+#viewport { flex: 1; overflow: auto; display: flex; align-items: flex-start; justify-content: center; padding: 16px; }
+#frame-wrap { flex: none; }
+#frame {
+  width: 1366px; height: 768px; position: relative; overflow: hidden; transform-origin: top left;
+  box-shadow: 0 10px 40px rgba(15, 23, 42, .18); background: #fff;
+}
+body.bare #switcher { display: none; }
+body.bare #viewport { padding: 0; overflow: hidden; }
+body.bare #frame { box-shadow: none; }
+
+/* ---------- antd-like primitives ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 15px;
+  font-size: 14px; border-radius: 6px; border: 1px solid var(--border); background: #fff; color: var(--text);
+  cursor: pointer; white-space: nowrap; transition: all .2s; box-shadow: 0 2px 0 rgba(0, 0, 0, .02);
+}
+.btn:hover:not([disabled]) { color: var(--primary-hover); border-color: var(--primary-hover); }
+.btn.lg { height: 40px; padding: 0 15px; font-size: 16px; border-radius: 8px; }
+.btn.block { width: 100%; }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 2px 0 rgba(70, 79, 180, .1); }
+.btn.primary:hover:not([disabled]) { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; }
+.btn.danger { color: #ff4d4f; border-color: #ff4d4f; }
+.btn.danger:hover:not([disabled]) { color: #ff7875; border-color: #ff7875; }
+.btn.danger.primary { background: #ff4d4f; color: #fff; }
+.btn[disabled] { cursor: not-allowed; color: rgba(0, 0, 0, .25); background: rgba(0, 0, 0, .04); border-color: var(--border); box-shadow: none; }
+.btn.loading { opacity: .65; cursor: default; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.pulse { animation: pulse 1.6s ease-in-out infinite; }
+
+.tag {
+  display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; font-size: 12px; line-height: 20px;
+  border-radius: 4px; border: 1px solid var(--gray-bd); background: var(--gray-bg); color: var(--gray-tx); white-space: nowrap;
+}
+.tag.filled { border-color: transparent; }
+.tag svg { width: 13px; height: 13px; }
+.tag.blue { background: var(--blue-bg); border-color: var(--blue-bd); color: var(--blue-tx); }
+.tag.green { background: var(--green-bg); border-color: var(--green-bd); color: var(--green-tx); }
+.tag.red { background: var(--red-bg); border-color: var(--red-bd); color: var(--red-tx); }
+.tag.amber { background: var(--amber-bg); border-color: var(--amber-bd); color: var(--amber-tx); }
+.tag.purple { background: var(--purple-bg); border-color: var(--purple-bd); color: var(--purple-tx); }
+.tag.slate { background: var(--slate-bg); border-color: var(--slate-bd); color: var(--slate-tx); }
+.tag.b { font-weight: 600; }
+
+.alert { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border-radius: 8px; border: 1px solid; font-size: 14px; }
+.alert svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+.alert .t { font-weight: 600; }
+.alert .d { color: var(--text-2); font-size: 13px; }
+.alert.info { background: var(--blue-bg); border-color: var(--blue-bd); } .alert.info svg { color: var(--blue); }
+.alert.warning { background: #fffbe6; border-color: #ffe58f; } .alert.warning svg { color: #faad14; }
+.alert.error { background: var(--red-bg); border-color: var(--red-bd); } .alert.error svg { color: #ff4d4f; }
+
+.checkbox { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; line-height: 22px; white-space: nowrap; }
+.checkbox .box {
+  width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--border); background: #fff; position: relative; flex: none;
+}
+.checkbox.checked .box { background: var(--primary); border-color: var(--primary); }
+.checkbox.checked .box::after {
+  content: ""; position: absolute; left: 4.5px; top: 1.5px; width: 5px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.checkbox.disabled { color: rgba(0, 0, 0, .25); cursor: not-allowed; }
+.checkbox.disabled .box { background: rgba(0, 0, 0, .04); border-color: var(--border); }
+
+.tooltip {
+  position: absolute; z-index: 30; background: rgba(0, 0, 0, .85); color: #fff; font-size: 13px; line-height: 1.45;
+  padding: 6px 10px; border-radius: 6px; box-shadow: 0 6px 16px rgba(0, 0, 0, .12); max-width: 280px;
+}
+.tooltip::after { content: ""; position: absolute; left: 22px; bottom: -5px; border: 6px solid transparent; border-bottom: 0; border-top-color: rgba(0, 0, 0, .85); }
+
+/* ---------- Modal ---------- */
+.mask { position: absolute; inset: 0; background: rgba(0, 0, 0, .45); backdrop-filter: blur(4px); z-index: 10; }
+.mask.light { background: rgba(0, 0, 0, .25); backdrop-filter: none; z-index: 20; }
+.modal-pos { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 11; pointer-events: none; }
+.modal-pos.top { z-index: 21; }
+.modal {
+  pointer-events: auto; background: #fff; border-radius: 8px; padding: 20px 24px; width: 880px; position: relative;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .08), 0 3px 6px -4px rgba(0, 0, 0, .12), 0 9px 28px 8px rgba(0, 0, 0, .05);
+}
+.modal-title { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; line-height: 1.5; margin-bottom: 8px; padding-right: 32px; }
+.modal-close { position: absolute; top: 17px; right: 17px; width: 22px; height: 22px; color: var(--text-3); border: 0; background: none; cursor: pointer; padding: 0; }
+.modal-close svg { width: 18px; height: 18px; }
+
+/* confirm dialog (Modal.confirm) */
+.confirm { width: 460px; padding: 22px 24px 20px; }
+.confirm .row { display: flex; gap: 14px; }
+.confirm .ic { width: 24px; height: 24px; flex: none; margin-top: 1px; }
+.confirm .ttl { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+.confirm .body { color: var(--text); font-size: 14px; }
+.confirm .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.confirm ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-2); }
+.confirm li { margin: 3px 0; }
+
+/* ---------- SmartPOS modal content (mirrors QrCodeDialog grid) ---------- */
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; padding-top: 8px; align-items: stretch; }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.card-goku { background: var(--goku); border-radius: 12px; padding: 16px; }
+.sec-title { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 0 0 12px; color: #000; }
+.sec-title svg { width: 18px; height: 18px; color: var(--primary); }
+.info-row { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; font-size: 14px; margin-top: 6px; }
+.info-row:first-of-type { margin-top: 0; }
+.info-row .l { color: var(--trunks); }
+.info-row .v { font-weight: 600; color: #000; }
+.pay-card { border: 1px solid var(--border-2); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+.pay-card .inner { padding: 16px 16px 12px; }
+.money-row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; margin-top: 8px; }
+.money-row .l { color: var(--trunks); }
+.money-row .v { font-weight: 600; }
+.total-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-top: 1px solid rgba(70, 79, 180, .15); background: rgba(70, 79, 180, .05); }
+.total-row .l { font-weight: 600; color: #000; }
+.total-row .v { font-size: 30px; font-weight: 700; color: var(--primary); line-height: 1.15; }
+
+.status {
+  display: flex; align-items: flex-start; gap: 12px; border-radius: 12px; padding: 12px 16px; border: 1px solid;
+}
+.status .ic { width: 34px; height: 34px; flex: none; }
+.status .ic svg { width: 34px; height: 34px; }
+.status .tt { font-weight: 600; font-size: 15px; }
+.status .ds { font-size: 13px; color: var(--trunks); margin-top: 1px; }
+.status .tm { margin-left: auto; text-align: right; flex: none; }
+.status .tm .k { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
+.status .tm .t { background: #fff; border-radius: 8px; padding: 2px 10px; font-size: 18px; font-weight: 700; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); display: inline-block; }
+.status ol { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--text); }
+.status ol li { margin: 2px 0; }
+.st-blue { background: var(--blue-bg); border-color: var(--blue-bd); } .st-blue .ic, .st-blue .tt { color: var(--blue-tx); } .st-blue .tm .t { color: var(--blue-tx); }
+.st-green { background: var(--green-bg); border-color: var(--green-bd); } .st-green .ic, .st-green .tt { color: var(--green-tx); }
+.st-red { background: var(--red-bg); border-color: var(--red-bd); } .st-red .ic, .st-red .tt { color: var(--red-tx); }
+.st-amber { background: var(--amber-bg); border-color: var(--amber-bd); } .st-amber .ic, .st-amber .tt { color: var(--amber-tx); } .st-amber .tm .t { color: var(--amber-tx); }
+.st-purple { background: var(--purple-bg); border-color: var(--purple-bd); } .st-purple .ic, .st-purple .tt { color: var(--purple-tx); }
+.st-slate { background: var(--slate-bg); border-color: var(--slate-bd); } .st-slate .ic, .st-slate .tt { color: var(--slate-tx); }
+.st-gray { background: var(--gray-bg); border-color: var(--gray-bd); } .st-gray .ic, .st-gray .tt { color: var(--gray-tx); }
+.st-stale { opacity: .6; filter: grayscale(.6); }
+
+.banner {
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; margin: 6px 0 4px;
+  background: #334155; color: #fff;
+}
+.banner svg { width: 22px; height: 22px; flex: none; }
+.banner .t { font-weight: 600; }
+.banner .d { font-size: 13px; color: #cbd5e1; }
+.banner .r { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; color: #e2e8f0; white-space: nowrap; }
+.banner .r svg { width: 16px; height: 16px; }
+
+aside.spos { display: flex; flex-direction: column; align-items: center; border: 1px solid var(--border-2); border-radius: 12px; padding: 16px; }
+.brand { display: inline-flex; align-items: center; gap: 8px; height: 28px; }
+.brand .vn { font-weight: 900; font-size: 22px; letter-spacing: -.5px; font-family: Georgia, "Times New Roman", serif; line-height: 1; }
+.brand .vn i { font-style: normal; color: #ed1c24; } .brand .vn b { color: #005baa; }
+.brand .sp { font-size: 12px; font-weight: 700; color: #fff; background: #005baa; padding: 2px 7px; border-radius: 4px; letter-spacing: .02em; }
+
+.device {
+  margin-top: 14px; width: 150px; height: 214px; border-radius: 22px; background: linear-gradient(160deg, #2b3445, #161b26);
+  padding: 12px 10px 34px; position: relative; box-shadow: 0 10px 24px rgba(15, 23, 42, .22), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.device::before { content: ""; position: absolute; top: -6px; left: 30px; right: 30px; height: 8px; border-radius: 4px 4px 0 0; background: #0f131b; }
+.device::after { content: ""; position: absolute; bottom: 13px; left: 50%; width: 34px; height: 6px; margin-left: -17px; border-radius: 3px; background: #4b5563; }
+.dscreen {
+  height: 100%; border-radius: 12px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 8px; gap: 6px; font-size: 11px; line-height: 1.3; color: #1f2937; overflow: hidden;
+}
+.dscreen .mini-vn { font-family: Georgia, serif; font-weight: 900; font-size: 13px; } .dscreen .mini-vn i { color: #ed1c24; font-style: normal; } .dscreen .mini-vn b { color: #005baa; }
+.dscreen .amt { font-size: 15px; font-weight: 800; color: #005baa; }
+.dscreen svg { width: 30px; height: 30px; }
+.dscreen .opts { display: flex; gap: 8px; }
+.dscreen .opt { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 10px; }
+.dscreen .opt svg { width: 18px; height: 18px; color: #005baa; }
+.dscreen.ok { background: #f6ffed; } .dscreen.ok svg { color: #389e0d; }
+.dscreen.bad { background: #fff1f0; } .dscreen.bad svg { color: #cf1322; }
+.dscreen.unk { background: #fff7e6; } .dscreen.unk svg { color: #d46b08; }
+.dscreen.off { background: #e5e7eb; color: #6b7280; } .dscreen.off svg { color: #9ca3af; }
+
+.kv { width: 100%; margin-top: 14px; border-top: 1px dashed var(--border-2); padding-top: 10px; font-size: 13px; }
+.kv .r { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin: 4px 0; }
+.kv .r .k { color: var(--trunks); }
+.kv .r .v { font-weight: 600; text-align: right; }
+.actions { margin-top: auto; padding-top: 14px; width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.actions .hint { font-size: 12px; color: var(--text-3); text-align: center; }
+
+/* ---------- Notification (antd notification) ---------- */
+.notif {
+  position: absolute; top: 24px; right: 24px; width: 384px; z-index: 40; background: #fff; border-radius: 8px; padding: 18px 20px 16px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .08), 0 3px 6px -4px rgba(0, 0, 0, .12), 0 9px 28px 8px rgba(0, 0, 0, .05);
+  display: flex; gap: 12px;
+}
+.notif .ic { width: 24px; height: 24px; flex: none; color: #52c41a; }
+.notif .t { font-weight: 600; font-size: 16px; margin-bottom: 4px; }
+.notif .d { font-size: 14px; color: var(--text-2); }
+.notif .x { margin-left: auto; color: var(--text-3); width: 16px; height: 16px; flex: none; }
+
+
+/* SmartPOS method picker (antd Segmented-like) */
+.seg { display: inline-flex; gap: 2px; padding: 2px; margin: 3px 0 2px 24px; border-radius: 8px; background: rgba(0, 0, 0, .06); width: max-content; }
+.seg.req { box-shadow: 0 0 0 1.5px #faad14; }
+.seg-it { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 6px; font-size: 13px; color: var(--text-2); cursor: pointer; white-space: nowrap; }
+.seg-it svg { width: 15px; height: 15px; }
+.seg-it.on { background: #fff; color: var(--primary); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .08), 0 0 0 1px var(--primary); }
+.tooltip.tip-right::after { left: auto; right: 40px; }
+.inve.disabled { background: rgba(0, 0, 0, .06); color: rgba(0, 0, 0, .25); cursor: not-allowed; }
+.inve.disabled svg path { fill: rgba(0, 0, 0, .25); }
+.ftile { border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 12px; padding: 9px 14px; min-width: 0; }
+.ftile .k { font-size: 12px; color: var(--text-3); margin-bottom: 2px; }
+.ftile .v { font-weight: 600; font-size: 15px; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lock-note { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: var(--text-3); }
+.lock-note svg { width: 14px; height: 14px; flex: none; }
+.fitem { margin-bottom: 16px; }
+.flabel { margin-bottom: 6px; font-size: 14px; }
+.flabel .req { color: #ff4d4f; margin-right: 4px; }
+.fhelp { font-size: 12px; color: var(--text-3); margin-top: 4px; }
+.inp { height: 32px; border: 1px solid var(--border); border-radius: 6px; padding: 0 11px; display: flex; align-items: center; justify-content: space-between; background: #fff; font-size: 14px; }
+.inp .ph { color: rgba(0, 0, 0, .3); }
+.inp .chev { width: 14px; height: 14px; color: var(--text-3); }
+.switch { width: 44px; height: 22px; border-radius: 11px; background: rgba(0, 0, 0, .25); position: relative; display: inline-block; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0, 35, 11, .2); }
+.switch.on { background: var(--primary); } .switch.on::after { left: 24px; }
+.notif-stack { position: absolute; top: 24px; right: 24px; z-index: 40; display: flex; flex-direction: column; gap: 16px; }
+.notif-stack .notif { position: static; }
+.notif .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.notif.purple .ic { color: #722ed1; }
+
+/* ---------- POS plan screening background ---------- */
+.pos-page { position: absolute; inset: 0; background: #e8f5ef; padding: 10px 10px 0; display: flex; flex-direction: column; gap: 8px; }
+.pos-head {
+  background: linear-gradient(180deg, #f3fbf7, #e9f6f0); border: 1px solid #d5ece1; border-radius: 14px; height: 108px; position: relative;
+  display: flex; align-items: center; justify-content: center; flex-direction: column;
+}
+.pos-badge { position: absolute; top: -2px; left: 50%; transform: translateX(-50%); background: #075985; color: #fff; font-weight: 700; padding: 4px 22px; border-radius: 999px; font-size: 16px; }
+.pos-counts { position: absolute; left: 14px; top: 10px; display: flex; flex-direction: column; gap: 5px; }
+.pos-counts span { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: #fff; border: 1px solid; }
+.pos-time { color: #0f766e; font-weight: 700; letter-spacing: .1em; margin-top: 14px; }
+.pos-film { font-size: 20px; font-weight: 800; color: #111; }
+.pos-right { position: absolute; right: 14px; top: 34px; display: flex; gap: 8px; align-items: center; }
+.pos-right .pill { padding: 5px 12px; border-radius: 10px; font-weight: 600; font-size: 14px; }
+.pos-map { flex: 1; background: rgba(255, 255, 255, .55); border: 1px solid #dfe9e4; border-radius: 14px; padding: 8px 18px; display: flex; flex-direction: column; align-items: center; min-height: 0; }
+.pos-map .screen { color: var(--trunks); font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+.seats { display: grid; grid-template-columns: 18px repeat(24, 30px) 18px; gap: 4px 4px; font-size: 10px; }
+.seats .rl { color: var(--trunks); display: flex; align-items: center; justify-content: center; font-size: 12px; }
+.seat { height: 22px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-weight: 600; color: #334155; background: #b9dcea; }
+.seat.vip { background: #fcd116; }
+.seat.sold { background: #5b6068; color: #fff; }
+.seat.sel { background: #2f3fe0; color: #fff; }
+.seat.inv { background: #f5333f; color: #fff; }
+.legend { display: flex; gap: 16px; margin-top: 8px; font-size: 12px; color: #374151; font-weight: 600; }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.pos-foot { height: 150px; background: #ecfdf5; display: flex; align-items: center; gap: 18px; padding: 0 18px; margin: 0 -10px; border-top: 1px solid #d1fae5; position: relative; }
+.desc { background: #fff; border-radius: 6px; padding: 10px 16px; display: grid; grid-template-columns: auto auto auto auto; gap: 6px 14px; font-size: 13px; width: 340px; }
+.desc .k { color: var(--text-2); } .desc .v { font-weight: 600; text-align: right; }
+.desc .v.p { color: var(--whis); }
+.pay-opts { display: flex; gap: 18px; position: relative; }
+.pay-opts .colx { display: flex; flex-direction: column; gap: 3px; }
+.spos-opt { border-left: 1px dashed #a7f3d0; padding-left: 16px; }
+.spos-opt .term { font-size: 12px; margin-left: 24px; color: var(--text-3); }
+.inve { width: 96px; height: 72px; border-radius: 8px; background: var(--primary); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-weight: 700; font-size: 16px; border: 0; }
+.inve svg { width: 28px; height: 28px; }
+.inve.loading { background: #8d93d2; }
+.inve.loading span { font-size: 12px; font-weight: 600; }
+.annot {
+  position: absolute; z-index: 25; background: #fff; border: 1.5px dashed #8c8c8c; border-radius: 10px; padding: 10px 12px; font-size: 12.5px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .08); width: 330px;
+}
+.annot .h { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--text-3); margin-bottom: 6px; }
+.annot .it { display: flex; gap: 8px; margin: 6px 0; }
+.annot .it .q { background: rgba(0, 0, 0, .85); color: #fff; border-radius: 5px; padding: 3px 8px; font-size: 12px; }
+.annot .it .w { color: var(--text-3); flex: none; width: 92px; font-size: 11.5px; }
+.ring { outline: 3px solid rgba(70, 79, 180, .45); outline-offset: 4px; border-radius: 8px; }
+
+/* ---------- Settings background ---------- */
+.app-header { height: 52px; background: #fff; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; gap: 28px; padding: 0 20px; }
+.app-header .logo { font-weight: 800; color: var(--primary); font-size: 18px; letter-spacing: .02em; }
+.app-header .nav { display: flex; gap: 22px; color: var(--text-2); font-size: 14px; }
+.app-header .user { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; }
+.app-header .user i { width: 28px; height: 28px; border-radius: 50%; background: var(--primary-bg); display: inline-block; }
+.set-wrap { position: absolute; top: 52px; left: 0; right: 0; bottom: 0; display: flex; background: #fff; }
+.set-menu { width: 230px; border-right: 1px solid #f0f0f0; padding: 12px 8px; }
+.set-menu div { padding: 9px 16px; border-radius: 8px; font-size: 14px; margin-bottom: 4px; color: var(--text); }
+.set-menu div.on { background: var(--primary-bg); color: var(--primary); font-weight: 500; }
+.set-body { flex: 1; padding: 14px 24px; overflow: hidden; }
+.crumb { font-size: 13px; color: var(--text-3); margin-bottom: 8px; }
+.h3 { font-size: 24px; font-weight: 600; margin: 0 0 4px; }
+.secondary { color: var(--text-3); }
+.acard { border: 1px solid #f0f0f0; border-radius: 8px; padding: 20px 24px; background: #fff; }
+.avatar { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; background: #f1f5f9; color: #475569; }
+.avatar svg { width: 26px; height: 26px; }
+.h4 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+.tile { border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 16px; padding: 14px 16px; }
+.tile .k { font-size: 12px; text-transform: uppercase; letter-spacing: .16em; color: var(--text-3); margin-bottom: 6px; }
+.tile .v { font-size: 16px; font-weight: 600; color: #1e293b; }
+
+/* ---------- Customer display ---------- */
+.cust { position: absolute; inset: 0; background: radial-gradient(circle at 20% 10%, #eef0ff, #ffffff 55%), #fff; display: grid; grid-template-columns: 1fr 1.1fr; align-items: center; padding: 40px 70px; gap: 60px; }
+.cust .device { width: 250px; height: 360px; border-radius: 34px; padding: 18px 16px 54px; margin: 0 auto; }
+.cust .device::after { bottom: 22px; width: 60px; margin-left: -30px; height: 8px; }
+.cust .dscreen { font-size: 15px; gap: 10px; }
+.cust .dscreen .amt { font-size: 24px; }
+.cust .dscreen .mini-vn { font-size: 22px; }
+.cust .dscreen .opt { font-size: 13px; padding: 8px 10px; }
+.cust .dscreen .opt svg { width: 26px; height: 26px; }
+.cust h2 { font-size: 40px; line-height: 1.2; margin: 14px 0 10px; color: #111; }
+.cust .lead { font-size: 20px; color: var(--trunks); margin: 0 0 26px; }
+.cust .amount-box { border-radius: 16px; background: rgba(70, 79, 180, .06); border: 1px solid rgba(70, 79, 180, .18); padding: 18px 24px; }
+.cust .amount-box .k { font-size: 16px; color: var(--trunks); }
+.cust .amount-box .v { font-size: 56px; font-weight: 800; color: var(--primary); line-height: 1.1; }
+.cust .meta { margin-top: 18px; font-size: 16px; color: var(--trunks); display: flex; gap: 22px; flex-wrap: wrap; }
+.cust .meta b { color: #111; }
+.cust .arrow { font-size: 18px; color: var(--blue-tx); font-weight: 600; margin-top: 22px; display: flex; align-items: center; gap: 10px; }
+.cust .arrow svg { width: 26px; height: 26px; }
+.cust-tag { position: absolute; top: 16px; left: 20px; font-size: 12px; color: var(--text-3); letter-spacing: .1em; text-transform: uppercase; }
+
+/* ---------- Reconcile modal ---------- */
+.dl { display: grid; grid-template-columns: 200px 1fr; border: 1px solid var(--border-2); border-radius: 8px; overflow: hidden; font-size: 14px; margin-top: 12px; }
+.dl div { padding: 7px 12px; border-bottom: 1px solid var(--border-2); }
+.dl div:nth-child(odd) { background: #fafafa; color: var(--trunks); }
+.dl div:nth-child(even) { font-weight: 600; }
+.dl div:nth-last-child(-n+2) { border-bottom: 0; }
+</style>
+</head>
+<body>
+<div id="shell">
+  <nav id="switcher" aria-label="Chọn trạng thái">
+    <h1>VNPay SmartPOS · UI preview</h1>
+    <p class="sub">App POS Electron (1366×768). Bấm trạng thái bên dưới hoặc bấm nút trong màn hình để chuyển bước.</p>
+    <div id="note"></div>
+    <div id="nav"></div>
+  </nav>
+  <main id="viewport"><div id="frame-wrap"><div id="frame"><div id="app"></div><div id="overlay"></div></div></div></main>
+</div>
+
+<script>
+/* ---------------- Icons (lucide paths, stroke) ---------------- */
+const P = {
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  circleCheck: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  circleX: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+  circleHelp: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+  wifiOff: '<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  loader: '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+  searchCheck: '<path d="m8 11 2 2 4-4"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
+  receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/>',
+  card: '<rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/>',
+  phone: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+  scale: '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+  printer: '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+  call: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  refresh: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  send: '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
+  hourglass: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
+  monitor: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
+  tablet: '<rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><line x1="12" x2="12.01" y1="18" y2="18"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  contactless: '<path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/>',
+  arrowRight: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  pointer: '<path d="M22 14a8 8 0 0 1-8 8"/><path d="M18 11v-1a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v1"/><path d="M10 9.5V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v10"/><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>'
+};
+const ic = (name, cls = '', sw = 2) => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name]}</svg>`;
+const ticketSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#F5F5F5" d="M22 10V6C22 4.89 21.1 4 20 4H4C2.9 4 2.01 4.89 2.01 6V10C3.11 10 4 10.9 4 12C4 13.1 3.11 14 2 14V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V14C20.9 14 20 13.1 20 12C20 10.9 20.9 10 22 10ZM20 8.54C18.81 9.23 18 10.53 18 12C18 13.47 18.81 14.77 20 15.46V18H4V15.46C5.19 14.77 6 13.47 6 12C6 10.52 5.2 9.23 4.01 8.54L4 6H20V8.54ZM11 15H13V17H11V15ZM11 11H13V13H11V11ZM11 7H13V9H11V7Z"/></svg>';
+
+/* ---------------- Sample data ---------------- */
+const ORDER = { id: 412345, film: 'MINIONS & QUÁI VẬT (P)', seats: 'F12, F13', room: 'Phòng 1', time: '19:30 · 27/11/2026', amount: 180000, seatCount: 2 };
+const TERM = { code: 'SPOS-Q3', name: 'SmartPOS Quầy 3' };
+const money = (n) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n);
+
+/* ---------------- Building blocks ---------------- */
+const brand = () => `<span class="brand"><span class="vn"><i>VN</i><b>PAY</b></span><span class="sp">SmartPOS</span></span>`;
+
+const ticketCard = () => `
+  <section class="card-goku">
+    <p class="sec-title">${ic('ticket')}Thông tin vé</p>
+    <div class="info-row"><span class="l">Phim</span><span class="v">${ORDER.film}</span></div>
+    <div class="info-row"><span class="l">Ghế</span><span class="v" style="color:var(--whis)">${ORDER.seats}</span></div>
+    <div class="info-row"><span class="l">Phòng chiếu</span><span class="v">${ORDER.room}</span></div>
+    <div class="info-row"><span class="l">Suất chiếu</span><span class="v">${ORDER.time}</span></div>
+  </section>`;
+
+const payCard = () => `
+  <section class="pay-card">
+    <div class="inner">
+      <p class="sec-title" style="margin-bottom:4px">${ic('receipt')}Chi tiết thanh toán</p>
+      <div class="money-row"><span class="l">Tiền vé <span style="font-size:12px;color:#9ca3af">· ${ORDER.seatCount} ghế</span></span><span class="v tabular">${money(ORDER.amount)}</span></div>
+    </div>
+    <div class="total-row"><span class="l">Tổng thanh toán</span><span class="v tabular" data-testid="spos-amount">${money(ORDER.amount)}</span></div>
+  </section>`;
+
+const statusCard = ({ tone, icon, spin, title, desc, timerLabel, timer, extra = '', stale }) => `
+  <section class="status st-${tone} ${stale ? 'st-stale' : ''}">
+    <span class="ic">${ic(icon, spin ? 'spin' : '', 2)}</span>
+    <div style="min-width:0">
+      <div class="tt">${title}</div>
+      <div class="ds">${desc}</div>
+      ${extra}
+    </div>
+    ${timer ? `<div class="tm"><div class="k">${timerLabel || 'Đã chờ'}</div><span class="t mono tabular">${timer}</span></div>` : ''}
+  </section>`;
+
+const device = (screen, cls = '') => `<div class="device"><div class="dscreen ${cls}">${screen}</div></div>`;
+const miniVn = '<span class="mini-vn"><i>VN</i><b>PAY</b></span>';
+const SCREENS = {
+  connecting: `${miniVn}${ic('loader', 'spin')}<span>Đang nhận yêu cầu…</span>`,
+  pay: `${miniVn}<span class="amt">${money(ORDER.amount)}</span><div class="opts"><span class="opt">${ic('card')}Quẹt/cắm</span><span class="opt">${ic('contactless')}Chạm</span></div><span style="font-size:10px;color:#6b7280">Mời khách đưa thẻ</span>`,
+  payQr: `${miniVn}<span class="amt">${money(ORDER.amount)}</span><div class="opts"><span class="opt">${ic('phone')}Mã QR hiện<br/>trên máy này</span></div><span style="font-size:10px;color:#6b7280">Khách quét bằng app ngân hàng</span>`,
+  processing: `${miniVn}${ic('loader', 'spin')}<span><b>Đang xử lý thẻ…</b><br/>Vui lòng không rút thẻ</span>`,
+  cancelling: `${miniVn}${ic('hourglass', 'pulse')}<span>Đang hủy giao dịch…</span>`,
+  success: `${ic('circleCheck')}<b style="color:#237804;font-size:13px">Thành công</b><span class="amt" style="color:#237804">${money(ORDER.amount)}</span>`,
+  failed: `${ic('circleX')}<b style="color:#cf1322;font-size:13px">Không thành công</b><span>Mã 51</span>`,
+  unknown: `${ic('circleHelp')}<b style="color:#ad4e00;font-size:12px">Xem kết quả<br/>trên máy này</b>`,
+  idle: `${miniVn}<span style="color:#6b7280">Sẵn sàng</span>`,
+  offline: `${ic('wifiOff')}<span>?</span>`
+};
+
+const payTypeValue = (t) => {
+  if (t === 'card') return `<span class="tag blue b">${ic('card')}Thẻ</span>`;
+  return `<span class="tag blue b">${ic('phone')}QR</span>`;
+};
+
+const kv = ({ payType, txn, tag }) => `
+  <div class="kv">
+    ${tag ? `<div class="r"><span class="k">Trạng thái GD</span><span class="v">${tag}</span></div>` : ''}
+    <div class="r"><span class="k">Máy</span><span class="v" style="white-space:nowrap">${TERM.code} · ${TERM.name}</span></div>
+    <div class="r"><span class="k">Hình thức</span><span class="v">${payTypeValue(payType)}</span></div>
+    ${txn ? `<div class="r"><span class="k">Mã GD VNPay</span><span class="v mono">${txn}</span></div>` : ''}
+  </div>`;
+
+const btn = ({ label, icon, primary, danger, disabled, loading, goto, block = true, lg = true, extra = '' }) => {
+  const cls = ['btn', lg ? 'lg' : '', block ? 'block' : '', primary ? 'primary' : '', danger ? 'danger' : '', loading ? 'loading' : ''].join(' ');
+  const iconHtml = loading ? ic('loader', 'spin') : icon ? ic(icon) : '';
+  return `<button type="button" class="${cls}" ${disabled ? 'disabled' : ''} ${goto && !disabled && !loading ? `data-goto="${goto}"` : ''} ${extra}>${iconHtml}${label}</button>`;
+};
+
+const titleTag = (tone, text) => `<span class="tag ${tone} b">${text}</span>`;
+
+/** Màn chờ/kết quả SmartPOS: cùng khung 2 cột như QrCodeDialog để thu ngân quen mắt. */
+const sposModal = ({ tag, banner = '', status, screen, screenCls = '', payType = 'card', txn, actions, hint, closable = false, customer = false }) => `
+  <div class="mask"></div>
+  <div class="modal-pos"><div class="modal" role="dialog" aria-label="Thanh toán VNPay SmartPOS">
+    <div class="modal-title"><span>Thanh toán VNPay SmartPOS</span>
+      <span class="tag filled purple b">Đơn #${ORDER.id}</span>${tag || ''}</div>
+    ${closable ? `<button class="modal-close" data-goto="checkout-available" aria-label="Đóng">${ic('x')}</button>` : ''}
+    ${banner}
+    <div class="grid2">
+      <div class="col">${ticketCard()}${payCard()}${status}</div>
+      <aside class="spos">
+        ${brand()}
+        ${device(screen, screenCls)}
+        ${kv({ payType, txn, tag })}
+        ${customer ? '' : `<div class="actions">${actions}${hint ? `<div class="hint">${hint}</div>` : ''}</div>`}
+      </aside>
+    </div>
+  </div></div>`;
+
+const confirmDialog = ({ icon, color, title, body, foot, width }) => `
+  <div class="mask light"></div>
+  <div class="modal-pos top"><div class="modal confirm" style="${width ? `width:${width}px` : ''}" role="alertdialog">
+    <div class="row"><span class="ic" style="color:${color}">${ic(icon)}</span>
+      <div style="flex:1;min-width:0"><div class="ttl">${title}</div><div class="body">${body}</div></div></div>
+    <div class="foot">${foot}</div>
+  </div></div>`;
+
+/* ---------------- Backgrounds ---------------- */
+function seatGrid(withSelection = true) {
+  const rows = 'ABCDEFGHIJKLM'.split('');
+  let h = '';
+  rows.forEach((r, ri) => {
+    h += `<span class="rl">${r}</span>`;
+    for (let c = 0; c < 24; c++) {
+      const n = c < 12 ? 2 + c * 2 : 47 - (c - 12) * 2;
+      let cls = 'seat';
+      if (ri >= 4 && ri <= 11 && c >= 4 && c <= 19) cls += ' vip';
+      if ((ri === 1 && c < 4) || (ri === 6 && c >= 4 && c <= 9)) cls += ' sold';
+      if (ri === 0 && c < 4) cls += ' inv';
+      if (withSelection && ri === 5 && (c === 5 || c === 6)) cls += ' sel';
+      const label = ri === 5 && c === 5 ? 'F12' : ri === 5 && c === 6 ? 'F13' : r + n;
+      h += `<span class="${cls}">${label}</span>`;
+    }
+    h += `<span class="rl">${r}</span>`;
+  });
+  return h;
+}
+
+/** Màn bán vé (planScreening) với khu chọn phương thức thanh toán ở chân trang.
+ *  SmartPOS: thu ngân BẮT BUỘC chọn "Quét mã QR" hoặc "Thanh toán thẻ" (chỉ hiện hình thức máy hỗ trợ) trước khi In vé. */
+function posPage({ selected = 'smartpos', method = 'card', supported = ['qr', 'card'], sposDisabled = '', sending = false, ring = false, other = false } = {}) {
+  const cb = (label, on, dis) => `<span class="checkbox ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}"><span class="box"></span>${label}</span>`;
+  const sposChecked = selected === 'smartpos' && !sposDisabled && !other;
+  const needMethod = sposChecked && !method;
+  const film = other ? 'ZOOTOPIA 2 (P)' : ORDER.film;
+  const seg = (id, icon, label, goto) => supported.includes(id)
+    ? `<span class="seg-it ${method === id ? 'on' : ''}" ${goto ? `data-goto="${goto}"` : ''}>${ic(icon)}${label}</span>` : '';
+  const methodPicker = `
+    <div class="seg ${needMethod ? 'req' : ''}" role="radiogroup" aria-label="Hình thức thanh toán SmartPOS">
+      ${seg('qr', 'phone', 'Quét mã QR', 'checkout-qr-selected')}${seg('card', 'card', 'Thanh toán thẻ', 'checkout-available')}
+    </div>
+    <span class="term">${supported.length === 1 ? `${TERM.code} chỉ hỗ trợ QR` : `${TERM.code} · ${TERM.name}`}</span>`;
+  const inveGoto = method === 'qr' ? 'waiting-payment-qr' : 'waiting-device';
+  const inveDisabled = needMethod || other;
+  return `
+  <div class="pos-page">
+    <div class="pos-head">
+      <span class="pos-badge">M3</span>
+      <div class="pos-counts">
+        <span style="color:#be123c;border-color:#fecdd3">Ghế đã bán: ${other ? '37' : '10'}/402</span>
+        <span style="color:#b45309;border-color:#fde68a">Ghế HĐ: 24/402</span>
+        <span style="color:#be123c;border-color:#fecdd3">Ghế mời: 4/402</span>
+      </div>
+      <div class="pos-time">${other ? '21:15 • 27/11/2026' : '19:30 • 27/11/2026'}</div>
+      <div class="pos-film">${film}</div>
+      <div class="pos-right">
+        <span class="pill" style="background:#059669;color:#fff">Tầng 1</span>
+        <span class="pill" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa">${other ? 'Phòng 4' : ORDER.room}</span>
+        <span class="btn lg" style="font-weight:600">Đóng</span>
+      </div>
+    </div>
+    <div class="pos-map">
+      <div class="screen">— Màn hình —</div>
+      <div class="seats">${seatGrid(!other)}</div>
+      <div class="legend"><span><i style="background:#2f3fe0"></i>Đang chọn</span><span><i style="background:#5b6068"></i>Ghế đã bán</span><span><i style="background:#fcd116"></i>Ghế VIP</span><span><i style="background:#b9dcea"></i>Ghế thường</span><span><i style="background:#2e7d32"></i>Đang giữ chỗ</span><span><i style="background:#f5333f"></i>Ghế mời</span></div>
+    </div>
+    <div class="pos-foot">
+      <div style="display:flex;flex-direction:column;gap:8px">${cb('Hủy vé', false)}<span class="btn" disabled style="color:rgba(0,0,0,.25);background:rgba(0,0,0,.04)">Hủy vé</span></div>
+      <div class="desc">
+        <span class="k">Số vé:</span><span class="v">${other ? 0 : 2}</span><span class="k">Tiền vé:</span><span class="v">${money(other ? 0 : 180000)}</span>
+        <span class="k">Giảm giá:</span><span class="v" style="color:var(--primary)">Chọn giảm giá</span><span class="k">Thành tiền:</span><span class="v p">${money(other ? 0 : 180000)}</span>
+      </div>
+      <div style="font-size:13px">${cb('<span style="font-size:12px">Xuất hóa đơn</span>', false)}<div style="color:#64748b">Tiền vừa bán:</div><div style="font-weight:700;color:#047857">${money(other ? 180000 : 90000)}</div></div>
+      <div style="display:flex;flex-direction:column;gap:6px"><span class="btn" style="color:#389e0d;border-color:#b7eb8f">Giữ chỗ</span><span class="btn danger">Hủy giữ</span></div>
+      <div class="pay-opts ${ring ? 'ring' : ''}" id="pay-opts">
+        <div class="colx">
+          ${cb('Quẹt thẻ VIP', false)}
+          ${cb('Quét VietQR', selected === 'vietqr')}
+          ${cb('Quét VNPayQR', selected === 'vnpayqr')}
+        </div>
+        <div class="colx spos-opt" id="spos-opt">
+          ${cb('<b style="font-weight:600">VNPay SmartPOS</b>', sposChecked, !!sposDisabled)}
+          ${sposDisabled
+            ? `<span class="term" style="color:#bfbfbf">Không dùng được tại quầy này</span>`
+            : sposChecked ? methodPicker : `<span class="term">${TERM.code} · ${TERM.name}</span>`}
+        </div>
+        ${sposDisabled ? `<div class="tooltip" style="left:150px;bottom:80px;width:270px">${sposDisabled}</div>` : ''}
+      </div>
+      <div style="position:relative">
+        ${needMethod ? `<div class="tooltip tip-right" style="right:-6px;bottom:84px;width:200px">${supported.length === 1 ? 'Chọn Quét mã QR' : 'Chọn Quét mã QR hoặc Thanh toán thẻ'}</div>` : ''}
+        <button class="inve ${sending ? 'loading' : ''} ${inveDisabled ? 'disabled' : ''}" ${sending || inveDisabled ? '' : `data-goto="${inveGoto}"`}>${sending ? ic('loader', 'spin') + '<span>Đang gửi…</span>' : ticketSvg + 'In vé'}</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+const SPOS_LINK = {
+  enabled: { tag: `<span class="tag green b">${ic('check')}Đang bật</span>`, device: `<span class="mono">${TERM.code}</span> · ${TERM.name}`, merchant: 'NC***45', terminal: 'SQ***03', methods: ['qr', 'card'] },
+  unassigned: { tag: '<span class="tag b">Chưa gán</span>', device: '—', merchant: '—', terminal: '—', methods: [] },
+  disabled: { tag: `<span class="tag red b">${ic('ban')}Tắt</span>`, device: `<span class="mono">${TERM.code}</span> · ${TERM.name}`, merchant: 'NC***45', terminal: 'SQ***03', methods: ['qr', 'card'] }
+};
+const methodTags = (m) => m.length
+  ? m.map((x) => x === 'qr' ? `<span class="tag blue b">${ic('phone')}QR</span>` : `<span class="tag blue b">${ic('card')}Thẻ</span>`).join(' ')
+  : '<span style="color:var(--text-3)">—</span>';
+
+/** Màn Cài đặt > Cấu hình máy POS + thẻ "Liên kết SmartPOS" (dùng Payment Terminal sẵn có theo mã máy POS). */
+function settingsPage(variant) {
+  const admin = variant === 'admin' || variant === 'admin-edit';
+  const link = SPOS_LINK[admin ? 'enabled' : variant];
+  const posShortName = variant === 'unassigned' ? 'M11' : 'M3';
+  const posName = variant === 'unassigned' ? 'POS Machine 1' : 'Quầy 3';
+  const m11Alert = variant === 'unassigned'
+    ? `<div class="alert warning" style="margin-top:12px">${ic('alert')}<div><div class="t">Mã máy POS đang là giá trị mặc định M11</div><div class="d">Đặt đúng mã quầy (ví dụ M3) trong "Cập nhật cấu hình" để hệ thống tìm đúng liên kết SmartPOS. Khi chưa có liên kết, phương thức "VNPay SmartPOS" bị khóa ở màn bán vé.</div></div></div>`
+    : '';
+  const offAlert = variant === 'disabled'
+    ? `<div class="alert info" style="margin-top:12px;padding:6px 12px">${ic('info')}<div class="d" style="color:var(--text)">Liên kết đang tắt: phương thức "VNPay SmartPOS" bị khóa ở màn bán vé cho tới khi quản trị viên bật lại.</div></div>`
+    : '';
+  const ft = (k, v) => `<div class="ftile"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+  const lockText = admin
+    ? 'Chỉ quản trị viên thấy nút "Sửa liên kết". Thay đổi được lưu vào Payment Terminal trên hệ thống.'
+    : variant === 'unassigned'
+      ? `Chưa có Payment Terminal VNPay SmartPOS cho mã máy ${posShortName}. Liên kết do quản trị viên cấu hình trên hệ thống; thu ngân chỉ xem.`
+      : 'Liên kết do quản trị viên cấu hình trên hệ thống (backend); thu ngân chỉ xem. Mã Merchant/Terminal được che một phần.';
+  return `
+  <div class="app-header"><span class="logo">NCC POS</span><div class="nav"><span>Hệ thống</span><span>Quản lý danh sách</span><span>Bán vé</span><span>Báo cáo</span></div><div class="user">${admin ? 'Quản trị viên' : 'Thu ngân'} · Quầy 3 <i></i></div></div>
+  <div class="set-wrap">
+    <div class="set-menu"><div>Cài đặt chi nhánh</div><div class="on">Cấu hình máy POS</div><div>Cấu hình máy in</div><div>Cấu hình Endpoint</div><div>Màn hình TV</div><div>Cấu hình tài khoản</div></div>
+    <div class="set-body">
+      <div class="crumb">Hệ thống / Cài đặt / Cấu hình máy POS</div>
+      <h3 class="h3">Cấu hình máy POS</h3>
+      <p class="secondary" style="margin:0 0 12px">Thiết lập tên hiển thị và mã định danh cho máy POS đang sử dụng tại quầy.</p>
+      <div class="acard" style="padding:16px 24px">
+        <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:14px">
+          <span class="avatar" style="width:48px;height:48px">${ic('monitor')}</span>
+          <div><h4 class="h4">Thông tin máy POS</h4><span class="secondary">Dữ liệu này được dùng để nhận diện máy trên giao diện vận hành và một số luồng in vé.</span></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="tile"><div class="k">Tên máy hiện tại</div><div class="v">${posName}</div></div>
+          <div class="tile"><div class="k">Mã máy hiện tại</div><div class="v">${posShortName}${variant === 'unassigned' ? ' <span class="tag amber b" style="vertical-align:2px;margin-left:6px">Mặc định</span>' : ''}</div></div>
+        </div>
+        ${m11Alert}
+      </div>
+      <div class="acard" style="margin-top:14px;padding:16px 24px" data-testid="smartpos-link">
+        <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:14px">
+          <span class="avatar" style="width:48px;height:48px;background:#e6f4ff;color:#0958d9">${ic('tablet')}</span>
+          <div style="flex:1;min-width:0"><h4 class="h4" style="display:flex;align-items:center;gap:10px">Liên kết SmartPOS ${link.tag}</h4><span class="secondary">Thiết bị thanh toán (Payment Terminal) gán cho máy POS này theo mã máy và phương thức VNPay SmartPOS.</span></div>
+          ${admin ? `<button class="btn" data-goto="settings-admin-edit">${ic('pencil')}Sửa liên kết</button>` : ''}
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+          ${ft('Máy POS', `${posShortName} · ${posName}`)}
+          ${ft('Thiết bị SmartPOS', link.device)}
+          ${ft('Trạng thái', link.tag)}
+          ${ft('VNPay Merchant ID', `<span class="mono">${link.merchant}</span>`)}
+          ${ft('VNPay Terminal ID', `<span class="mono">${link.terminal}</span>`)}
+          ${ft('Hình thức hỗ trợ', methodTags(link.methods))}
+        </div>
+        ${offAlert}
+        <div class="lock-note">${ic('lock')}${lockText}</div>
+      </div>
+      <div class="acard" style="margin-top:14px;opacity:.9;padding:16px 24px">
+        <div style="display:flex;gap:12px;align-items:flex-start">
+          <span class="avatar" style="width:44px;height:44px;background:#ecfdf5;color:#059669">${ic('receipt')}</span>
+          <div><h4 class="h4">Cập nhật cấu hình</h4><span class="secondary">Sử dụng tên dễ nhận biết và mã theo cấu hình để đồng bộ thao tác giữa các quầy.</span></div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/** Form nhỏ cho quản trị viên: sửa liên kết Payment Terminal của máy POS. */
+function linkEditForm() {
+  const fi = (label, control, req = true, help = '') => `<div class="fitem"><div class="flabel">${req ? '<span class="req">*</span>' : ''}${label}</div>${control}${help ? `<div class="fhelp">${help}</div>` : ''}</div>`;
+  return `
+  <div class="mask"></div>
+  <div class="modal-pos"><div class="modal" style="width:540px" role="dialog" aria-label="Sửa liên kết SmartPOS">
+    <div class="modal-title"><span>Sửa liên kết SmartPOS</span><span class="tag filled purple b">M3 · Quầy 3</span></div>
+    <button class="modal-close" data-goto="settings-admin" aria-label="Đóng">${ic('x')}</button>
+    <div style="padding-top:8px">
+      ${fi('Thiết bị SmartPOS', `<div class="inp"><span><span class="mono">${TERM.code}</span> · ${TERM.name}</span>${ic('chevronDown', 'chev')}</div>`)}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        ${fi('VNPay Merchant ID', `<div class="inp"><span class="ph mono">NC***45</span></div>`, true, 'Để trống nếu không đổi')}
+        ${fi('VNPay Terminal ID', `<div class="inp"><span class="ph mono">SQ***03</span></div>`, true, 'Để trống nếu không đổi')}
+      </div>
+      ${fi('Hình thức hỗ trợ', `<div style="display:flex;gap:24px"><span class="checkbox checked"><span class="box"></span>Quét mã QR</span><span class="checkbox checked"><span class="box"></span>Thanh toán thẻ</span></div>`)}
+      ${fi('Trạng thái', `<div style="display:flex;align-items:center;gap:10px"><span class="switch on"></span><span>Bật</span></div>`, false)}
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px">
+      ${btn({ label: 'Hủy', lg: false, block: false, goto: 'settings-admin' })}${btn({ label: 'Lưu liên kết', primary: true, lg: false, block: false, goto: 'settings-admin' })}
+    </div>
+  </div></div>`;
+}
+
+function customerDisplay() {
+  return `
+  <div class="cust">
+    <span class="cust-tag">Màn hình phụ hướng về khách</span>
+    <div>${device(SCREENS.pay)}</div>
+    <div>
+      ${brand()}
+      <h2>Vui lòng thanh toán trên máy SmartPOS</h2>
+      <p class="lead">Hình thức: <b>Thanh toán thẻ</b>. Chạm, quẹt hoặc cắm thẻ vào máy SmartPOS tại quầy.</p>
+      <div class="amount-box"><div class="k">Số tiền cần thanh toán</div><div class="v tabular">${money(ORDER.amount)}</div></div>
+      <div class="meta"><span>Phim: <b>${ORDER.film}</b></span><span>Ghế: <b>${ORDER.seats}</b></span><span>Suất: <b>${ORDER.time}</b></span></div>
+      <div class="arrow">${ic('pointer')}Máy SmartPOS ở ngay quầy thu ngân</div>
+    </div>
+  </div>`;
+}
+
+/* ---------------- Standard action sets ---------------- */
+const waitActions = ({ checking, cancelling, cancelDisabled } = {}) =>
+  btn({ label: 'Kiểm tra lại', icon: 'searchCheck', primary: true, loading: checking, disabled: cancelling, goto: 'checking' }) +
+  btn({ label: 'Hủy yêu cầu', icon: 'x', loading: cancelling, disabled: checking || cancelDisabled, goto: 'cancel-confirm' });
+
+/** Luồng mẫu: thu ngân đã chọn "Thanh toán thẻ" ở màn bán vé. */
+const WAIT_PAYMENT = {
+  tag: titleTag('blue', 'Chờ thanh toán'),
+  status: statusCard({ tone: 'blue', icon: 'contactless', title: 'Mời khách thanh toán thẻ trên máy SmartPOS', desc: `Khách chạm, quẹt hoặc cắm thẻ vào ${TERM.code}. Yêu cầu hết hạn lúc 19:22 (còn 14:18).`, timer: '0:42' }),
+  screen: SCREENS.pay, payType: 'card'
+};
+
+const notif = ({ tone = '', icon, title, desc, sub = '', acts = '' }) => `
+  <div class="notif ${tone}">${ic(icon, 'ic')}<div style="flex:1;min-width:0"><div class="t">${title}</div><div class="d">${desc}</div>${sub ? `<div class="d" style="font-size:12.5px;color:var(--text-3);margin-top:2px">${sub}</div>` : ''}${acts ? `<div class="acts">${acts}</div>` : ''}</div>${ic('x', 'x')}</div>`;
+
+/* ---------------- States ---------------- */
+const STATES = [
+  { id: 'settings-enabled', group: 'Cài đặt', dot: 'var(--green)', label: 'Liên kết SmartPOS · đang bật (thu ngân)',
+    bg: () => settingsPage('enabled'),
+    note: ['Thẻ mới "Liên kết SmartPOS" dưới "Thông tin máy POS", dùng lại khái niệm Payment Terminal (theo mã máy POS + phương thức).', 'Merchant ID / Terminal ID che một phần (NC***45). Thu ngân chỉ xem.'] },
+  { id: 'settings-unassigned', group: 'Cài đặt', dot: 'var(--gray)', label: 'Chưa có liên kết + cảnh báo M11',
+    bg: () => settingsPage('unassigned'),
+    note: ['Mã máy vẫn là mặc định M11 (store tự đặt khi chưa cấu hình) → tag "Mặc định" + cảnh báo vàng.', 'Tag "Chưa gán" màu xám: không phải lỗi, chỉ là chưa dùng được.'] },
+  { id: 'settings-disabled', group: 'Cài đặt', dot: 'var(--red)', label: 'Liên kết đang tắt',
+    bg: () => settingsPage('disabled'),
+    note: ['Liên kết có nhưng quản trị tạm tắt → tag đỏ "Tắt" + thông báo xanh giải thích hệ quả.'] },
+  { id: 'settings-admin', group: 'Cài đặt', dot: 'var(--primary)', label: 'Quản trị viên · nút "Sửa liên kết"',
+    bg: () => settingsPage('admin'),
+    note: ['Chỉ tài khoản quản trị (quyền mới, ví dụ settings_pos.update_terminal) thấy nút "Sửa liên kết".', 'Bấm nút để mở form.'] },
+  { id: 'settings-admin-edit', group: 'Cài đặt', dot: 'var(--primary)', label: 'Quản trị viên · form sửa liên kết',
+    bg: () => settingsPage('admin-edit'), overlay: () => linkEditForm(),
+    note: ['Form nhỏ: chọn thiết bị SmartPOS, Merchant/Terminal ID (để trống = giữ nguyên, không hiện giá trị đầy đủ), hình thức hỗ trợ, Bật/Tắt.', 'Lưu vào Payment Terminal trên backend; Electron không lưu bí mật cục bộ.'] },
+
+  { id: 'checkout-select-method', group: 'Màn bán vé', dot: 'var(--amber)', label: 'Chọn SmartPOS · chưa chọn QR/Thẻ',
+    bg: () => posPage({ method: null, ring: true }),
+    note: ['Chọn "VNPay SmartPOS" → hiện ngay bên dưới nút chọn bắt buộc "Quét mã QR" / "Thanh toán thẻ" (mặc định chưa chọn).', 'Chưa chọn: viền vàng + nút In vé khóa, tooltip "Chọn Quét mã QR hoặc Thanh toán thẻ".', 'Bấm một hình thức để tiếp tục.'] },
+  { id: 'checkout-available', group: 'Màn bán vé', dot: 'var(--primary)', label: 'Đã chọn SmartPOS · Thanh toán thẻ',
+    bg: () => posPage({ method: 'card', ring: true }),
+    note: ['Cột thứ hai cạnh nhóm VietQR/VNPayQR để chân trang không cao thêm (nút In vé vẫn 72px).', 'Chọn một (single-select) như hiện tại: chọn SmartPOS sẽ bỏ chọn VietQR/VNPayQR.', 'Bấm "In vé" để gửi yêu cầu.'] },
+  { id: 'checkout-qr-selected', group: 'Màn bán vé', dot: 'var(--primary)', label: 'Đã chọn SmartPOS · Quét mã QR',
+    bg: () => posPage({ method: 'qr', ring: true }),
+    note: ['Mã QR hiện trên màn hình máy SmartPOS, không hiện trên Electron.'] },
+  { id: 'checkout-qr-only', group: 'Màn bán vé', dot: 'var(--amber)', label: 'Máy chỉ hỗ trợ QR',
+    bg: () => posPage({ method: null, supported: ['qr'], ring: true }),
+    note: ['Chỉ hiện hình thức mà liên kết/máy hỗ trợ; dòng phụ "SPOS-Q3 chỉ hỗ trợ QR".', 'Theo quy tắc chung vẫn chưa chọn sẵn → In vé khóa tới khi bấm "Quét mã QR" (xem câu hỏi mở: có tự chọn khi chỉ có 1 hình thức?).'] },
+  { id: 'checkout-unavailable', group: 'Màn bán vé', dot: 'var(--gray)', label: 'SmartPOS bị khóa + tooltip lý do',
+    bg: () => posPage({ selected: 'none', sposDisabled: 'Quầy này chưa được gán máy SmartPOS. Kiểm tra mã máy POS trong Cài đặt › Cấu hình máy POS.' }),
+    overlay: () => `<div class="annot" style="right:24px;bottom:204px">
+        <div class="h">Ghi chú preview · nội dung tooltip theo lý do</div>
+        <div class="it"><span class="w">Chưa gán máy</span><span class="q">Quầy này chưa được gán máy SmartPOS. Kiểm tra mã máy POS trong Cài đặt › Cấu hình máy POS.</span></div>
+        <div class="it"><span class="w">Tính năng tắt</span><span class="q">Thanh toán VNPay SmartPOS đang tắt tại rạp này.</span></div>
+        <div class="it"><span class="w">Chưa cấu hình VNPay</span><span class="q">Rạp chưa cấu hình kết nối VNPay SmartPOS. Liên hệ quản trị.</span></div>
+        <div class="it"><span class="w">Liên kết đang tắt</span><span class="q">Liên kết SmartPOS SPOS-Q3 đang tạm tắt.</span></div>
+      </div>`,
+    note: ['Checkbox xám + tooltip khi rê chuột, giống cách voucher giấy khóa phương thức hiện nay.', 'Khung nét đứt chỉ là chú thích cho PO, không có trong app.'] },
+  { id: 'sending', group: 'Màn bán vé', dot: 'var(--blue)', label: 'Đang gửi yêu cầu (In vé loading)',
+    bg: () => posPage({ method: 'card', sending: true }),
+    note: ['Bấm In vé → tạo đơn + gửi yêu cầu kèm hình thức đã chọn. Nút khóa và hiện "Đang gửi…" để chống bấm hai lần.'] },
+  { id: 'terminal-busy', group: 'Màn bán vé', dot: 'var(--red)', label: 'Lỗi: SmartPOS đang xử lý đơn khác',
+    bg: () => posPage({ method: 'card' }),
+    overlay: () => confirmDialog({
+      icon: 'circleX', color: '#ff4d4f', width: 500,
+      title: 'Máy SmartPOS đang xử lý đơn khác',
+      body: `Chưa gửi được yêu cầu tới <b>${TERM.code} · ${TERM.name}</b> vì máy đang thanh toán <b>Đơn #412300</b>.
+        <ul><li>Khách <b>chưa bị trừ tiền</b> cho đơn này.</li><li>Chờ đơn #412300 hoàn tất trên máy rồi bấm "Gửi lại".</li><li>Hoặc đóng và chọn phương thức thanh toán khác.</li></ul>`,
+      foot: btn({ label: 'Đóng', lg: false, block: false, goto: 'checkout-available' }) + btn({ label: 'Gửi lại', icon: 'send', primary: true, lg: false, block: false, goto: 'waiting-device' })
+    }),
+    note: ['Lỗi khi gửi (trước khi có yêu cầu trên máy) → hộp lỗi đỏ, nhấn mạnh "chưa bị trừ tiền".'] },
+
+  { id: 'waiting-device', group: 'Màn chờ', dot: 'var(--blue)', label: 'WAITING_DEVICE · chờ máy nhận',
+    overlay: () => sposModal({
+      tag: titleTag('blue', 'Chờ máy nhận yêu cầu'),
+      status: statusCard({ tone: 'blue', icon: 'loader', spin: true, title: 'Đang chờ máy SmartPOS nhận yêu cầu', desc: `Đã gửi tới ${TERM.code}. Kiểm tra máy đang bật và ở màn hình chờ.`, timer: '0:05' }),
+      screen: SCREENS.connecting, payType: 'card', actions: waitActions(), hint: 'Không có mã QR trên máy tính: khách thanh toán trên SmartPOS.'
+    }), bg: () => posPage({ method: 'card' }),
+    note: ['Giữ: tổng tiền, mã đơn, máy SmartPOS (mã + tên), trạng thái giao dịch, hình thức đã chọn (Thẻ/QR) ngay từ đầu.', 'Không có nút X: đóng màn chỉ qua "Hủy yêu cầu".', 'Màu xanh dương = đang chờ.'] },
+  { id: 'waiting-payment', group: 'Màn chờ', dot: 'var(--blue)', label: 'WAITING_PAYMENT · Thẻ',
+    overlay: () => sposModal({ ...WAIT_PAYMENT, actions: waitActions() }), bg: () => posPage({ method: 'card' }),
+    note: ['"Đã chờ" đếm lên từ lúc gửi yêu cầu; dòng phụ cho biết giờ hết hạn yêu cầu trên SmartPOS.'] },
+  { id: 'waiting-payment-qr', group: 'Màn chờ', dot: 'var(--blue)', label: 'WAITING_PAYMENT · QR',
+    overlay: () => sposModal({
+      tag: titleTag('blue', 'Chờ thanh toán'),
+      status: statusCard({ tone: 'blue', icon: 'phone', title: 'Mời khách quét mã QR trên máy SmartPOS', desc: `Mã QR hiện trên màn hình ${TERM.code}, không hiện trên máy tính. Hết hạn lúc 19:22 (còn 14:18).`, timer: '0:31' }),
+      screen: SCREENS.payQr, payType: 'qr', actions: waitActions()
+    }), bg: () => posPage({ method: 'qr' }),
+    note: ['Biến thể khi thu ngân chọn "Quét mã QR". Hình vẽ máy chỉ ghi chữ, không vẽ mã QR.'] },
+  { id: 'processing', group: 'Màn chờ', dot: 'var(--blue)', label: 'PROCESSING · khách đang thanh toán',
+    overlay: () => sposModal({
+      tag: titleTag('blue', 'Đang xử lý'),
+      status: statusCard({ tone: 'blue', icon: 'loader', spin: true, title: 'Khách đang thanh toán trên máy', desc: 'Đang chờ VNPay xác nhận. Không thu tiền bằng hình thức khác.', timer: '1:18' }),
+      screen: SCREENS.processing, payType: 'card', actions: waitActions()
+    }), bg: () => posPage({ method: 'card' }),
+    note: ['"Hủy yêu cầu" vẫn bấm được nhưng luôn qua hộp xác nhận (tiền có thể vẫn về).'] },
+  { id: 'checking', group: 'Màn chờ', dot: 'var(--blue)', label: 'Đang "Kiểm tra lại" (loading)',
+    overlay: () => sposModal({ ...WAIT_PAYMENT, actions: waitActions({ checking: true }), hint: 'Đang hỏi VNPay trạng thái giao dịch…' }), bg: () => posPage({ method: 'card' }),
+    note: ['Khi một yêu cầu đang chạy: nút đó quay loading, nút còn lại bị khóa (giống QrCodeDialog isBusy).'] },
+  { id: 'customer-display', group: 'Màn chờ', dot: 'var(--blue)', label: 'Màn hình phụ cho khách',
+    bg: () => customerDisplay(),
+    note: ['Màn hình phụ (customer view) không có nút, chữ lớn, nêu hình thức đã chọn và hướng khách sang máy SmartPOS.'] },
+  { id: 'connection-lost', group: 'Màn chờ', dot: 'var(--slate)', label: 'Mất kết nối (banner)',
+    overlay: () => sposModal({
+      tag: titleTag('slate', 'Mất kết nối'),
+      banner: `<div class="banner">${ic('wifiOff')}<div><div class="t">Mất kết nối máy chủ — đang thử kết nối lại</div><div class="d">Đây <b>không phải</b> lỗi thanh toán. Khách có thể vẫn đang thanh toán; kết quả sẽ cập nhật khi có kết nối.</div></div><span class="r">${ic('loader', 'spin')}Lần 3 · 10 giây</span></div>`,
+      status: statusCard({ tone: 'blue', icon: 'contactless', title: 'Trạng thái gần nhất: Chờ khách thanh toán', desc: 'Cập nhật lúc 19:08:12. Xem màn hình SmartPOS để biết khách đã trả chưa.', timer: '2:05', stale: true }),
+      screen: SCREENS.pay, payType: 'card', actions: btn({ label: 'Kiểm tra lại', icon: 'searchCheck', primary: true, goto: 'waiting-payment' }) + btn({ label: 'Hủy yêu cầu', icon: 'x', disabled: true }),
+      hint: 'Không hủy được khi đang mất kết nối.'
+    }), bg: () => posPage({ method: 'card' }),
+    note: ['Banner xám đậm (không đỏ, không vàng) để không bị hiểu là thất bại.', 'Biến thể chữ khi backend báo SmartPOS mất kết nối: "Máy SmartPOS SPOS-Q3 mất kết nối — đang thử lại".'] },
+
+  { id: 'cancel-confirm', group: 'Hủy', dot: 'var(--red)', label: 'Xác nhận hủy yêu cầu',
+    overlay: () => sposModal({ ...WAIT_PAYMENT, actions: waitActions() }) + confirmDialog({
+      icon: 'alert', color: '#faad14',
+      title: 'Hủy yêu cầu thanh toán trên SmartPOS?',
+      body: `Hỏi khách hoặc xem màn hình SmartPOS trước khi hủy.
+        <ul><li>Nếu khách <b>đã thanh toán xong</b> trên máy, tiền vẫn có thể về và đơn sẽ được xác nhận.</li><li>Hệ thống sẽ chờ VNPay xác nhận hủy trước khi trả ghế.</li></ul>`,
+      foot: btn({ label: 'Quay lại', lg: false, block: false, goto: 'waiting-payment' }) + btn({ label: 'Hủy yêu cầu', primary: true, danger: true, lg: false, block: false, goto: 'cancel-requested' })
+    }), bg: () => posPage({ method: 'card' }),
+    note: ['Modal.confirm chồng lên màn chờ; nút mặc định là "Quay lại" (an toàn).'] },
+  { id: 'cancel-requested', group: 'Hủy', dot: 'var(--blue)', label: 'CANCEL_REQUESTED · chờ VNPay xác nhận hủy',
+    overlay: () => sposModal({
+      tag: titleTag('blue', 'Đang chờ xác nhận hủy'),
+      status: statusCard({ tone: 'blue', icon: 'hourglass', title: 'Đã gửi yêu cầu hủy — chờ VNPay xác nhận', desc: 'Chưa trả ghế. Nếu khách đã thanh toán, tiền vẫn có thể về và đơn sẽ chuyển sang thành công.', timer: '0:09', timerLabel: 'Đã gửi hủy',
+        extra: `<div class="alert warning" style="margin-top:8px;padding:6px 10px">${ic('alert')}<div class="d" style="color:#614700">Không thu tiền bằng hình thức khác cho tới khi có kết quả.</div></div>` }),
+      screen: SCREENS.cancelling, payType: 'card',
+      actions: btn({ label: 'Kiểm tra lại', icon: 'searchCheck', primary: true, goto: 'cancelled' }) + btn({ label: 'Đã gửi yêu cầu hủy', icon: 'x', disabled: true })
+    }), bg: () => posPage({ method: 'card' }),
+    note: ['Vẫn là trạng thái chờ (xanh dương) + nhắc vàng nhỏ: tiền vẫn có thể về.'] },
+  { id: 'cancelled', group: 'Hủy', dot: 'var(--gray)', label: 'CANCELLED · đã hủy',
+    overlay: () => sposModal({
+      tag: titleTag('', 'Đã hủy'),
+      status: statusCard({ tone: 'gray', icon: 'ban', title: 'Đã hủy yêu cầu thanh toán', desc: 'VNPay xác nhận không có giao dịch. Ghế đã được trả; có thể bán lại hoặc chọn phương thức khác.' }),
+      screen: SCREENS.idle, screenCls: 'off', payType: 'card', actions: btn({ label: 'Đóng', primary: true, goto: 'checkout-available' })
+    }), bg: () => posPage({ method: 'card' }),
+    note: ['Xám trung tính: kết thúc bình thường, không phải lỗi.'] },
+  { id: 'expired', group: 'Hủy', dot: 'var(--gray)', label: 'EXPIRED · hết hạn',
+    overlay: () => sposModal({
+      tag: titleTag('', 'Hết hạn'),
+      status: statusCard({ tone: 'gray', icon: 'clock', title: 'Yêu cầu thanh toán đã hết hạn', desc: 'Khách chưa thanh toán trong thời gian cho phép; VNPay xác nhận không có giao dịch. Ghế đã được trả.' }),
+      screen: SCREENS.idle, screenCls: 'off', payType: 'card', actions: btn({ label: 'Đóng', primary: true, goto: 'checkout-available' })
+    }), bg: () => posPage({ method: 'card' }),
+    note: ['Khác UNKNOWN: EXPIRED là kết quả đã xác nhận (không có tiền).'] },
+
+  { id: 'success', group: 'Kết quả', dot: 'var(--green)', label: 'PAID · thành công + đang in',
+    overlay: () => sposModal({
+      tag: titleTag('green', 'Đã thanh toán'),
+      status: statusCard({ tone: 'green', icon: 'circleCheck', title: 'Thanh toán thành công', desc: 'Đang in vé (1/2)… Màn này tự đóng khi in xong.' }),
+      screen: SCREENS.success, screenCls: 'ok', payType: 'card', txn: '14523987',
+      actions: btn({ label: 'Đang in vé…', icon: 'printer', primary: true, loading: true }) + btn({ label: 'Đóng', disabled: true })
+    }) + `<div class="notif-stack">${notif({ icon: 'circleCheck', title: 'Thanh toán thành công', desc: `Đơn #${ORDER.id} · ${money(ORDER.amount)} qua VNPay SmartPOS (Thẻ). Đang in 2 vé.` })}</div>`,
+    bg: () => posPage({ method: 'card' }),
+    note: ['Xanh lá. Sau khi backend xác nhận PAID → gọi luồng in vé hiện có.', 'Toast góc phải (antd notification) vẫn còn khi modal đã đóng.'] },
+  { id: 'failed', group: 'Kết quả', dot: 'var(--red)', label: 'FAILED · thất bại đã xác nhận',
+    overlay: () => sposModal({
+      tag: titleTag('red', 'Thất bại'),
+      status: statusCard({ tone: 'red', icon: 'circleX', title: 'Thanh toán không thành công', desc: 'Ngân hàng từ chối giao dịch: Không đủ số dư.',
+        extra: `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><span class="tag red">Mã lỗi: 51</span><span class="tag">Khách chưa bị trừ tiền</span></div>` }),
+      screen: SCREENS.failed, screenCls: 'bad', payType: 'card',
+      actions: btn({ label: 'Thử lại trên SmartPOS', icon: 'refresh', primary: true, goto: 'waiting-device' }) + btn({ label: 'Hủy yêu cầu', icon: 'x', danger: true, goto: 'cancelled' }),
+      hint: 'Thử lại dùng cùng hình thức Thẻ (khách có thể đổi thẻ). Muốn chuyển sang QR: Hủy yêu cầu rồi chọn lại.'
+    }), bg: () => posPage({ method: 'card' }),
+    note: ['Đỏ chỉ dùng cho thất bại ĐÃ XÁC NHẬN, kèm lý do + mã lỗi từ VNPay.', '"Thử lại" gửi yêu cầu mới tới cùng máy, giữ nguyên đơn và hình thức.'] },
+  { id: 'unknown', group: 'Kết quả', dot: 'var(--amber)', label: 'UNKNOWN · chưa xác định',
+    overlay: () => sposModal({
+      tag: titleTag('amber', 'Chưa xác định'),
+      status: statusCard({ tone: 'amber', icon: 'circleHelp', title: 'Chưa xác định kết quả thanh toán', desc: 'Đã quá thời gian chờ nhưng VNPay chưa trả kết quả. Đây không phải thất bại.', timer: '15:40',
+        extra: `<ol><li>Xem màn hình máy <b>${TERM.code}</b>: thành công hay không?</li><li>Bấm <b>Kiểm tra lại</b>. Không thu tiền bằng hình thức khác.</li><li>Vẫn chưa rõ: <b>gọi quản lý ca</b>.</li></ol>` }),
+      screen: SCREENS.unknown, screenCls: 'unk', payType: 'card',
+      actions: btn({ label: 'Kiểm tra lại', icon: 'searchCheck', primary: true, goto: 'success' }) + btn({ label: 'Đóng, chờ quản lý xử lý', icon: 'call', goto: 'toast-other-screen' }),
+      hint: 'Không đổi phương thức thanh toán cho đơn này.'
+    }), bg: () => posPage({ method: 'card' }),
+    note: ['Cam/hổ phách, biểu tượng dấu hỏi – khác hẳn đỏ.', 'Không có nút đổi phương thức. Nút phụ chỉ đóng màn; khi backend xác nhận sau đó, thu ngân nhận toast (xem "Màn khác").'] },
+  { id: 'reconcile-required', group: 'Kết quả', dot: 'var(--purple)', label: 'RECONCILE_REQUIRED · cần đối soát',
+    bg: () => posPage({ method: 'card' }),
+    overlay: () => confirmDialog({
+      icon: 'scale', color: '#722ed1', width: 600,
+      title: `<span style="display:flex;align-items:center;gap:8px">Cần đối soát — không in vé <span class="tag purple b">Đơn #412310</span></span>`,
+      body: `VNPay báo đã nhận tiền cho một đơn đã đóng/hủy trên hệ thống. <b>Không in vé</b> cho đơn này và báo quản lý để đối soát hoặc hoàn tiền.
+        <div class="dl"><div>Số tiền VNPay báo nhận</div><div class="tabular">${money(90000)}</div><div>Mã GD VNPay</div><div class="mono">14520011</div><div>Máy SmartPOS</div><div>${TERM.code} · ${TERM.name}</div><div>Thời điểm nhận tiền</div><div>19:04:37 · 27/11/2026</div><div>Trạng thái đơn</div><div>Đã hủy lúc 19:03:58</div></div>`,
+      foot: btn({ label: 'Sao chép thông tin', icon: 'copy', lg: false, block: false }) + btn({ label: 'Đã báo quản lý', primary: true, lg: false, block: false, goto: 'checkout-available', extra: 'style="background:#722ed1;border-color:#722ed1"' })
+    }),
+    note: ['Tím + biểu tượng cân: tách biệt khỏi lỗi (đỏ) và chưa rõ (cam).', 'Đơn cũng nên có tag "Cần đối soát" trong Lịch sử đơn.'] },
+
+  { id: 'toast-other-screen', group: 'Màn khác', dot: 'var(--green)', label: 'Toast: đã thanh toán khi ở màn khác',
+    bg: () => posPage({ other: true }),
+    overlay: () => `<div class="notif-stack">${notif({
+      icon: 'circleCheck', title: 'Thanh toán thành công',
+      desc: `Đơn #${ORDER.id} đã thanh toán qua VNPay SmartPOS (${TERM.code}) — ${money(ORDER.amount)}`,
+      sub: `${ORDER.film} · Ghế ${ORDER.seats} · ${ORDER.time}`,
+      acts: btn({ label: 'Xem đơn', lg: false, block: false }) + btn({ label: 'In vé', icon: 'printer', primary: true, lg: false, block: false, goto: 'success' })
+    })}</div>`,
+    note: ['Thu ngân đang ở suất chiếu khác (hoặc Lịch sử đơn) khi backend xác nhận đơn cũ → notification góc phải, không tự đóng.', '"In vé" chạy luồng in hiện có cho đơn đó; "Xem đơn" mở chi tiết đơn.'] },
+  { id: 'toast-reconcile', group: 'Màn khác', dot: 'var(--purple)', label: 'Toast: cần đối soát',
+    bg: () => posPage({ other: true }),
+    overlay: () => `<div class="notif-stack">${notif({
+      tone: 'purple', icon: 'scale', title: 'Cần đối soát — không in vé',
+      desc: `Đơn #412310: VNPay báo nhận ${money(90000)} qua ${TERM.code} nhưng đơn đã hủy lúc 19:03:58.`,
+      sub: 'Báo quản lý để đối soát hoặc hoàn tiền.',
+      acts: btn({ label: 'Xem chi tiết', primary: true, lg: false, block: false, goto: 'reconcile-required', extra: 'style="background:#722ed1;border-color:#722ed1"' })
+    })}</div>`,
+    note: ['Biến thể tím cho RECONCILE_REQUIRED khi thu ngân ở màn khác; không có nút In vé.', '"Xem chi tiết" mở hộp đối soát đầy đủ.'] }
+];
+
+/* ---------------- Rendering ---------------- */
+const params = new URLSearchParams(location.search);
+if (params.get('bare') === '1') document.body.classList.add('bare');
+
+function renderNav(activeId) {
+  let html = '', group = '';
+  STATES.forEach((s, i) => {
+    if (s.group !== group) { group = s.group; html += `<div class="grp">${group}</div>`; }
+    html += `<a href="?state=${s.id}" data-id="${s.id}" class="${s.id === activeId ? 'active' : ''}"><span class="n">${String(i + 1).padStart(2, '0')}</span><span class="dot" style="background:${s.dot}"></span><span>${s.label}</span></a>`;
+  });
+  document.getElementById('nav').innerHTML = html;
+}
+
+function render(id) {
+  const s = STATES.find((x) => x.id === id) || STATES[0];
+  document.getElementById('app').innerHTML = s.bg ? s.bg() : posPage();
+  document.getElementById('overlay').innerHTML = s.overlay ? s.overlay() : '';
+  document.getElementById('note').innerHTML = `<b>Ghi chú thiết kế</b><ul>${(s.note || []).map((n) => `<li>${n}</li>`).join('')}</ul>`;
+  document.body.dataset.state = s.id;
+  renderNav(s.id);
+  fit();
+}
+
+function go(id) {
+  const url = new URL(location.href);
+  url.searchParams.set('state', id);
+  history.pushState({ id }, '', url);
+  render(id);
+}
+
+function fit() {
+  const frame = document.getElementById('frame');
+  const wrap = document.getElementById('frame-wrap');
+  if (document.body.classList.contains('bare')) { frame.style.transform = ''; wrap.style.width = wrap.style.height = ''; return; }
+  const vp = document.getElementById('viewport');
+  const scale = Math.min(1, (vp.clientWidth - 32) / 1366, (vp.clientHeight - 32) / 768);
+  frame.style.transform = `scale(${scale})`;
+  wrap.style.width = `${1366 * scale}px`;
+  wrap.style.height = `${768 * scale}px`;
+}
+
+document.addEventListener('click', (e) => {
+  const nav = e.target.closest('#nav a');
+  if (nav) { e.preventDefault(); go(nav.dataset.id); return; }
+  const g = e.target.closest('[data-goto]');
+  if (g) { e.preventDefault(); go(g.dataset.goto); }
+});
+window.addEventListener('popstate', () => render(new URLSearchParams(location.search).get('state')));
+window.addEventListener('resize', fit);
+window.PREVIEW_STATES = STATES.map((s) => s.id);
+render(params.get('state'));
+</script>
+</body>
+</html>
