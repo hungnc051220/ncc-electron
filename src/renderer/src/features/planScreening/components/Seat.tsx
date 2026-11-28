@@ -176,7 +176,9 @@ const Seat = ({
           "bg-red-600 text-white ring-2 ring-red-100 shadow-[0_0_0_3px_rgba(220,38,38,0.45),0_6px_16px_rgba(127,29,29,0.35)] z-20 dark:bg-red-500 dark:ring-red-200"
       )}
       style={{
-        backgroundColor: shouldShowPositionColor ? seatColor : undefined,
+        // Ghế đã bán có viền màu loại ghế: nền dưới cũng là màu loại ghế, ô xám bo góc nằm bên trong.
+        backgroundColor:
+          shouldShowPositionColor || shouldShowSoldSeatTypeBorder ? seatColor : undefined,
         color: shouldShowPositionColor ? getContrastTextColor(seatColor) : undefined,
         borderColor: shouldShowSoldSeatTypeBorder ? seatColor : undefined,
         borderStyle: shouldShowSoldSeatTypeBorder ? "solid" : undefined,
@@ -200,6 +202,12 @@ const Seat = ({
       onMouseEnter={(e) => onHover?.(seat, e)}
       onMouseLeave={onLeave}
     >
+      {shouldShowSoldSeatTypeBorder && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-sm bg-trunks dark:bg-gray-700"
+        />
+      )}
       {isSelectionConflicted && isSelected && (
         <span
           aria-hidden="true"

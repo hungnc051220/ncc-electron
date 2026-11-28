@@ -15,6 +15,7 @@ import dayjs from "dayjs";
 import { SyncOutlined } from "@ant-design/icons";
 import {
   Dispatch,
+  ReactNode,
   SetStateAction,
   useCallback,
   useEffect,
@@ -68,6 +69,8 @@ interface SeatsProps {
   cancelOrderSelection?: CancelOrderSelection | null;
   onCancelOrderSelectionChange?: (selection: CancelOrderSelection | null) => void;
   onIncompleteCancelOrder?: () => void;
+  /** Nội dung dưới sơ đồ ghế (vd. Bottom Action Bar), dùng chung lớp nền với header và sơ đồ ghế. */
+  footer?: ReactNode;
 }
 
 const getSeatUniqueKey = (seat: ListSeat): string => {
@@ -98,7 +101,8 @@ const Seats = ({
   spotlightSeatKeys,
   cancelOrderSelection,
   onCancelOrderSelectionChange,
-  onIncompleteCancelOrder
+  onIncompleteCancelOrder,
+  footer
 }: SeatsProps) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -980,6 +984,8 @@ const Seats = ({
           />
         )}
       </div>
+
+      {footer}
 
       {hoverSeat && tooltipPos && (
         <TooltipFloating
