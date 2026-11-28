@@ -2167,12 +2167,11 @@ describe("Actions paper voucher sale", () => {
     mocks.quoteOrder.mockResolvedValue(createQuote());
     renderPaperVoucherActions(oneSeat);
 
-    fireEvent.click(screen.getByLabelText("Quẹt thẻ VIP"));
     await applyVouchers(["LÔ-005"]);
     await openVoucherSummary();
     await waitForQuote(() => expect(getPrintButton()).toBeEnabled());
 
-    fireEvent.click(getPrintButton());
+    fireEvent.click(screen.getByLabelText("Quẹt thẻ VIP"));
     fireEvent.click(await screen.findByTestId("vip-card-confirm"));
 
     await waitForQuote(() =>
@@ -3309,7 +3308,6 @@ describe("Actions U22 price confirmation", () => {
       />
     );
     fireEvent.click(screen.getByLabelText("Quẹt thẻ VIP"));
-    fireEvent.click(getPrintButton());
     fireEvent.click(await screen.findByTestId("vip-card-confirm"));
     await waitFor(() => expect(mocks.createOrderMutate).toHaveBeenCalledTimes(1));
     return setSelectedSeats;
@@ -3387,11 +3385,10 @@ describe("Actions U22 price confirmation", () => {
     });
     renderPaperVoucherActions(oneSeat);
 
-    fireEvent.click(screen.getByLabelText("Quẹt thẻ VIP"));
     await applyVouchers(["LÔ-005"]);
     await openVoucherSummary();
     await waitForQuote(() => expect(getPrintButton()).toBeEnabled());
-    fireEvent.click(getPrintButton());
+    fireEvent.click(screen.getByLabelText("Quẹt thẻ VIP"));
     fireEvent.click(await screen.findByTestId("vip-card-confirm"));
 
     await waitForQuote(() =>
