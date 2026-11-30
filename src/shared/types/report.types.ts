@@ -433,6 +433,18 @@ export interface ReportRevenueSharingProps {
   filmName: string;
   VersionCode: string;
   premieredDay: string;
+  /** Doanh thu tính chia (phần giá vé gốc); = totalRevenue khi không tách phụ thu. */
+  shareableRevenue?: number;
+  /** Phụ thu chênh lệch giá ghế (NCC hưởng 100%). */
+  seatSurcharge?: number;
+  /** Phụ thu phim dài (NCC hưởng 100%). */
+  filmSurcharge?: number;
+  totalSurcharge?: number;
+  /** Doanh thu NCC = totalRevenue - sharedRevenue. */
+  nccRevenue?: number;
+  /** Vé bán khi đã bật nhưng chưa có quy tắc tách (giảm giá, U22, giá nhập tay...): giữ cách chia cũ. */
+  unallocatedRevenue?: number;
+  unallocatedTickets?: number;
 }
 
 export interface RevenueSharingDetailPriceItem {
@@ -484,6 +496,14 @@ export interface RevenueSharingPeriodItem {
   totalSale?: number | null;
   sharingRate?: number | null;
   sharedRevenue?: number | null;
+  shareableSale?: number | null;
+  seatSurcharge?: number | null;
+  filmSurcharge?: number | null;
+  totalSurcharge?: number | null;
+  nccRevenue?: number | null;
+  unallocatedSale?: number | null;
+  unallocatedQuantity?: number | null;
+  unallocatedReasons?: { reason: string; tickets: number; revenue: number }[] | null;
   contractQuantity?: number | null;
   contractSale?: number | null;
   cancellations?: RevenueSharingCancellationItem[] | null;

@@ -33,6 +33,7 @@ import RevenueSharingPage from "./features/revenueSharing/RevenueSharingPage";
 import RefundsPage from "./features/refunds/RefundsPage";
 import ScreeningRoomSeatMapPage from "./features/screeningRooms/ScreeningRoomSeatMapPage";
 import ScreeningRoomsPage from "./features/screeningRooms/ScreeningRoomsPage";
+import SeatIconConfigsPage from "./features/seatIconConfigs/SeatIconConfigsPage";
 import SeatTypesPage from "./features/seatTypes/SeatTypesPage";
 import SettingPage from "./features/settings/SettingPage";
 import ShowtimesPage from "./features/showtimes/ShowtimesPage";
@@ -41,6 +42,7 @@ import ShowTimeSlotsPage from "./features/showTimeSlots/ShowTimeSlotsPage";
 import SoldTicketsPage from "./features/soldTickets/SoldTicketsPage";
 import StaffRevenueReportPage from "./features/staffRevenueReport/StaffRevenueReportPage";
 import TicketPricesPage from "./features/ticketPrices/TicketPricesPage";
+import TicketSurchargeConfigPage from "./features/ticketSurchargeConfig/TicketSurchargeConfigPage";
 import TicketSalesDiagramPage from "./features/TicketSalesDiagramPage";
 import TicketSalesRevenuePage from "./features/ticketSalesRevenue/TicketSalesRevenuePage";
 import UserRolesPage from "./features/userRoles/UserRolesPage";
@@ -123,6 +125,10 @@ export const router = createHashRouter([
             element: withAccess("seat_types", <SeatTypesPage />)
           },
           {
+            path: "/seat-icon-configs",
+            element: withAccess("seat_icon_configs", <SeatIconConfigsPage />)
+          },
+          {
             path: "/revenue-sharing",
             element: withAccess("revenue_sharing", <RevenueSharingPage />)
           },
@@ -145,6 +151,10 @@ export const router = createHashRouter([
           {
             path: "/ticket-prices",
             element: withAccess("ticket_prices", <TicketPricesPage />)
+          },
+          {
+            path: "/ticket-surcharge-config",
+            element: withAccess("ticket_surcharge_config", <TicketSurchargeConfigPage />)
           },
           {
             path: "/vouchers",

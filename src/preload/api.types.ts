@@ -8,8 +8,6 @@ import {
   PrintTicketPayload,
   QrState,
   SeatTypeProps,
-  ScheduleDisplayConfigStatus,
-  ScheduleDisplayConnectionResult,
   UpdatePolicy,
   UpdateReadyInfo,
   UpdateDownloadProgress,
@@ -22,6 +20,11 @@ export interface CustomerScreenPayload {
   data: PlanScreeningDetailProps | null;
   seatTypes: SeatTypeProps[];
   orders: OrderResponseProps[];
+  /**
+   * Icon ghế đã bán hiệu lực của suất (màn bán vé đã lấy qua `GET /seat-icon-configs/effective`); `null`/thiếu ⇒
+   * màn hình khách giữ giao diện mặc định. Màn hình khách không tự gọi API để luôn khớp với màn bán vé.
+   */
+  soldIconUrl?: string | null;
 }
 
 export interface SaveFileFilter {
@@ -44,9 +47,6 @@ export interface SaveFileResult {
 export interface PreloadAPI {
   getConfig: () => Promise<AppConfig>;
   setConfig: (config: AppConfig) => Promise<void>;
-  getScheduleDisplayStatus: () => Promise<ScheduleDisplayConfigStatus>;
-  setScheduleDisplayApiKey: (apiKey: string) => Promise<ScheduleDisplayConfigStatus>;
-  testScheduleDisplayConnection: (apiKey?: string) => Promise<ScheduleDisplayConnectionResult>;
   openCustomerScreen(id: number): Promise<void>;
   openCustomerRoute(route: string): Promise<void>;
   closeCustomerScreen(): Promise<void>;

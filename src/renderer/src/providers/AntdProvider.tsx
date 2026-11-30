@@ -19,6 +19,9 @@ const AntdProvider = ({ children }: { children: React.ReactNode }) => {
   const { theme } = useThemeStore();
 
   const isDark = theme === "dark";
+  // Nền app khai báo riêng, không ghi đè token `colorBgLayout`: antd dùng token này làm nền rãnh
+  // Segmented, đặt trắng sẽ làm rãnh trùng màu nền và biến mất.
+  const appBg = isDark ? "#000000" : "#FFFFFF";
 
   return (
     <StyleProvider layer>
@@ -33,14 +36,15 @@ const AntdProvider = ({ children }: { children: React.ReactNode }) => {
           token: {
             colorPrimary: "#464FB4",
             fontFamily: "Inter, system-ui, sans-serif",
-            ...(!isDark && {
-              colorBgLayout: "#FFFFFF"
-            }),
             ...(isDark && {
               colorBgContainer: "#141414"
             })
           },
           components: {
+            Layout: {
+              bodyBg: appBg,
+              footerBg: appBg
+            },
             Table: {
               rowHoverBg: isDark ? "#252640" : "#EEEEF8"
             }
@@ -48,7 +52,7 @@ const AntdProvider = ({ children }: { children: React.ReactNode }) => {
           algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm
         }}
       >
-        <ThemeSync />
+        <ThemeSync appBg={appBg} />
         <App>{children}</App>
       </ConfigProvider>
     </StyleProvider>

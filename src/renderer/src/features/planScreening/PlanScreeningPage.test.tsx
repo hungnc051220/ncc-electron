@@ -1,5 +1,5 @@
 import { act, render, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   ListSeat,
   OrderPaymentUpdatedPayload,
@@ -29,7 +29,10 @@ const mocks = vi.hoisted(() => {
     planData: undefined as PlanScreeningDetailProps | undefined,
     posName: undefined as string | undefined,
     seatsProps: undefined as Record<string, unknown> | undefined,
-    actionsProps: undefined as Record<string, unknown> | undefined
+    actionsProps: undefined as Record<string, unknown> | undefined,
+    effectiveSeatIconArgs: [] as unknown[][],
+    soldIconUrl: null as string | null,
+    refetchEffectiveSeatIcon: vi.fn()
   };
 });
 
@@ -61,6 +64,13 @@ vi.mock("@renderer/hooks/orders/useOrdersByScreening", () => ({
     isFetching: false,
     refetch: mocks.refetchOrdersByScreening
   })
+}));
+
+vi.mock("@renderer/hooks/seatIconConfigs/useEffectiveSeatIcon", () => ({
+  useEffectiveSeatIcon: (...args: unknown[]) => {
+    mocks.effectiveSeatIconArgs.push(args);
+    return { imageUrl: mocks.soldIconUrl, refetch: mocks.refetchEffectiveSeatIcon };
+  }
 }));
 
 vi.mock("@renderer/hooks/seatTypes/useSeatTypes", () => ({
@@ -109,10 +119,11 @@ vi.mock("./components/Actions", () => ({
   }
 }));
 vi.mock("./components/QrCodeDialog", () => ({ default: () => null }));
+// Sơ đồ ghế giả vẫn render `footer` (thanh thao tác Actions nằm trong footer của Seats từ Bottom Action Bar).
 vi.mock("./components/Seats", () => ({
   default: (props: Record<string, unknown>) => {
     mocks.seatsProps = props;
-    return null;
+    return (props.footer as import("react").ReactNode) ?? null;
   }
 }));
 
@@ -519,5 +530,141 @@ describe("PlanScreeningPage seat ownership", () => {
       },
       { timeout: 2000 }
     );
+  });
+});
+
+describe("PlanScreeningPage sold seat icon", () => {
+  const ICON = "https://res.anvui.vn/demo/image/upload/v1/attachments_ncc/admin/seat-icons/a.png";
+
+  beforeEach(() => {
+    mocks.getSelectingChairs.mockReset().mockResolvedValue([]);
+    mocks.refetchPlanScreeningDetail.mockReset().mockResolvedValue(undefined);
+    mocks.refetchOrdersByScreening.mockReset().mockResolvedValue(undefined);
+    mocks.refetchEffectiveSeatIcon.mockReset().mockResolvedValue(undefined);
+    mocks.effectiveSeatIconArgs = [];
+    mocks.seatsProps = undefined;
+    mocks.posName = "POS-01";
+    mocks.soldIconUrl = ICON;
+    mocks.planData = {
+      id: 410078,
+      filmId: 123,
+      roomId: 12,
+      listSeats: [[seat]]
+    } as PlanScreeningDetailProps;
+  });
+
+  it("asks the effective icon with the film and room of the screening and passes it to the seat map", () => {
+    render(<PlanScreeningPage />);
+
+    expect(mocks.effectiveSeatIconArgs.at(-1)).toEqual([{ filmId: 123, roomId: 12 }, true]);
+    expect(mocks.seatsProps?.soldIconUrl).toBe(ICON);
+  });
+
+  it("does not ask before the screening is loaded and passes no icon", () => {
+    mocks.planData = undefined;
+    mocks.soldIconUrl = null;
+
+    render(<PlanScreeningPage />);
+
+    expect(mocks.effectiveSeatIconArgs.at(-1)).toEqual([
+      { filmId: undefined, roomId: undefined },
+      true
+    ]);
+  });
+
+  it("re-reads the effective icon with the seat map refresh button", async () => {
+    render(<PlanScreeningPage />);
+
+    await act(async () => {
+      const onRefreshRequested = mocks.seatsProps?.onRefreshRequested as
+        | (() => Promise<void>)
+        | undefined;
+      await onRefreshRequested?.();
+    });
+
+    expect(mocks.refetchPlanScreeningDetail).toHaveBeenCalledTimes(1);
+    expect(mocks.refetchEffectiveSeatIcon).toHaveBeenCalledTimes(1);
+  });
+  describe("customer screen", () => {
+    const originalApi = window.api;
+    const originalHash = window.location.hash;
+    let customerDataHandler: ((payload: unknown) => void) | undefined;
+    const sendCustomerData = vi.fn();
+
+    beforeEach(() => {
+      customerDataHandler = undefined;
+      sendCustomerData.mockReset();
+      window.api = {
+        sendCustomerData,
+        openCustomerScreen: vi.fn(),
+        closeCustomerScreen: vi.fn(),
+        sendSeatUpdate: vi.fn(),
+        onCustomerData: (cb: (payload: unknown) => void) => {
+          customerDataHandler = cb;
+          return () => undefined;
+        },
+        onSeatSync: () => () => undefined,
+        onQrSync: () => () => undefined,
+        onThemeUpdate: () => () => undefined,
+        requestTheme: vi.fn(),
+        sendQrClose: vi.fn(),
+        requestCustomerInit: vi.fn()
+      } as unknown as typeof window.api;
+    });
+
+    afterEach(() => {
+      window.api = originalApi;
+      window.location.hash = originalHash;
+    });
+
+    it("sends the effective icon to the customer screen with the screening data", async () => {
+      render(<PlanScreeningPage />);
+
+      await waitFor(() =>
+        expect(sendCustomerData).toHaveBeenLastCalledWith(
+          expect.objectContaining({ soldIconUrl: ICON })
+        )
+      );
+    });
+
+    it("customer screen shows the icon received over IPC without calling the API itself", async () => {
+      window.location.hash = "#/plan-screening/410078?view=customer";
+
+      render(<PlanScreeningPage />);
+
+      // Màn hình khách không tự gọi API icon; sơ đồ ghế chỉ có khi đã nhận dữ liệu suất qua IPC.
+      expect(mocks.effectiveSeatIconArgs.at(-1)?.[1]).toBe(false);
+
+      act(() => {
+        customerDataHandler?.({
+          data: mocks.planData,
+          seatTypes: [],
+          orders: [],
+          soldIconUrl: ICON
+        });
+      });
+      await waitFor(() => expect(mocks.seatsProps?.soldIconUrl).toBe(ICON));
+
+      // Màn bán vé không có icon (hoặc bản cũ không gửi trường này) ⇒ giao diện mặc định.
+      act(() => {
+        customerDataHandler?.({ data: mocks.planData, seatTypes: [], orders: [] });
+      });
+      await waitFor(() => expect(mocks.seatsProps?.soldIconUrl).toBeNull());
+    });
+
+    it("shows the developer credit only on the customer screen", () => {
+      const { unmount } = render(<PlanScreeningPage />);
+      expect(document.querySelector("[data-testid='customer-screen-credit']")).toBeNull();
+      unmount();
+
+      window.location.hash = "#/plan-screening/410078?view=customer";
+      render(<PlanScreeningPage />);
+      act(() => {
+        customerDataHandler?.({ data: mocks.planData, seatTypes: [], orders: [] });
+      });
+      expect(document.querySelector("[data-testid='customer-screen-credit']")?.textContent).toBe(
+        "Phát triển bởi Nguyễn Cảnh Hưng"
+      );
+    });
   });
 });

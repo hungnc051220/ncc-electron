@@ -1,4 +1,4 @@
-import Icon, { MoreOutlined } from "@ant-design/icons";
+import Icon, { MoreOutlined, WarningOutlined } from "@ant-design/icons";
 import AutoHeightTable from "@renderer/components/AutoHeightTable";
 import RefreshButton from "@renderer/components/RefreshButton";
 import { useReportRevenueSharing } from "@renderer/hooks/reports/useReportRevenueSharing";
@@ -14,12 +14,13 @@ import {
 import { usePermission } from "@renderer/permissions/usePermission";
 import { ReportRevenueSharingProps } from "@shared/types";
 import type { PaginationProps, TableProps } from "antd";
-import { Button, Dropdown, Table } from "antd";
+import { Alert, Button, Dropdown, Table, Tooltip } from "antd";
 import dayjs from "dayjs";
 import { DownloadIcon, FileSpreadsheet, PlusIcon, SquarePen } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RevenueSharingFilterValues } from "../../types";
+import { addSharingSplitFields, toSharingSplitFields } from "../../revenueSplit";
 import { exportRevenueSharingExcel } from "../ExportExcel";
 import { exportRevenueSharingListExcel } from "../ExportListExcel";
 import Filter from "../Filter";
@@ -78,12 +79,13 @@ const RevenueSharingTab = ({ onActionsChange }: RevenueSharingTabProps) => {
       const existing = grouped.get(item.filmId);
 
       if (!existing) {
-        grouped.set(item.filmId, { ...item });
+        grouped.set(item.filmId, { ...item, ...toSharingSplitFields(item) });
         return;
       }
 
       grouped.set(item.filmId, {
         ...existing,
+        ...addSharingSplitFields(toSharingSplitFields(existing), toSharingSplitFields(item)),
         totalRevenue: existing.totalRevenue + item.totalRevenue,
         sharedRevenue: existing.sharedRevenue + item.sharedRevenue,
         totalTickets: existing.totalTickets + item.totalTickets
@@ -96,15 +98,24 @@ const RevenueSharingTab = ({ onActionsChange }: RevenueSharingTabProps) => {
   const revenueSummary = useMemo(() => {
     return groupedRevenueSharings.reduce(
       (totals, item) => {
+        const split = toSharingSplitFields(item);
         totals.totalRevenueNCC += item.totalRevenue - item.sharedRevenue;
         totals.totalSharedRevenue += item.sharedRevenue;
         totals.allRevenue += item.totalRevenue;
+        totals.shareableRevenue += split.shareableRevenue;
+        totals.totalSurcharge += split.totalSurcharge;
+        totals.unallocatedRevenue += split.unallocatedRevenue;
+        totals.unallocatedTickets += split.unallocatedTickets;
         return totals;
       },
       {
         totalRevenueNCC: 0,
         totalSharedRevenue: 0,
-        allRevenue: 0
+        allRevenue: 0,
+        shareableRevenue: 0,
+        totalSurcharge: 0,
+        unallocatedRevenue: 0,
+        unallocatedTickets: 0
       }
     );
   }, [groupedRevenueSharings]);
@@ -277,6 +288,41 @@ const RevenueSharingTab = ({ onActionsChange }: RevenueSharingTabProps) => {
       render: (value: number) => formatMoney(value),
       align: "right"
     },
+    {
+      title: "Doanh thu tính chia",
+      key: "shareableRevenue",
+      sorter: (a, b) =>
+        compareNumber(
+          toSharingSplitFields(a).shareableRevenue,
+          toSharingSplitFields(b).shareableRevenue
+        ),
+      render: (_, record) => {
+        const split = toSharingSplitFields(record);
+        if (!split.unallocatedTickets) return formatMoney(split.shareableRevenue);
+        return (
+          <Tooltip
+            title={`${formatNumber(split.unallocatedTickets)} vé (${formatMoney(split.unallocatedRevenue)}) bán khi đã bật nhưng giữ cách chia cũ: vé giảm giá (U22, voucher...), suất giá nhập tay/đồng giá hoặc suất chưa có dữ liệu phụ thu.`}
+          >
+            <span data-testid={`unallocated-${record.filmId}`}>
+              <WarningOutlined className="mr-1 text-orange-500" />
+              {formatMoney(split.shareableRevenue)}
+            </span>
+          </Tooltip>
+        );
+      },
+      align: "right"
+    },
+    {
+      title: "Tổng phụ thu",
+      key: "totalSurcharge",
+      sorter: (a, b) =>
+        compareNumber(
+          toSharingSplitFields(a).totalSurcharge,
+          toSharingSplitFields(b).totalSurcharge
+        ),
+      render: (_, record) => formatMoney(toSharingSplitFields(record).totalSurcharge),
+      align: "right"
+    },
     ...(actionItems.length
       ? [
           {
@@ -366,7 +412,16 @@ const RevenueSharingTab = ({ onActionsChange }: RevenueSharingTabProps) => {
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col gap-2">
+      {revenueSummary.unallocatedTickets > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          data-testid="unallocated-warning"
+          title={`${formatNumber(revenueSummary.unallocatedTickets)} vé (${formatMoney(revenueSummary.unallocatedRevenue)}) bán khi đã bật giá vé gốc nhưng chưa đủ căn cứ phân bổ: toàn bộ doanh thu các vé này vẫn chia theo tỷ lệ như cũ.`}
+          description="Gồm vé giảm giá chính sách/khuyến mại, suất đồng giá và suất chưa có dữ liệu định giá. Lý do chi tiết từng phim có trong file Excel chi tiết."
+        />
+      )}
       <AutoHeightTable
         rowKey={(record) => record.filmId}
         dataSource={groupedRevenueSharings}
@@ -387,20 +442,29 @@ const RevenueSharingTab = ({ onActionsChange }: RevenueSharingTabProps) => {
         }}
         summary={() => {
           return revenueSharings && revenueSharings.length > 0 ? (
-            <Table.Summary.Row>
-              <Table.Summary.Cell index={0} colSpan={4} align="center" className="font-bold">
-                Tổng
-              </Table.Summary.Cell>
-              <Table.Summary.Cell align="right" index={4} className="font-bold">
-                {formatMoney(revenueSummary.totalRevenueNCC)}
-              </Table.Summary.Cell>
-              <Table.Summary.Cell align="right" index={5} className="font-bold">
-                {formatMoney(revenueSummary.totalSharedRevenue)}
-              </Table.Summary.Cell>
-              <Table.Summary.Cell align="right" index={6} className="font-bold">
-                {formatMoney(revenueSummary.allRevenue)}
-              </Table.Summary.Cell>
-            </Table.Summary.Row>
+            // fixed: dòng Tổng luôn dính đáy vùng cuộn của bảng
+            <Table.Summary fixed>
+              <Table.Summary.Row>
+                <Table.Summary.Cell index={0} colSpan={4} align="center" className="font-bold">
+                  Tổng
+                </Table.Summary.Cell>
+                <Table.Summary.Cell align="right" index={4} className="font-bold">
+                  {formatMoney(revenueSummary.totalRevenueNCC)}
+                </Table.Summary.Cell>
+                <Table.Summary.Cell align="right" index={5} className="font-bold">
+                  {formatMoney(revenueSummary.totalSharedRevenue)}
+                </Table.Summary.Cell>
+                <Table.Summary.Cell align="right" index={6} className="font-bold">
+                  {formatMoney(revenueSummary.allRevenue)}
+                </Table.Summary.Cell>
+                <Table.Summary.Cell align="right" index={7} className="font-bold">
+                  {formatMoney(revenueSummary.shareableRevenue)}
+                </Table.Summary.Cell>
+                <Table.Summary.Cell align="right" index={8} className="font-bold">
+                  {formatMoney(revenueSummary.totalSurcharge)}
+                </Table.Summary.Cell>
+              </Table.Summary.Row>
+            </Table.Summary>
           ) : null;
         }}
       />

@@ -328,7 +328,8 @@ const buildChanges = (
   markReferenceSource: (value: FormattedAuditValue) => FormattedAuditValue
 ): AuditChange[] =>
   diffs
-    .filter((diff) => diff.mapped && diff.definition)
+    // Trường khai báo ẩn (`visibleIn: []`, vd phiên bản giá) không hiện như một thay đổi.
+    .filter((diff) => diff.mapped && diff.definition && diff.definition.visibleIn.length > 0)
     .map((diff) => {
       const definition = diff.definition;
       const formatValue = (value: unknown, fieldDefinition = definition) =>
@@ -342,7 +343,7 @@ const buildChanges = (
           ? buildTicketPriceChange(diff, formatValue)
           : {
               label: definition?.label || diff.path,
-              beforeText: formatValue(diff.before).text,
+              beforeText: definition?.afterOnly ? "—" : formatValue(diff.before).text,
               afterText: formatValue(diff.after).text
             };
 
@@ -373,7 +374,7 @@ const buildSnapshotItems = (
   const fields = canonicalizeFlatFields(snapshot, model);
   const unknownPaths: string[] = [];
   let items = Object.entries(fields).reduce<ActivitySnapshotItem[]>((result, [path, value]) => {
-    if (isSensitiveAuditField(path) || isTechnicalAuditField(path)) return result;
+    if (isSensitiveAuditField(path) || isTechnicalAuditField(path, model)) return result;
     const definition = getFieldDefinition(model, path);
     if (!definition) {
       unknownPaths.push(path);
@@ -530,13 +531,17 @@ export const buildActivityViewModel = (
     });
   }
 
-  let summaryItems: ActivitySummaryItem[] = changes.map((change) => ({
-    type: "update",
-    path: change.path,
-    label: change.label,
-    before: change.beforeText,
-    after: change.afterText
-  }));
+  let summaryItems: ActivitySummaryItem[] = changes.map((change) =>
+    change.definition?.afterOnly
+      ? { type: "snapshot", path: change.path, label: change.label, value: change.afterText }
+      : {
+          type: "update",
+          path: change.path,
+          label: change.label,
+          before: change.beforeText,
+          after: change.afterText
+        }
+  );
   if (!summaryItems.length) {
     summaryItems = snapshotResult.items.map((item) => ({
       type: "snapshot",
@@ -589,7 +594,8 @@ export const buildActivityViewModel = (
     title,
     fullSentence,
     detailTitle,
-    summaryItems: summaryItems.slice(0, 3),
+    // Mặc định giữ 3 mục; model khai báo `summaryVisibleCount` lớn hơn giữ đủ số mục đó.
+    summaryItems: summaryItems.slice(0, Math.max(3, modelDefinition?.summaryVisibleCount ?? 0)),
     summaryTotal: summaryItems.length,
     changes,
     snapshotItems: snapshotResult.items,

@@ -17,7 +17,6 @@ import {
   dialog,
   ipcMain,
   Menu,
-  safeStorage,
   screen,
   shell,
   type MenuItemConstructorOptions
@@ -29,11 +28,6 @@ import { createPrintService } from "./print.service";
 import ElectronStore from "electron-store";
 import { getConfig, setConfig } from "./config.service";
 import { setupUpdater } from "./updater.service";
-import { createScheduleDisplayConfigService } from "./schedule-display-config.service";
-import {
-  createScheduleDisplayService,
-  type ScheduleDisplayService
-} from "./schedule-display.service";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Store = (ElectronStore as any).default ?? ElectronStore;
@@ -47,10 +41,11 @@ const gotTheLock = is.dev || app.requestSingleInstanceLock();
 
 let mainWindow: BrowserWindow | null = null;
 let customerWindow: BrowserWindow | null = null;
-let scheduleDisplayService: ScheduleDisplayService | null = null;
 let currentScreeningData: PlanScreeningDetailProps | null = null;
 let currentSeatTypes: SeatTypeProps[] = [];
 let currentScreeningOrders: OrderResponseProps[] = [];
+/** Icon ghế đã bán hiệu lực của suất đang mở, chuyển cho màn hình khách (null ⇒ giao diện mặc định). */
+let currentSoldIconUrl: string | null = null;
 
 let currentSeatState: CurrentSeatState = {
   selectedSeats: [],
@@ -421,7 +416,7 @@ function createCustomerWindow(route: string) {
     return;
   }
 
-  customerWindow = new BrowserWindow({
+  const window = new BrowserWindow({
     x: externalDisplay.bounds.x,
     y: externalDisplay.bounds.y,
     width: externalDisplay.bounds.width,
@@ -435,13 +430,18 @@ function createCustomerWindow(route: string) {
     }
   });
 
-  configureDebugTools(customerWindow);
-  configureContextMenu(customerWindow);
+  customerWindow = window;
 
-  loadRenderer(customerWindow, route);
+  configureDebugTools(window);
+  configureContextMenu(window);
 
-  customerWindow.on("closed", () => {
-    customerWindow = null;
+  loadRenderer(window, route);
+
+  // Rời suất rồi vào lại nhanh: `closed` của cửa sổ cũ có thể đến sau khi cửa sổ mới đã được tạo. Chỉ xóa tham
+  // chiếu khi đúng cửa sổ này còn là cửa sổ hiện tại, nếu không main mất cửa sổ mới và ngừng chuyển dữ liệu
+  // (suất, đơn, icon ghế, ghế đang chọn, QR) sang màn hình khách.
+  window.on("closed", () => {
+    if (customerWindow === window) customerWindow = null;
   });
 }
 
@@ -478,28 +478,6 @@ if (!gotTheLock) {
       setConfig(config);
     });
 
-    const displayConfigService = createScheduleDisplayConfigService({
-      configPath: path.join(app.getPath("userData"), "schedule-display.json"),
-      encryption: safeStorage
-    });
-    const displayService = createScheduleDisplayService({
-      rendererRoot: join(__dirname, "../schedule"),
-      getSecret: () => displayConfigService.getApiKey()
-    });
-    scheduleDisplayService = displayService;
-
-    ipcMain.handle("schedule-display:get-status", () => displayService.getStatus());
-    ipcMain.handle("schedule-display:set-api-key", async (_, apiKey: string) => {
-      if (typeof apiKey !== "string") throw new Error("Khóa API không hợp lệ");
-      displayConfigService.setApiKey(apiKey);
-      return displayService.getStatus();
-    });
-    ipcMain.handle("schedule-display:test-connection", (_, apiKey?: string) =>
-      displayService.testConnection(typeof apiKey === "string" ? apiKey : undefined)
-    );
-
-    void displayService.start();
-
     ipcMain.handle("get-printers", async (event) => {
       const win = BrowserWindow.fromWebContents(event.sender);
       if (!win) return [];
@@ -531,7 +509,8 @@ if (!gotTheLock) {
       event.sender.send("customer:update-data", {
         data: currentScreeningData,
         seatTypes: currentSeatTypes,
-        orders: currentScreeningOrders
+        orders: currentScreeningOrders,
+        soldIconUrl: currentSoldIconUrl
       });
       event.sender.send("customer:seat-sync", currentSeatState);
     });
@@ -544,11 +523,13 @@ if (!gotTheLock) {
           data: PlanScreeningDetailProps | null;
           seatTypes: SeatTypeProps[];
           orders: OrderResponseProps[];
+          soldIconUrl?: string | null;
         }
       ) => {
         currentScreeningData = payload?.data ?? null;
         currentSeatTypes = payload?.seatTypes ?? [];
         currentScreeningOrders = payload?.orders ?? [];
+        currentSoldIconUrl = payload?.soldIconUrl ?? null;
 
         if (customerWindow && !customerWindow.isDestroyed()) {
           customerWindow.webContents.send("customer:update-data", payload);
@@ -793,10 +774,6 @@ app.on("before-quit", (event) => {
 
   event.preventDefault();
   void requestAppQuit(mainWindow);
-});
-
-app.on("will-quit", () => {
-  void scheduleDisplayService?.stop();
 });
 
 electronAutoUpdater.on("before-quit-for-update", () => {

@@ -89,6 +89,12 @@ export const navConfig: NavConfigItem[] = [
         to: "/seat-types"
       },
       {
+        label: "Cấu hình icon ghế",
+        key: "seat-icon-configs",
+        permissionKey: "seat_icon_configs",
+        to: "/seat-icon-configs"
+      },
+      {
         label: "Danh sách phòng chiếu",
         key: "screening-rooms",
         permissionKey: "screening_rooms",
@@ -118,6 +124,12 @@ export const navConfig: NavConfigItem[] = [
         key: "ticket-prices",
         permissionKey: "ticket_prices",
         to: "/ticket-prices"
+      },
+      {
+        label: "Cấu hình phụ thu vé",
+        key: "ticket-surcharge-config",
+        permissionKey: "ticket_surcharge_config",
+        to: "/ticket-surcharge-config"
       },
       {
         label: "Danh sách chương trình khuyến mãi",
@@ -181,7 +193,7 @@ export const navConfig: NavConfigItem[] = [
         to: "/showtimes?resetDate=1"
       },
       {
-        label: "In vé online",
+        label: "Danh sách in vé",
         key: "print-online-tickets",
         permissionKey: "print_online_tickets",
         to: "/print-online-tickets"

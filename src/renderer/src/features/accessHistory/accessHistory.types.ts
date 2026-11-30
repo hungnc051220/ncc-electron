@@ -101,6 +101,8 @@ export interface AuditFieldDefinition {
   booleanLabels?: AuditBooleanLabels;
   valueLabels?: Record<string, string>;
   omitWhenEmpty?: boolean;
+  /** Trường mô tả hành động (không có giá trị "trước"): chỉ hiện giá trị sau, cột "Trước thay đổi" để "—". */
+  afterOnly?: boolean;
 }
 
 export interface AuditModelDefinition {
@@ -111,6 +113,16 @@ export interface AuditModelDefinition {
   allowCommonFields?: boolean;
   /** Tên đối tượng cố định cho bảng cấu hình một dòng (không có trường tên), thay cho "Nhãn #Id". */
   fixedEntityLabel?: string;
+  /**
+   * Hiện dòng "đối tượng" ở cột Nội dung thay đổi cho mọi thao tác (mặc định chỉ khi Cập nhật), với nhãn này
+   * (vd "Suất chiếu"), cho bản ghi mà nội dung không tự nói đang áp dụng cho đối tượng nào.
+   */
+  summaryIdentityLabel?: string;
+  /**
+   * Số thay đổi hiện ở cột Nội dung thay đổi trước "+N thay đổi khác" (mặc định 2). Cấu hình nhỏ cần hiện đủ mọi
+   * trường của một lần lưu (vd Cấu hình phụ thu vé) khai báo số trường của nó.
+   */
+  summaryVisibleCount?: number;
 }
 
 export interface AuditActionDefinition {

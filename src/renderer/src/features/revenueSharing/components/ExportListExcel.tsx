@@ -3,6 +3,7 @@ import { saveExcelFile } from "@renderer/lib/saveFile";
 import dayjs from "dayjs";
 import ExcelJS from "exceljs";
 import type { SaveFileResult } from "@renderer/lib/saveFile";
+import { toSharingSplitFields } from "../revenueSplit";
 
 const moneyFormat = "#,##0";
 const invalidFileNameChars = new Set(["<", ">", ":", '"', "/", "\\", "|", "?", "*"]);
@@ -47,6 +48,7 @@ type ExportRevenueSharingListParams = {
     totalRevenueNCC: number;
     totalSharedRevenue: number;
     allRevenue: number;
+    shareableRevenue: number;
   };
   fromDate?: string;
   toDate?: string;
@@ -60,7 +62,7 @@ export const exportRevenueSharingListExcel = async ({
 }: ExportRevenueSharingListParams): Promise<SaveFileResult> => {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Revenue Sharing");
-  const totalColumns = 7;
+  const totalColumns = 8;
   const hasDateRange =
     Boolean(fromDate) && Boolean(toDate) && dayjs(fromDate).isValid() && dayjs(toDate).isValid();
   const formattedFromDate = hasDateRange ? dayjs(fromDate) : null;
@@ -93,7 +95,8 @@ export const exportRevenueSharingListExcel = async ({
     "Ngày phát hành",
     "Doanh thu NCC",
     "Doanh thu chủ phim",
-    "Doanh thu"
+    "Doanh thu",
+    "Doanh thu tính chia"
   ];
 
   headers.forEach((header, index) => {
@@ -109,6 +112,7 @@ export const exportRevenueSharingListExcel = async ({
   ws.getRow(headerRow).height = 24;
 
   data.forEach((item, index) => {
+    const split = toSharingSplitFields(item);
     ws.addRow([
       index + 1,
       item.manufacturerName ?? "",
@@ -118,7 +122,8 @@ export const exportRevenueSharingListExcel = async ({
         : "",
       Number(item.totalRevenue || 0) - Number(item.sharedRevenue || 0),
       Number(item.sharedRevenue || 0),
-      Number(item.totalRevenue || 0)
+      Number(item.totalRevenue || 0),
+      split.shareableRevenue
     ]);
   });
 
@@ -130,7 +135,8 @@ export const exportRevenueSharingListExcel = async ({
     "",
     summary.totalRevenueNCC,
     summary.totalSharedRevenue,
-    summary.allRevenue
+    summary.allRevenue,
+    summary.shareableRevenue
   ]);
   const summaryRowNumber = summaryRow.number;
   const bodyEndRow = summaryRowNumber;
@@ -142,7 +148,8 @@ export const exportRevenueSharingListExcel = async ({
     { width: 16 },
     { width: 18 },
     { width: 22 },
-    { width: 18 }
+    { width: 18 },
+    { width: 20 }
   ];
 
   for (let row = bodyStartRow; row <= bodyEndRow; row++) {
@@ -151,7 +158,7 @@ export const exportRevenueSharingListExcel = async ({
     ws.getCell(row, 3).alignment = { horizontal: "left", vertical: "middle" };
     ws.getCell(row, 4).alignment = { horizontal: "center", vertical: "middle" };
 
-    for (let col = 5; col <= 7; col++) {
+    for (let col = 5; col <= totalColumns; col++) {
       ws.getCell(row, col).alignment = { horizontal: "right", vertical: "middle" };
       ws.getCell(row, col).numFmt = moneyFormat;
     }
@@ -161,7 +168,7 @@ export const exportRevenueSharingListExcel = async ({
   ws.getCell(summaryRowNumber, 1).font = { bold: true };
   ws.getCell(summaryRowNumber, 1).alignment = { horizontal: "center", vertical: "middle" };
 
-  for (let col = 5; col <= 7; col++) {
+  for (let col = 5; col <= totalColumns; col++) {
     ws.getCell(summaryRowNumber, col).font = { bold: true };
     ws.getCell(summaryRowNumber, col).alignment = { horizontal: "right", vertical: "middle" };
     ws.getCell(summaryRowNumber, col).numFmt = moneyFormat;

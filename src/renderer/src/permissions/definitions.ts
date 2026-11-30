@@ -105,6 +105,14 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     actions: ["access", "list", "view", "create", "update", "delete"]
   },
   {
+    key: "seat_icon_configs",
+    module: "Quản lý danh sách",
+    label: "Cấu hình icon ghế",
+    route: "/seat-icon-configs",
+    description: "Ảnh thay cho ô ghế đã bán trên sơ đồ bán vé theo toàn rạp, phòng chiếu hoặc phim",
+    actions: ["access", "list", "view", "create", "update", "delete"]
+  },
+  {
     key: "screening_rooms",
     module: "Quản lý danh sách",
     label: "Phòng chiếu",
@@ -138,6 +146,15 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     label: "Giá vé",
     route: "/ticket-prices",
     actions: ["access", "list", "view", "create", "update", "delete"]
+  },
+  {
+    key: "ticket_surcharge_config",
+    module: "Quản lý danh sách",
+    label: "Cấu hình phụ thu vé",
+    route: "/ticket-surcharge-config",
+    description:
+      "Phân chia doanh thu phụ thu theo giá vé gốc (báo cáo) và phụ thu phim dài cho vé U22 (giá bán)",
+    actions: ["access", "view", "update"]
   },
   {
     key: "vouchers",
@@ -206,7 +223,7 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
   {
     key: "print_online_tickets",
     module: "Bán vé",
-    label: "In vé online",
+    label: "Danh sách in vé",
     route: "/print-online-tickets",
     actions: ["access", "list", "view", "print"]
   },
