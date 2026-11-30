@@ -184,6 +184,10 @@ const AutoHeightTable = <RecordType extends object>({
       ref={containerRef}
       className={cn(
         "h-full min-h-0 min-w-0 flex-1 overflow-hidden [&_.ant-table-thead_.ant-table-cell]:whitespace-nowrap",
+        // Summary fixed: antd kẻ viền trên bằng box-shadow tràn lên vùng body, bị các ô cột fixed
+        // (z-index cao hơn) của dòng body phía dưới che khi chưa cuộn tới cùng -> mất viền ở cột đầu/cuối.
+        // Vẽ viền bằng inset shadow ngay trong ô summary để không gì che được.
+        "[&_div.ant-table-summary]:shadow-none [&_div.ant-table-summary_td]:shadow-[inset_0_1px_0_var(--ant-table-border-color)]",
         containerClassName
       )}
     >

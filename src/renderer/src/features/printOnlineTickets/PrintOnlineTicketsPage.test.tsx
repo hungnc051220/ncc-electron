@@ -72,7 +72,7 @@ const response = (data: PrintOnlineOrderRow[]): PrintOnlineOrdersResponse => ({
 const lastQuery = () =>
   vi.mocked(ordersApi.getPrintOnline).mock.calls.at(-1)?.[0] as PrintOnlineOrdersQuery;
 
-const renderPage = () => {
+const renderPage = (initialEntry = "/print-online-tickets") => {
   usePermissionStore.setState({
     assignments: [
       {
@@ -86,7 +86,7 @@ const renderPage = () => {
     <QueryClientProvider client={queryClient}>
       <ConfigProvider theme={{ token: { motion: false } }}>
         <App>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={[initialEntry]}>
             <PrintOnlineTicketsPage />
           </MemoryRouter>
         </App>
@@ -115,9 +115,11 @@ describe("PrintOnlineTicketsPage", () => {
     renderPage();
 
     expect(await screen.findByText("XK001")).toBeInTheDocument();
-    expect(lastQuery()).toMatchObject({ current: 1, pageSize: 20 });
+    expect(lastQuery()).toMatchObject({ channel: "online", current: 1, pageSize: 20 });
     expect(lastQuery().projectDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(screen.getByText(/1\/3 đơn đã in, 6 vé/)).toBeInTheDocument();
+    expect(await screen.findByTestId("print-online-summary")).toHaveTextContent(
+      "Tổng cả ngày: 3 đơn · Đã in: 1 · Chưa in: 2"
+    );
   });
 
   it("gửi từ khóa tìm kiếm lên server sau debounce", async () => {
@@ -155,5 +157,31 @@ describe("PrintOnlineTicketsPage", () => {
     );
     expect(ordersApi.getDetail).toHaveBeenCalledWith(1);
     expect(vi.mocked(window.api.printTickets).mock.calls[0]?.[0]).toEqual([{ seat: "A1" }]);
+  });
+
+  it("tab offline không tải sẵn danh sách, chỉ tìm khi có từ khóa và tìm trên mọi ngày", async () => {
+    renderPage("/print-online-tickets?tab=offline");
+    const offlineQueries = () =>
+      vi
+        .mocked(ordersApi.getPrintOnline)
+        .mock.calls.map(([query]) => query)
+        .filter((query) => query.channel === "offline");
+
+    const panel = screen
+      .getAllByRole("tabpanel", { hidden: true })
+      .find((element) => element.id.endsWith("panel-offline")) as HTMLElement;
+    expect(within(panel).getByText(/để tìm đơn offline/)).toBeInTheDocument();
+    expect(offlineQueries()).toHaveLength(0);
+
+    fireEvent.change(screen.getByLabelText("Tìm kiếm đơn offline"), {
+      target: { value: "XK001" }
+    });
+
+    await waitFor(() => expect(offlineQueries().at(-1)).toMatchObject({ keyword: "XK001" }), {
+      timeout: 3000
+    });
+    expect(offlineQueries().at(-1)?.projectDate).toBeUndefined();
+    expect(await within(panel).findByText("XK001")).toBeInTheDocument();
+    expect(within(panel).getByText(/Tìm thấy/)).toHaveTextContent("Tìm thấy 3 đơn");
   });
 });

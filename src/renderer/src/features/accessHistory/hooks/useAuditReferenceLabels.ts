@@ -479,7 +479,10 @@ const buildEntityReferenceRequest = (
         queryFn: () => planCinemasApi.getDetail(numericId),
         extract: (data) => createEntityEntry(candidate, getObjectString(data, "name"))
       };
+    // Ưu đãi U22 (PlanScreeningPolicy) và giá vé (PlanScreeningPricing) của suất: EntityId là Id suất chiếu.
     case "planscreenings":
+    case "planscreeningpolicy":
+    case "planscreeningpricing":
       return {
         requestId,
         queryKey: planScreeningsKeys.getDetail(numericId),

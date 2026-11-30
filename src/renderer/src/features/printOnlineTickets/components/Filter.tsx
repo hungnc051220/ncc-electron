@@ -1,15 +1,15 @@
 import { FilterOutlined } from "@ant-design/icons";
 import { Button, DatePicker, Form, Modal } from "antd";
-import { useEffect, useState } from "react";
-import { ValuesProps } from "../PrintOnlineTicketsPage";
+import dayjs from "dayjs";
+import { startTransition, useEffect, useState } from "react";
+import { getDefaultFilterValues, type ValuesProps } from "../usePrintTicketsState";
 
 interface FilterProps {
-  onSearch: (values: ValuesProps) => void;
   filterValues: ValuesProps;
-  setCurrent: (page: number) => void;
+  onSearch: (values: ValuesProps) => void;
 }
 
-const Filter = ({ onSearch, filterValues, setCurrent }: FilterProps) => {
+const Filter = ({ filterValues, onSearch }: FilterProps) => {
   const [form] = Form.useForm<ValuesProps>();
   const [open, setOpen] = useState(false);
 
@@ -17,7 +17,17 @@ const Filter = ({ onSearch, filterValues, setCurrent }: FilterProps) => {
     form.setFieldsValue(filterValues);
   }, [filterValues, form]);
 
-  const isEmptyFilter = Object.keys(filterValues).length === 0;
+  const onClear = () => {
+    setOpen(false);
+    startTransition(() => {
+      const defaultValues = getDefaultFilterValues();
+      form.setFieldsValue(defaultValues);
+      onSearch(defaultValues);
+    });
+  };
+
+  // Mặc định là ngày hôm nay; chỉ báo đang lọc khi chọn ngày khác.
+  const hasActiveFilter = !filterValues.projectDate.isSame(dayjs(), "day");
 
   return (
     <>
@@ -25,11 +35,11 @@ const Filter = ({ onSearch, filterValues, setCurrent }: FilterProps) => {
         <Button variant="outlined" icon={<FilterOutlined />} onClick={() => setOpen(true)}>
           Bộ lọc
         </Button>
-        {!isEmptyFilter && (
-          <div className="absolute size-3 -right-1 -top-1">
+        {hasActiveFilter && (
+          <div className="absolute right-0 top-0 z-10 size-3 translate-x-1/3 -translate-y-1/3">
             <span className="relative flex size-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75"></span>
-              <span className="relative inline-flex size-3 rounded-full bg-primary"></span>
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
+              <span className="relative inline-flex size-3 rounded-full bg-primary" />
             </span>
           </div>
         )}
@@ -40,7 +50,6 @@ const Filter = ({ onSearch, filterValues, setCurrent }: FilterProps) => {
         okText="Tìm kiếm"
         okButtonProps={{ htmlType: "submit", autoFocus: true }}
         onCancel={() => setOpen(false)}
-        width={400}
         forceRender
         modalRender={(dom) => (
           <Form
@@ -48,15 +57,26 @@ const Filter = ({ onSearch, filterValues, setCurrent }: FilterProps) => {
             form={form}
             onFinish={(values) => {
               setOpen(false);
-              setCurrent(1);
               onSearch(values);
             }}
           >
             {dom}
           </Form>
         )}
+        footer={(_, { OkBtn, CancelBtn }) => (
+          <>
+            <CancelBtn />
+            <Button onClick={onClear}>Xóa bộ lọc</Button>
+            <OkBtn />
+          </>
+        )}
+        width={400}
       >
-        <Form.Item name="projectDate" label="Ngày chiếu">
+        <Form.Item
+          name="projectDate"
+          label="Ngày chiếu"
+          rules={[{ required: true, message: "Vui lòng chọn ngày chiếu" }]}
+        >
           <DatePicker className="w-full" format="DD/MM/YYYY" allowClear={false} />
         </Form.Item>
       </Modal>
