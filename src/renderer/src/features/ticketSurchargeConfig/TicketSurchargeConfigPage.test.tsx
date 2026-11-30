@@ -169,12 +169,14 @@ describe("TicketSurchargeConfigPage", { timeout: 30000 }, () => {
     expect(within(dialog).getByTestId("surcharge-config-changes")).toHaveTextContent(
       "Hủy lịch chờ áp dụng"
     );
+    // Switching off keeps the pending day in the draft; off while the plan in force is off is applied now and
+    // cancels the plan on both sides (planSplitDraft here, planSplitSave in the backend), whatever day is sent.
     await waitFor(() =>
       expect(state.putBodies).toEqual([
         {
           enabled: false,
           baseTicketPrice: 70000,
-          effectiveDate: TODAY,
+          effectiveDate: "2027-01-01",
           u22SurchargeEnabled: false,
           expectedVersionId: 1
         }
