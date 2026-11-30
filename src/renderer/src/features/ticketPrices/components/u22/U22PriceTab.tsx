@@ -144,8 +144,9 @@ const U22PriceTab = ({ config, isLoading, error, onRetry }: U22PriceTabProps) =>
             <span>
               Phim có phụ thu: <strong>giá vé U22 = giá U22 + phụ thu phim dài của suất</strong>{" "}
               (VD: 55.000đ + 10.000đ = <strong>65.000đ</strong>; 70.000đ + 10.000đ ={" "}
-              <strong>80.000đ</strong>). Chỉ áp dụng khi máy chủ bật tính năng phụ thu U22 phim dài;
-              POS và website luôn hiển thị giá cuối do máy chủ trả về.
+              <strong>80.000đ</strong>). Chỉ áp dụng khi bật{" "}
+              <strong>&quot;Áp dụng phụ thu phim dài cho vé U22&quot;</strong> ở menu Cấu hình phụ
+              thu vé; POS và website luôn hiển thị giá cuối do máy chủ trả về.
             </span>
           }
         />
