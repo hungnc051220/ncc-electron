@@ -195,6 +195,7 @@ describe("access history registry", () => {
       "PlanScreeningPricing",
       "PlanScreeningPolicy",
       "SeatIconConfig",
+      "RevenueSplitConfig",
       "Customer",
       "User"
     ]);
@@ -203,6 +204,7 @@ describe("access history registry", () => {
     expect(getModelDefinition("PlanCinemaFlying")?.label).toBe("Kế hoạch chiếu phim");
     expect(getModelDefinition("Position")?.label).toBe("Hạng ghế");
     expect(getModelDefinition("User")?.label).toBe("Tài khoản người dùng");
+    expect(getModelDefinition("RevenueSplitConfig")).toBeDefined();
   });
 
   it("supports production aliases and keeps unknown fields unmapped", () => {
