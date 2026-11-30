@@ -214,7 +214,7 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
   {
     key: "print_online_tickets",
     module: "Bán vé",
-    label: "In vé online",
+    label: "Danh sách in vé",
     route: "/print-online-tickets",
     actions: ["access", "list", "view", "print"]
   },

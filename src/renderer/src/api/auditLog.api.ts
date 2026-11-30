@@ -5,7 +5,8 @@ import queryString from "query-string";
 export interface AuditLogQuery {
   current: number;
   pageSize: number;
-  model?: string;
+  /** Một model, hoặc nhiều model cùng nghĩa (vd `Customer` + `User`) lọc bằng `in`. */
+  model?: string | string[];
   userId?: number;
   fromDate?: string;
   toDate?: string;
@@ -21,7 +22,10 @@ export const auditLogApi = {
       filter.userId = userId;
     }
 
-    if (model) {
+    if (Array.isArray(model)) {
+      if (model.length === 1) filter.model = model[0];
+      else if (model.length > 1) filter.model = { in: model };
+    } else if (model) {
       filter.model = model;
     }
 

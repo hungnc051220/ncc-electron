@@ -153,7 +153,6 @@ const Filter = ({ onSearch, filterValues, setCurrent, countries }: FilterProps) 
                   { label: "Ngày", value: "day" },
                   { label: "Năm", value: "year" }
                 ]}
-                className="bg-gray-200/80"
                 onChange={(value) => {
                   const nextType = value as PremieredPickerType;
 
