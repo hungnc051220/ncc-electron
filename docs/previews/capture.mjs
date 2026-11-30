@@ -16,7 +16,8 @@ const channelArg = process.argv.find((arg) => arg.startsWith("--channel="));
 
 const browser = await chromium.launch(channelArg ? { channel: channelArg.slice(10) } : {});
 for (const width of widths) {
-  const outDir = width === 1366 ? join(here, "screenshots") : join(here, "screenshots", String(width));
+  const outDir =
+    width === 1366 ? join(here, "screenshots") : join(here, "screenshots", String(width));
   mkdirSync(outDir, { recursive: true });
   const page = await browser.newPage({ viewport: { width, height: 768 }, locale: "vi-VN" });
   await page.goto(`${htmlUrl}?bare=1&w=${width}`);
