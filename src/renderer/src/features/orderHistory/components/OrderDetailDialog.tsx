@@ -1568,6 +1568,18 @@ const OrderDetailDialog = ({
                     valueClassName: "text-rose-600"
                   }
                 )}
+                {!!currentDetail?.u22Surcharge?.filmSurcharge && (
+                  <>
+                    {renderInfoRow(
+                      "Giá U22",
+                      formatMoney(currentDetail.u22Surcharge.u22ConfigPrice)
+                    )}
+                    {renderInfoRow(
+                      "Phụ thu phim dài",
+                      `+${formatMoney(currentDetail.u22Surcharge.filmSurcharge)}`
+                    )}
+                  </>
+                )}
                 {renderInfoRow("Điểm thưởng đã áp dụng", `-${formatMoney(pricePointReward)}`, {
                   valueClassName: "text-rose-600"
                 })}
