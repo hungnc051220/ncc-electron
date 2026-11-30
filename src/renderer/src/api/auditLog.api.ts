@@ -8,18 +8,24 @@ export interface AuditLogQuery {
   /** Một model, hoặc nhiều model cùng nghĩa (vd `Customer` + `User`) lọc bằng `in`. */
   model?: string | string[];
   userId?: number;
+  /** Thao tác (`StaffAuditLog.Action`): CREATE / UPDATE / DELETE. */
+  action?: string;
   fromDate?: string;
   toDate?: string;
 }
 
 export const auditLogApi = {
   getAll: async (params: AuditLogQuery): Promise<ApiResponse<AuditLogProps>> => {
-    const { current, pageSize, model, userId, fromDate, toDate } = params;
+    const { current, pageSize, model, userId, action, fromDate, toDate } = params;
 
     const filter: Record<string, unknown> = {};
 
     if (userId !== undefined && userId !== null) {
       filter.userId = userId;
+    }
+
+    if (action) {
+      filter.action = action;
     }
 
     if (Array.isArray(model)) {
