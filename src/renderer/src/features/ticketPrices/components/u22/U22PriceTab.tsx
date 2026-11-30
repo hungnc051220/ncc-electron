@@ -130,6 +130,10 @@ const U22PriceTab = ({ config, isLoading, error, onRetry }: U22PriceTabProps) =>
         <Text type="secondary">
           Giá mới áp dụng cho các đơn bán sau khi lưu. Vé đã bán không tính lại.
         </Text>
+        <Text type="secondary" className="mt-1 block" data-testid="u22-long-film-note">
+          Giá trên chưa bao gồm phụ thu phim dài: với phim có phụ thu, giá vé U22 = giá trên + phụ
+          thu phim dài của suất chiếu (khi máy chủ bật tính năng phụ thu U22 phim dài).
+        </Text>
       </Card>
     </div>
   );
