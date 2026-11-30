@@ -75,7 +75,12 @@ export type VnpaySposErrorCode =
   | "SPOS_MANUAL_PAID_FORBIDDEN"
   | "SPOS_ORDER_METHOD_LOCKED"
   | "ORDER_STATUS_CHANGED"
-  | "PAYMENT_TYPE_NOT_SUPPORTED";
+  | "PAYMENT_TYPE_NOT_SUPPORTED"
+  /** Đơn do nhân viên khác gửi sang SmartPOS: chỉ người đó hoặc quản trị được gửi lại / hủy (contract v2 §5.1). */
+  | "REQUEST_OWNED_BY_OTHER_STAFF"
+  | "ORDER_NOT_FOUND"
+  | "ORDER_NOT_ELIGIBLE"
+  | "PROVIDER_UNAVAILABLE";
 
 export interface VnpaySposTerminalSummary {
   terminalCode: string;

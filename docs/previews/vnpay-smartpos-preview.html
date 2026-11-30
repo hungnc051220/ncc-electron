@@ -863,8 +863,10 @@ const STATES = [
         <div class="it"><span class="w">Tính năng tắt</span><span class="q">Thanh toán VNPay SmartPOS đang tắt tại rạp này.</span></div>
         <div class="it"><span class="w">Chưa cấu hình VNPay</span><span class="q">Rạp chưa cấu hình kết nối VNPay SmartPOS. Liên hệ quản trị.</span></div>
         <div class="it"><span class="w">Liên kết đang tắt</span><span class="q">Liên kết SmartPOS SPOS-Q3 đang tạm tắt.</span></div>
+        <div class="it"><span class="w">Có voucher giấy</span><span class="q">Đơn có voucher giấy chỉ thu phần còn lại bằng tiền mặt, VietQR hoặc VNPayQR.</span></div>
+        <div class="it"><span class="w">Tổng tiền 0đ</span><span class="q">Đơn không cần thanh toán qua SmartPOS.</span></div>
       </div>`,
-    note: ['Radio xám + tooltip khi rê chuột, giống radio SmartPOS đang khóa trên develop.', 'Khung nét đứt chỉ là chú thích cho PO, không có trong app.'] },
+    note: ['Radio xám + tooltip khi rê chuột, giống radio SmartPOS đang khóa trên develop.', 'Voucher giấy: backend không cho phép SmartPOS (allowedPaymentMethods = tiền mặt / VietQR / VNPayQR), nên radio khóa. VIP, mã voucher, U22, điểm: giá do server tính khi tạo đơn, SmartPOS thu đúng tổng đơn như VNPayQR.', 'Khung nét đứt chỉ là chú thích cho PO, không có trong app.'] },
   { id: 'sending', group: 'Màn bán vé', dot: 'var(--blue)', label: 'Đang gửi yêu cầu sang máy',
     bg: () => posPage(), overlay: () => chooseMethodDialog({ method: 'card', sending: true }),
     note: ['Bấm "Gửi sang SmartPOS" → tạo đơn + gửi yêu cầu kèm hình thức đã chọn. Nút khóa và hiện "Đang gửi…" để chống bấm hai lần.'] },
@@ -877,7 +879,7 @@ const STATES = [
         <ul><li>Khách <b>chưa bị trừ tiền</b> cho đơn này.</li><li>Chờ đơn #412300 hoàn tất trên máy rồi bấm "Gửi lại".</li><li>Hoặc đóng và chọn phương thức thanh toán khác.</li></ul>`,
       foot: btn({ label: 'Đóng', lg: false, block: false, goto: 'checkout-available' }) + btn({ label: 'Gửi lại', icon: 'send', primary: true, lg: false, block: false, goto: 'waiting-device' })
     }),
-    note: ['Lỗi khi gửi (trước khi có yêu cầu trên máy) → hộp lỗi đỏ, nhấn mạnh "chưa bị trừ tiền".'] },
+    note: ['Lỗi khi gửi (trước khi có yêu cầu trên máy) → hộp lỗi đỏ, nhấn mạnh "chưa bị trừ tiền".', 'Cùng kiểu hộp lỗi cho: đơn do nhân viên khác gửi sang máy (403 REQUEST_OWNED_BY_OTHER_STAFF → "liên hệ người gửi hoặc quản lý"), đơn vừa bị hủy/đổi trạng thái (409 ORDER_STATUS_CHANGED → tải lại đơn).'] },
 
   { id: 'waiting-device', group: 'Màn chờ', dot: 'var(--blue)', label: 'WAITING_DEVICE · chờ máy nhận',
     overlay: () => sposModal({
@@ -902,7 +904,7 @@ const STATES = [
       status: statusCard({ tone: 'blue', icon: 'loader', spin: true, title: 'Khách đang thanh toán trên máy', desc: 'Đang chờ VNPay xác nhận. Không thu tiền bằng hình thức khác.', timer: '1:18' }),
       screen: SCREENS.processing, payType: 'card', actions: waitActions()
     }), bg: () => posPage({ method: 'card' }),
-    note: ['"Hủy yêu cầu" vẫn bấm được nhưng luôn qua hộp xác nhận (tiền có thể vẫn về).'] },
+    note: ['"Hủy yêu cầu" vẫn bấm được nhưng luôn qua hộp xác nhận (tiền có thể vẫn về).', 'Không có nút hủy đơn hay trả ghế: hủy đơn ở màn khác bị backend chặn (409 SPOS_BILL_IN_PROGRESS) cho tới khi giao dịch được xác minh.'] },
   { id: 'checking', group: 'Màn chờ', dot: 'var(--blue)', label: 'Đang "Kiểm tra lại" (loading)',
     overlay: () => sposModal({ ...WAIT_PAYMENT, actions: waitActions({ checking: true }), hint: 'Đang hỏi VNPay trạng thái giao dịch…' }), bg: () => posPage({ method: 'card' }),
     note: ['Khi một yêu cầu đang chạy: nút đó quay loading, nút còn lại bị khóa (giống QrCodeDialog isBusy).'] },
