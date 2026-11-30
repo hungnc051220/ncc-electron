@@ -1,5 +1,5 @@
 /**
- * VNPay SmartPOS: kiểu dữ liệu theo contract backend v1 (27/11/2026),
+ * VNPay SmartPOS: kiểu dữ liệu theo contract backend v2 (01/12/2026, tích hợp chính thức VNPay App-to-App),
  * `ncc-online-be-nestjs/docs/integrations/vnpay-smartpos-mobile-api-contract.md` §5–§8.
  * Database là nguồn sự thật; payload socket chỉ là tín hiệu "có thay đổi".
  */
@@ -41,7 +41,8 @@ export type VnpaySposReconcileReason =
   | "AMOUNT_MISMATCH"
   | "PAID_AFTER_BILL_CLOSED"
   | "PAID_AFTER_ORDER_CLOSED"
-  | "DUPLICATE_PAYMENT";
+  | "DUPLICATE_PAYMENT"
+  | "TERMINAL_MISMATCH";
 
 export type VnpaySposFailureSource =
   | "PROVIDER_IPN"
@@ -133,6 +134,8 @@ export interface VnpaySposBillStatus {
   createdAt: string;
   updatedAt: string;
   serverTime: string;
+  /** Payload App-to-App cho máy SmartPOS; với API của Electron luôn `null` (Electron không mở VNPay). */
+  vnpayAppRequest?: null;
 }
 
 /** `request` của `OrderPaymentStatus`: yêu cầu thanh toán quầy đã giao cho SmartPOS. */
