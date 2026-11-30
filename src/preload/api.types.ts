@@ -20,6 +20,11 @@ export interface CustomerScreenPayload {
   data: PlanScreeningDetailProps | null;
   seatTypes: SeatTypeProps[];
   orders: OrderResponseProps[];
+  /**
+   * Icon ghế đã bán hiệu lực của suất (màn bán vé đã lấy qua `GET /seat-icon-configs/effective`); `null`/thiếu ⇒
+   * màn hình khách giữ giao diện mặc định. Màn hình khách không tự gọi API để luôn khớp với màn bán vé.
+   */
+  soldIconUrl?: string | null;
 }
 
 export interface SaveFileFilter {
