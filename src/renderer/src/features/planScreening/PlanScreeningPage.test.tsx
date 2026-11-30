@@ -1,5 +1,5 @@
 import { act, render, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   ListSeat,
   OrderPaymentUpdatedPayload,
@@ -119,10 +119,11 @@ vi.mock("./components/Actions", () => ({
   }
 }));
 vi.mock("./components/QrCodeDialog", () => ({ default: () => null }));
+// Sơ đồ ghế giả vẫn render `footer` (thanh thao tác Actions nằm trong footer của Seats từ Bottom Action Bar).
 vi.mock("./components/Seats", () => ({
   default: (props: Record<string, unknown>) => {
     mocks.seatsProps = props;
-    return null;
+    return (props.footer as import("react").ReactNode) ?? null;
   }
 }));
 
@@ -583,5 +584,87 @@ describe("PlanScreeningPage sold seat icon", () => {
 
     expect(mocks.refetchPlanScreeningDetail).toHaveBeenCalledTimes(1);
     expect(mocks.refetchEffectiveSeatIcon).toHaveBeenCalledTimes(1);
+  });
+  describe("customer screen", () => {
+    const originalApi = window.api;
+    const originalHash = window.location.hash;
+    let customerDataHandler: ((payload: unknown) => void) | undefined;
+    const sendCustomerData = vi.fn();
+
+    beforeEach(() => {
+      customerDataHandler = undefined;
+      sendCustomerData.mockReset();
+      window.api = {
+        sendCustomerData,
+        openCustomerScreen: vi.fn(),
+        closeCustomerScreen: vi.fn(),
+        sendSeatUpdate: vi.fn(),
+        onCustomerData: (cb: (payload: unknown) => void) => {
+          customerDataHandler = cb;
+          return () => undefined;
+        },
+        onSeatSync: () => () => undefined,
+        onQrSync: () => () => undefined,
+        onThemeUpdate: () => () => undefined,
+        requestTheme: vi.fn(),
+        sendQrClose: vi.fn(),
+        requestCustomerInit: vi.fn()
+      } as unknown as typeof window.api;
+    });
+
+    afterEach(() => {
+      window.api = originalApi;
+      window.location.hash = originalHash;
+    });
+
+    it("sends the effective icon to the customer screen with the screening data", async () => {
+      render(<PlanScreeningPage />);
+
+      await waitFor(() =>
+        expect(sendCustomerData).toHaveBeenLastCalledWith(
+          expect.objectContaining({ soldIconUrl: ICON })
+        )
+      );
+    });
+
+    it("customer screen shows the icon received over IPC without calling the API itself", async () => {
+      window.location.hash = "#/plan-screening/410078?view=customer";
+
+      render(<PlanScreeningPage />);
+
+      // Màn hình khách không tự gọi API icon; sơ đồ ghế chỉ có khi đã nhận dữ liệu suất qua IPC.
+      expect(mocks.effectiveSeatIconArgs.at(-1)?.[1]).toBe(false);
+
+      act(() => {
+        customerDataHandler?.({
+          data: mocks.planData,
+          seatTypes: [],
+          orders: [],
+          soldIconUrl: ICON
+        });
+      });
+      await waitFor(() => expect(mocks.seatsProps?.soldIconUrl).toBe(ICON));
+
+      // Màn bán vé không có icon (hoặc bản cũ không gửi trường này) ⇒ giao diện mặc định.
+      act(() => {
+        customerDataHandler?.({ data: mocks.planData, seatTypes: [], orders: [] });
+      });
+      await waitFor(() => expect(mocks.seatsProps?.soldIconUrl).toBeNull());
+    });
+
+    it("shows the developer credit only on the customer screen", () => {
+      const { unmount } = render(<PlanScreeningPage />);
+      expect(document.querySelector("[data-testid='customer-screen-credit']")).toBeNull();
+      unmount();
+
+      window.location.hash = "#/plan-screening/410078?view=customer";
+      render(<PlanScreeningPage />);
+      act(() => {
+        customerDataHandler?.({ data: mocks.planData, seatTypes: [], orders: [] });
+      });
+      expect(document.querySelector("[data-testid='customer-screen-credit']")?.textContent).toBe(
+        "Phát triển bởi Nguyễn Cảnh Hưng"
+      );
+    });
   });
 });

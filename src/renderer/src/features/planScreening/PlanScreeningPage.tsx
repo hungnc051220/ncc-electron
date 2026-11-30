@@ -138,6 +138,7 @@ const PlanScreeningPage = () => {
   const [customerData, setCustomerData] = useState<PlanScreeningDetailProps | undefined>(undefined);
   const [customerSeatTypes, setCustomerSeatTypes] = useState<SeatTypeProps[]>([]);
   const [customerOrders, setCustomerOrders] = useState<OrderResponseProps[]>([]);
+  const [customerSoldIconUrl, setCustomerSoldIconUrl] = useState<string | null>(null);
   const isCustomerMode = window.location.hash.includes("view=customer");
   const [qrState, setQrState] = useState<QrState>({ isOpen: false });
   const { posName } = useSettingPosStore();
@@ -180,8 +181,8 @@ const PlanScreeningPage = () => {
     refetch: refetchOrdersByScreening
   } = useOrdersByScreening(Number(id));
   const { data: seatTypesRes } = useSeatTypes({ current: 1, pageSize: 1000 });
-  // Icon ghế đã bán của suất: một request theo phim + phòng, backend chọn cấu hình ưu tiên. Màn hình khách
-  // giữ giao diện mặc định (không gọi API, không nhận icon qua IPC) trong V1.
+  // Icon ghế đã bán của suất: một request theo phim + phòng, backend chọn cấu hình ưu tiên. Màn hình khách không
+  // tự gọi API mà nhận đúng icon này qua IPC `sendCustomerData`, nên hai màn luôn hiện giống nhau.
   const { imageUrl: soldIconUrl, refetch: refetchEffectiveSeatIcon } = useEffectiveSeatIcon(
     { filmId: data?.filmId, roomId: data?.roomId },
     !isCustomerMode
@@ -727,10 +728,11 @@ const PlanScreeningPage = () => {
       window.api?.sendCustomerData({
         data,
         seatTypes,
-        orders: orders || []
+        orders: orders || [],
+        soldIconUrl: soldIconUrl ?? null
       });
     }
-  }, [data, isCustomerMode, orders, seatTypes]);
+  }, [data, isCustomerMode, orders, seatTypes, soldIconUrl]);
 
   useEffect(() => {
     if (id && !isCustomerMode) window.api?.openCustomerScreen(Number(id));
@@ -747,6 +749,7 @@ const PlanScreeningPage = () => {
       setCustomerData(payload?.data || undefined);
       setCustomerSeatTypes(payload?.seatTypes || []);
       setCustomerOrders(payload?.orders || []);
+      setCustomerSoldIconUrl(payload?.soldIconUrl ?? null);
     });
 
     return () => unsubscribe?.();
@@ -759,6 +762,7 @@ const PlanScreeningPage = () => {
       setCustomerData(payload?.data || undefined);
       setCustomerSeatTypes(payload?.seatTypes || []);
       setCustomerOrders(payload?.orders || []);
+      setCustomerSoldIconUrl(payload?.soldIconUrl ?? null);
     });
 
     const unsubSeat = window.api?.onSeatSync((seatState) => {
@@ -1463,7 +1467,7 @@ const PlanScreeningPage = () => {
                   ]);
                 }
           }
-          soldIconUrl={isCustomerMode ? null : soldIconUrl}
+          soldIconUrl={isCustomerMode ? customerSoldIconUrl : soldIconUrl}
           footer={
             !isCustomerMode && data ? (
               <Actions
@@ -1481,6 +1485,15 @@ const PlanScreeningPage = () => {
             ) : undefined
           }
         />
+
+        {isCustomerMode && (
+          <p
+            data-testid="customer-screen-credit"
+            className="pointer-events-none absolute right-6 bottom-4 z-10 m-0 text-xs text-slate-400 dark:text-slate-500"
+          >
+            Phát triển bởi Nguyễn Cảnh Hưng
+          </p>
+        )}
 
         {isCustomerMode && qrState.isOpen && qrState.data && (
           <QrCodeDialog open dataQr={qrState.data} isCustomerView />
