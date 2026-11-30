@@ -116,6 +116,11 @@ export interface AuditModelDefinition {
    * (vd "Suất chiếu"), cho bản ghi mà nội dung không tự nói đang áp dụng cho đối tượng nào.
    */
   summaryIdentityLabel?: string;
+  /**
+   * Số thay đổi hiện ở cột Nội dung thay đổi trước "+N thay đổi khác" (mặc định 2). Cấu hình nhỏ cần hiện đủ mọi
+   * trường của một lần lưu (vd Cấu hình phụ thu vé: 3 trường) khai báo số trường của nó (tối đa 3).
+   */
+  summaryVisibleCount?: number;
 }
 
 export interface AuditActionDefinition {

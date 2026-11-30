@@ -13,6 +13,9 @@ import type { ReactNode } from "react";
 import { getModelDefinition, shouldShowSummaryIdentity } from "../accessHistory.registry";
 import AuditImageValue from "./AuditImageValue";
 
+/** Số thay đổi hiện ở cột Nội dung thay đổi khi model không khai báo `summaryVisibleCount`. */
+const DEFAULT_SUMMARY_COUNT = 2;
+
 const { Text } = Typography;
 
 interface ActivityHistoryTableProps {
@@ -198,7 +201,9 @@ const ActivityHistoryTable = ({
       width: 420,
       render: (_, activity) => {
         const showIdentity = shouldShowSummaryIdentity(activity.record.model, activity.action);
-        const visibleSummaries = activity.summaryItems.slice(0, 2);
+        const visibleCount =
+          getModelDefinition(activity.record.model)?.summaryVisibleCount ?? DEFAULT_SUMMARY_COUNT;
+        const visibleSummaries = activity.summaryItems.slice(0, visibleCount);
         const hiddenCount = Math.max(activity.summaryTotal - visibleSummaries.length, 0);
 
         if (!showIdentity && visibleSummaries.length === 0) {

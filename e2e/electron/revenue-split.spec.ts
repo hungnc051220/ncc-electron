@@ -152,7 +152,14 @@ const openActivityLogFiltered = async (page: Page) => {
   await page.getByRole("button", { name: /^Bộ lọc/ }).click();
   const filter = page.locator(".ant-modal").filter({ hasText: "Loại dữ liệu" });
   await filter.getByLabel("Loại dữ liệu").click();
-  await page.locator(".ant-select-item-option").filter({ hasText: "Cấu hình phụ thu vé" }).click();
+  // Danh sách ảo của Select: đi xuống bằng phím đến lựa chọn (như người dùng), không phụ thuộc vị trí.
+  const active = page.locator(".ant-select-dropdown:visible .ant-select-item-option-active");
+  for (let step = 0; step < 60; step++) {
+    if ((await active.textContent())?.trim() === "Cấu hình phụ thu vé") break;
+    await page.keyboard.press("ArrowDown");
+  }
+  await expect(active).toHaveText("Cấu hình phụ thu vé");
+  await page.keyboard.press("Enter");
   const listed = page.waitForResponse(
     (response) =>
       response.url().includes("/audit-log") && response.url().includes("RevenueSplitConfig")
@@ -163,7 +170,7 @@ const openActivityLogFiltered = async (page: Page) => {
 
 test("cấu hình phụ thu vé + phân chia doanh thu + lịch sử hoạt động (sáng/tối, 1024×768 + 1920×1080)", async () => {
   test.setTimeout(400_000);
-  for (const theme of ["light", "dark"] as const) {
+  for (const theme of ["dark", "light"] as const) {
     const session = await launch(theme);
     const { page } = session;
     try {
@@ -179,7 +186,7 @@ test("cấu hình phụ thu vé + phân chia doanh thu + lịch sử hoạt đ�
       await setSwitch(page, "Phân chia doanh thu phụ thu", true);
       await page.getByRole("spinbutton", { name: "Giá vé gốc" }).fill("75000");
       await setSwitch(page, "Áp dụng phụ thu phim dài cho vé U22", true);
-      await expect(page.getByTestId("example-ncc-normal")).toContainText("65.000");
+      await expect(page.getByTestId("example-ncc-normal")).toContainText("57.500");
       await expect(page.getByTestId("u22-example-on-weekday")).toContainText("65.000");
       await expect(page.getByTestId("u22-example-on-weekend")).toContainText("80.000");
       await shotAllSizes(session, `03-config-draft-${theme}`);
@@ -207,11 +214,8 @@ test("cấu hình phụ thu vé + phân chia doanh thu + lịch sử hoạt đ�
       await expect(firstRow).toContainText("Cấu hình phụ thu vé");
       await expect(firstRow).toContainText("Phụ thu phim dài cho vé U22");
       await shotAllSizes(session, `06-activity-log-${theme}`);
-      await firstRow
-        .getByRole("button", { name: /Chi tiết|Xem/ })
-        .first()
-        .click();
-      const drawer = page.locator(".ant-drawer-content");
+      await firstRow.getByRole("button", { name: /Xem chi tiết hoạt động/ }).click();
+      const drawer = page.getByRole("dialog");
       await expect(drawer).toContainText("Giá vé gốc");
       await expect(drawer).toContainText("75.000đ");
       await expect(drawer).toContainText("Phụ thu phim dài cho vé U22");

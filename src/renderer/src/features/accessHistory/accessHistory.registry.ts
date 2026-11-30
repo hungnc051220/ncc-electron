@@ -555,6 +555,8 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
     entityNamePaths: [],
     fixedEntityLabel: "Cấu hình phụ thu vé",
     allowCommonFields: false,
+    // Một lần lưu đổi tối đa 3 trường: hiện đủ cả 3 ngay trên bảng.
+    summaryVisibleCount: 3,
     fields: {
       enabled: field("Phân chia doanh thu phụ thu", "boolean", 1, {
         booleanLabels: { true: "Bật", false: "Tắt" }
