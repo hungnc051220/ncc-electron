@@ -290,7 +290,7 @@ export const computeAuditDiff = (
   const allPaths = [...preferredPaths, ...computedPaths];
 
   return allPaths.reduce<AuditValueDiff[]>((diffs, path) => {
-    if (isSensitiveAuditField(path) || isTechnicalAuditField(path)) return diffs;
+    if (isSensitiveAuditField(path) || isTechnicalAuditField(path, model)) return diffs;
     const definition = getFieldDefinition(model, path);
     const before = oldFields[path];
     const after = newFields[path];

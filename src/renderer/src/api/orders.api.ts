@@ -49,9 +49,16 @@ export type PrintOnlineSortField =
 
 export type PrintOnlineStatus = "printed" | "unprinted";
 
-/** Query `GET /api/pos/order/print-online`: lọc, sắp xếp, phân trang phía server. */
+/** Kênh bán của màn Danh sách in vé: đơn mua online hoặc đơn bán offline (quầy, kiosk). */
+export type PrintOrderChannel = "online" | "offline";
+
+/**
+ * Query `GET /api/pos/order/print-online`: lọc, sắp xếp, phân trang phía server.
+ * Tab offline không gửi `projectDate` để tìm trên mọi ngày chiếu.
+ */
 export interface PrintOnlineOrdersQuery {
-  projectDate: string;
+  channel: PrintOrderChannel;
+  projectDate?: string;
   keyword?: string;
   filmIds?: number[];
   roomIds?: number[];
@@ -62,7 +69,7 @@ export interface PrintOnlineOrdersQuery {
   pageSize: number;
 }
 
-/** Dòng rút gọn của màn In vé online; chi tiết đơn tải riêng khi xem/in. */
+/** Dòng rút gọn của màn Danh sách in vé; chi tiết đơn tải riêng khi xem/in. */
 export interface PrintOnlineOrderRow {
   orderId: number;
   barCode: string;

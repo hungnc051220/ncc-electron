@@ -226,3 +226,112 @@ describe("ActivityDetailsDrawer", () => {
     expect(document.querySelector("pre")?.textContent).toContain('"model": "Customer"');
   });
 });
+
+describe("ActivityDetailsDrawer images", () => {
+  it("renders image values as thumbnails instead of URLs", () => {
+    const activity = buildActivityViewModel({
+      id: 2,
+      username: "admin",
+      model: "SeatIconConfig",
+      entityId: 3,
+      action: "UPDATE",
+      oldValues: JSON.stringify({ imageUrl: "https://cdn.example/seat-old.png", isEnabled: true }),
+      newValues: JSON.stringify({ imageUrl: "https://cdn.example/seat-new.png", isEnabled: true }),
+      timestamp: "2026-11-30T10:00:00+07:00"
+    });
+
+    render(<ActivityDetailsDrawer activity={activity} open onClose={vi.fn()} />);
+
+    expect(screen.getByText("Ảnh icon")).toBeInTheDocument();
+    const sources = screen
+      .getAllByRole("img", { name: /^Ảnh \d+$/ })
+      .map((img) => img.getAttribute("src"));
+    expect(sources).toEqual([
+      "https://cdn.example/seat-old.png",
+      "https://cdn.example/seat-new.png"
+    ]);
+    expect(screen.queryByText("https://cdn.example/seat-new.png")).not.toBeInTheDocument();
+  });
+});
+
+describe("ActivityDetailsDrawer paper voucher images (BE writes the image URLs in order)", () => {
+  it("shows the old and new image lists as thumbnails in one row", () => {
+    const activity = buildActivityViewModel({
+      id: 3,
+      username: "admin",
+      model: "PaperVoucherBatch",
+      entityId: "12",
+      action: "UPDATE",
+      oldValues: JSON.stringify({
+        batchCode: "LÔ-012",
+        name: "Voucher 100k",
+        images: ["https://res.anvui.vn/a/front.jpg", "https://res.anvui.vn/a/back.png"]
+      }),
+      newValues: JSON.stringify({
+        batchCode: "LÔ-012",
+        name: "Voucher 100k",
+        images: ["https://res.anvui.vn/a/back.png"]
+      }),
+      changedFields: ["images"],
+      timestamp: "2026-11-30T10:00:00+07:00"
+    });
+
+    expect(activity.changes.map((change) => change.label)).toEqual(["Ảnh voucher"]);
+    expect(activity.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_FIELDS");
+
+    render(<ActivityDetailsDrawer activity={activity} open onClose={vi.fn()} />);
+
+    const sources = screen
+      .getAllByRole("img", { name: /^Ảnh \d+$/ })
+      .map((img) => img.getAttribute("src"));
+    expect(sources).toEqual([
+      "https://res.anvui.vn/a/front.jpg",
+      "https://res.anvui.vn/a/back.png",
+      "https://res.anvui.vn/a/back.png"
+    ]);
+  });
+});
+
+describe("ActivityDetailsDrawer screening identity (price/U22 rows of a screening)", () => {
+  const record = {
+    id: 9891,
+    username: "admin",
+    model: "PlanScreeningPricing",
+    entityId: "420438",
+    action: "CREATE",
+    oldValues: null,
+    newValues: JSON.stringify({ priceSource: "LIST", effectiveDateTypeId: 1 }),
+    timestamp: "2026-11-30T11:53:00+07:00"
+  };
+
+  it("names the screening (film · date · time · room) on a CREATE row", () => {
+    const entityKey = getAuditEntityReferenceKey("PlanScreeningPricing", "420438")!;
+    const activity = buildActivityViewModel(record, {
+      references: {
+        entity: {
+          [entityKey]: {
+            label: "AVENGERS: NGÀY TẬN THẾ · 30/11/2026 · 23:00 · P1",
+            source: "current"
+          }
+        }
+      }
+    });
+
+    render(<ActivityDetailsDrawer activity={activity} open onClose={vi.fn()} />);
+
+    expect(screen.getByText("Suất chiếu")).toBeInTheDocument();
+    expect(
+      screen.getByText("AVENGERS: NGÀY TẬN THẾ · 30/11/2026 · 23:00 · P1")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Thông tin đã tạo")).toBeInTheDocument();
+  });
+
+  it("shows the screening id while the name is not resolved yet", () => {
+    render(
+      <ActivityDetailsDrawer activity={buildActivityViewModel(record)} open onClose={vi.fn()} />
+    );
+
+    expect(screen.getByText("Suất chiếu")).toBeInTheDocument();
+    expect(screen.getByText("#420438")).toBeInTheDocument();
+  });
+});

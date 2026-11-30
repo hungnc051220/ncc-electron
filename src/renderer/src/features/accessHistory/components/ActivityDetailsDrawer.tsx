@@ -13,6 +13,8 @@ import type {
 import { Collapse, Drawer, Empty, Grid, Space, Table, Tag, Typography } from "antd";
 import type { TableProps } from "antd";
 import type { ReactNode } from "react";
+import { getModelDefinition } from "../accessHistory.registry";
+import AuditImageValue from "./AuditImageValue";
 
 const { Paragraph, Text, Title } = Typography;
 
@@ -47,7 +49,13 @@ const isPlanCinemaItem = (item: ActivitySnapshotItem) =>
 const isTicketPriceItem = (item: ActivitySnapshotItem) =>
   item.path.startsWith("priceOfPosition") || item.label.startsWith("Giá vé");
 
-const SnapshotValue = ({ item }: { item: ActivitySnapshotItem }) => {
+const SnapshotValue = ({ item }: { item: ActivitySnapshotItem }) => (
+  <AuditImageValue value={item.valueText} size={56}>
+    <SnapshotTextValue item={item} />
+  </AuditImageValue>
+);
+
+const SnapshotTextValue = ({ item }: { item: ActivitySnapshotItem }) => {
   if (isFilmItem(item)) {
     return (
       <Paragraph
@@ -132,9 +140,11 @@ const ChangesTable = ({ changes }: { changes: AuditChange[] }) => {
       key: "beforeText",
       width: "34%",
       render: (value: string) => (
-        <Text type="secondary" className="wrap-break-word">
-          {value}
-        </Text>
+        <AuditImageValue value={value} size={56}>
+          <Text type="secondary" className="wrap-break-word">
+            {value}
+          </Text>
+        </AuditImageValue>
       )
     },
     {
@@ -142,7 +152,11 @@ const ChangesTable = ({ changes }: { changes: AuditChange[] }) => {
       dataIndex: "afterText",
       key: "afterText",
       width: "34%",
-      render: (value: string) => <Text className="wrap-break-word font-semibold">{value}</Text>
+      render: (value: string) => (
+        <AuditImageValue value={value} size={56}>
+          <Text className="wrap-break-word font-semibold">{value}</Text>
+        </AuditImageValue>
+      )
     }
   ];
 
@@ -194,7 +208,14 @@ const ActivityMetadata = ({ activity }: { activity: ActivityViewModel }) => {
 };
 
 const ResolvedEntityIdentity = ({ activity }: { activity: ActivityViewModel }) => {
-  if (!activity.entityLabelSource) return null;
+  const identityLabel = getModelDefinition(activity.record.model)?.summaryIdentityLabel;
+  // Model cần nói rõ đối tượng (vd giá vé/ưu đãi U22 của suất) luôn có dòng này; đang tra tên thì tạm hiện mã.
+  if (!activity.entityLabelSource && !identityLabel) return null;
+  const value = activity.entityLabelSource
+    ? activity.entityLabel
+    : activity.entityCode
+      ? `#${activity.entityCode}`
+      : "Không xác định";
 
   return (
     <div className="activity-entity-identity mb-3 grid min-w-0 grid-cols-[112px_minmax(0,1fr)] items-stretch overflow-hidden rounded-lg border border-slate-200 bg-white sm:grid-cols-[140px_minmax(0,1fr)] dark:border-app-border dark:bg-app-bg-container">
@@ -202,10 +223,10 @@ const ResolvedEntityIdentity = ({ activity }: { activity: ActivityViewModel }) =
         type="secondary"
         className="flex min-h-11 items-center bg-slate-50 px-3 py-2 text-sm dark:bg-app-bg"
       >
-        {activity.modelLabel}
+        {identityLabel ?? activity.modelLabel}
       </Text>
       <Text className="flex min-w-0 items-center px-3 py-2 font-semibold wrap-break-word">
-        {activity.entityLabel}
+        {value}
       </Text>
     </div>
   );
@@ -259,7 +280,12 @@ const ActivityDetailsDrawer = ({
               <ChangesTable changes={activity.changes} />
             </>
           ) : (
-            <SnapshotDetails items={activity.snapshotItems} />
+            <>
+              {getModelDefinition(activity.record.model)?.summaryIdentityLabel && (
+                <ResolvedEntityIdentity activity={activity} />
+              )}
+              <SnapshotDetails items={activity.snapshotItems} />
+            </>
           )}
         </section>
 

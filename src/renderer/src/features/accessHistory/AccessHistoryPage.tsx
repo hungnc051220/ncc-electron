@@ -9,7 +9,11 @@ import { Alert, Button } from "antd";
 import { useMemo, useState } from "react";
 import { normalizeAuditLogRecord } from "./accessHistory.parser";
 import { buildActivityViewModel } from "./accessHistory.presenter";
-import { getFieldDefinition } from "./accessHistory.registry";
+import {
+  getFieldDefinition,
+  getFilterModels,
+  shouldShowSummaryIdentity
+} from "./accessHistory.registry";
 import type { ActivityViewModel } from "./accessHistory.types";
 import ActivityDetailsDrawer from "./components/ActivityDetailsDrawer";
 import ActivityHistoryTable from "./components/ActivityHistoryTable";
@@ -57,7 +61,8 @@ const AccessHistoryPage = () => {
       current,
       pageSize,
       userId: filterValues.userId,
-      model: filterValues.model,
+      // Lựa chọn đã gộp (vd "Tài khoản người dùng") lọc mọi model cùng nhãn.
+      model: filterValues.model ? getFilterModels(filterValues.model) : undefined,
       fromDate: filterValues.dateRange?.[0],
       toDate: filterValues.dateRange?.[1]
     }),
@@ -78,7 +83,7 @@ const AccessHistoryPage = () => {
       baseActivities.map((activity) => ({
         record: activity.record,
         kinds: getVisibleReferenceKinds(activity),
-        includeEntity: activity.action === "UPDATE"
+        includeEntity: shouldShowSummaryIdentity(activity.record.model, activity.action)
       })),
     [baseActivities]
   );
