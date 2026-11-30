@@ -44,6 +44,8 @@ let customerWindow: BrowserWindow | null = null;
 let currentScreeningData: PlanScreeningDetailProps | null = null;
 let currentSeatTypes: SeatTypeProps[] = [];
 let currentScreeningOrders: OrderResponseProps[] = [];
+/** Icon ghế đã bán hiệu lực của suất đang mở, chuyển cho màn hình khách (null ⇒ giao diện mặc định). */
+let currentSoldIconUrl: string | null = null;
 
 let currentSeatState: CurrentSeatState = {
   selectedSeats: [],
@@ -414,7 +416,7 @@ function createCustomerWindow(route: string) {
     return;
   }
 
-  customerWindow = new BrowserWindow({
+  const window = new BrowserWindow({
     x: externalDisplay.bounds.x,
     y: externalDisplay.bounds.y,
     width: externalDisplay.bounds.width,
@@ -428,13 +430,18 @@ function createCustomerWindow(route: string) {
     }
   });
 
-  configureDebugTools(customerWindow);
-  configureContextMenu(customerWindow);
+  customerWindow = window;
 
-  loadRenderer(customerWindow, route);
+  configureDebugTools(window);
+  configureContextMenu(window);
 
-  customerWindow.on("closed", () => {
-    customerWindow = null;
+  loadRenderer(window, route);
+
+  // Rời suất rồi vào lại nhanh: `closed` của cửa sổ cũ có thể đến sau khi cửa sổ mới đã được tạo. Chỉ xóa tham
+  // chiếu khi đúng cửa sổ này còn là cửa sổ hiện tại, nếu không main mất cửa sổ mới và ngừng chuyển dữ liệu
+  // (suất, đơn, icon ghế, ghế đang chọn, QR) sang màn hình khách.
+  window.on("closed", () => {
+    if (customerWindow === window) customerWindow = null;
   });
 }
 
@@ -502,7 +509,8 @@ if (!gotTheLock) {
       event.sender.send("customer:update-data", {
         data: currentScreeningData,
         seatTypes: currentSeatTypes,
-        orders: currentScreeningOrders
+        orders: currentScreeningOrders,
+        soldIconUrl: currentSoldIconUrl
       });
       event.sender.send("customer:seat-sync", currentSeatState);
     });
@@ -515,11 +523,13 @@ if (!gotTheLock) {
           data: PlanScreeningDetailProps | null;
           seatTypes: SeatTypeProps[];
           orders: OrderResponseProps[];
+          soldIconUrl?: string | null;
         }
       ) => {
         currentScreeningData = payload?.data ?? null;
         currentSeatTypes = payload?.seatTypes ?? [];
         currentScreeningOrders = payload?.orders ?? [];
+        currentSoldIconUrl = payload?.soldIconUrl ?? null;
 
         if (customerWindow && !customerWindow.isDestroyed()) {
           customerWindow.webContents.send("customer:update-data", payload);
