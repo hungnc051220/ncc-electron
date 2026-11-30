@@ -24,6 +24,7 @@ export const RevenueSplitStatusTag = ({ config }: { config: RevenueSplitConfig }
     return (
       <Tag color="green" data-testid="revenue-split-status">
         Đang áp dụng từ {formatDay(dayOf(config.active?.effectiveFrom))}
+        {config.pending && `, đổi từ ${formatDay(dayOf(config.pending.effectiveFrom))}`}
       </Tag>
     );
   if (config.status === "PENDING")
@@ -48,7 +49,6 @@ interface RevenueSplitGroupProps {
     baseTicketPrice?: number | null;
     effectiveDate?: string | null;
   }) => void;
-  onCancelPending: () => void;
 }
 
 /** Nhóm 1 — Phân chia doanh thu phụ thu: chỉ ảnh hưởng báo cáo, có ngày bắt đầu áp dụng. */
@@ -60,11 +60,8 @@ const RevenueSplitGroup = ({
   limits,
   validationError,
   disabled,
-  onChange,
-  onCancelPending
+  onChange
 }: RevenueSplitGroupProps) => {
-  const { pending } = config;
-  const showPendingChange = pending && config.status === "ACTIVE";
   return (
     <Card
       size="small"
@@ -153,26 +150,6 @@ const RevenueSplitGroup = ({
           <Text type="danger" data-testid="base-price-error">
             {validationError}
           </Text>
-        )}
-        {pending && (
-          <div
-            className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 dark:border-amber-700 dark:bg-amber-950/30"
-            data-testid="revenue-split-pending"
-          >
-            <Text>
-              {showPendingChange ? "Đã lên lịch thay đổi: " : "Chờ áp dụng: "}
-              <strong>
-                {pending.enabled ? "Bật" : "Tắt"}
-                {pending.baseTicketPrice !== null &&
-                  ` · ${formatMoney(pending.baseTicketPrice)}`}{" "}
-                từ {formatDay(dayOf(pending.effectiveFrom))}
-              </strong>
-              {showPendingChange && " (cấu hình hiện tại vẫn áp dụng đến ngày này)"}
-            </Text>
-            <Button size="small" danger onClick={onCancelPending} disabled={disabled}>
-              Hủy lịch
-            </Button>
-          </div>
         )}
       </div>
     </Card>

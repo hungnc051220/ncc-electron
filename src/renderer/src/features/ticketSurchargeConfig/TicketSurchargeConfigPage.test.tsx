@@ -157,16 +157,14 @@ describe("TicketSurchargeConfigPage", { timeout: 30000 }, () => {
     );
   });
 
-  it("shows a pending plan and cancels it (back to off, applied now)", async () => {
+  it("shows a pending plan and cancels it by switching off (back to off, applied now)", async () => {
     const state = await setupServer(PENDING_CONFIG);
     renderPage();
     expect(await screen.findByTestId("revenue-split-status")).toHaveTextContent(
       "Chờ áp dụng từ 01/01/2027"
     );
-    expect(screen.getByTestId("revenue-split-pending")).toHaveTextContent("70.000");
-    fireEvent.click(
-      within(screen.getByTestId("revenue-split-pending")).getByRole("button", { name: "Hủy lịch" })
-    );
+    fireEvent.click(screen.getByRole("switch", { name: "Phân chia doanh thu phụ thu" }));
+    fireEvent.click(getSaveButton());
     const dialog = await confirmInDialog();
     expect(within(dialog).getByTestId("surcharge-config-changes")).toHaveTextContent(
       "Hủy lịch chờ áp dụng"

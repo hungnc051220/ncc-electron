@@ -243,20 +243,19 @@ test("cấu hình phụ thu vé: lên lịch, hủy lịch, lịch sử hoạt �
       await expect(page.getByTestId("revenue-split-status")).toHaveText(
         `Chờ áp dụng từ ${toDisplayDay(tomorrow)}`
       );
-      await expect(page.getByTestId("revenue-split-pending")).toContainText("75.000");
       await shotAllSizes(session, `05-pending-${theme}`);
 
-      await page
-        .getByTestId("revenue-split-pending")
-        .getByRole("button", { name: "Hủy lịch" })
-        .click();
-      const cancelDialog = page.locator(".ant-modal").filter({ hasText: "Hủy lịch chờ áp dụng?" });
+      // Hủy lịch: tắt công tắc (cấu hình hiện hành đang tắt) rồi lưu.
+      await setSwitch(page, "Phân chia doanh thu phụ thu", false);
+      await page.getByRole("button", { name: "Lưu cấu hình" }).click();
+      const cancelDialog = page
+        .locator(".ant-modal")
+        .filter({ hasText: "Lưu cấu hình phụ thu vé?" });
       await expect(cancelDialog.getByTestId("surcharge-config-changes")).toContainText(
         "Thao tác: Hủy lịch chờ áp dụng"
       );
       await cancelDialog.getByRole("button", { name: "Lưu" }).click();
       await expect(page.getByTestId("revenue-split-status")).toHaveText("Đang tắt");
-      await expect(page.getByTestId("revenue-split-pending")).toHaveCount(0);
       await shotAllSizes(session, `06-cancelled-${theme}`);
 
       await openActivityLogFiltered(page);

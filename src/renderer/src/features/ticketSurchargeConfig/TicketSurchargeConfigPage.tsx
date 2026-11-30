@@ -17,6 +17,7 @@ import { Alert, Button, Skeleton, Typography } from "antd";
 import { useEffect, useState } from "react";
 import {
   DEFAULT_BASE_TICKET_PRICE_LIMITS,
+  formatDay,
   getConfigChanges,
   type SurchargeConfigChange,
   type SurchargeConfigContext,
@@ -31,6 +32,9 @@ const { Text } = Typography;
 export const TICKET_SURCHARGE_PERMISSION_KEY = "ticket_surcharge_config";
 
 const dayOf = (instant: string | null | undefined) => (instant ? instant.slice(0, 10) : null);
+
+/** Hôm nay theo giờ VN (YYYY-MM-DD) trên máy, phòng khi trang mở qua ngày. */
+const vietnamToday = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 
 /** Giá trị của kế hoạch đang sửa (chờ áp dụng, nếu không thì đang áp dụng). */
 const savedValuesOf = (config: RevenueSplitConfig): SurchargeConfigValues => ({
@@ -93,6 +97,18 @@ const TicketSurchargeConfigPage = () => {
   const update = (patch: Partial<SurchargeConfigValues>) =>
     setDraft((previous) => (previous ? { ...previous, ...patch } : previous));
 
+  /** Bật khi ngày bắt đầu đã qua (vd trang mở từ hôm trước): cảnh báo và đặt về hôm nay. */
+  const changeRevenueSplit = (patch: Partial<SurchargeConfigValues>) => {
+    const today = [config?.today ?? "", vietnamToday()].sort().pop() ?? "";
+    const day = patch.effectiveDate ?? draft?.effectiveDate ?? null;
+    if (patch.enabled === true && day && day < today) {
+      message.warning(`Ngày bắt đầu áp dụng đã qua, đã đặt về hôm nay (${formatDay(today)}).`);
+      update({ ...patch, effectiveDate: today });
+      return;
+    }
+    update(patch);
+  };
+
   const save = async (values: SurchargeConfigValues) => {
     try {
       await updateConfig.mutateAsync({
@@ -126,19 +142,6 @@ const TicketSurchargeConfigPage = () => {
       cancelText: "Hủy",
       onOk: () => save(values)
     });
-  };
-
-  /** Hủy lịch: quay về phân chia đang áp dụng (hoặc tắt), áp dụng ngay. */
-  const cancelPending = () => {
-    if (!config || !draft) return;
-    const values: SurchargeConfigValues = {
-      ...draft,
-      enabled: config.active?.enabled ?? false,
-      baseTicketPrice: config.active?.baseTicketPrice ?? draft.baseTicketPrice,
-      effectiveDate: config.today
-    };
-    setDraft(values);
-    confirmSave(values, "Hủy lịch chờ áp dụng?");
   };
 
   const header = (
@@ -212,8 +215,7 @@ const TicketSurchargeConfigPage = () => {
             limits={limits}
             validationError={validationError}
             disabled={!isEditable}
-            onChange={update}
-            onCancelPending={cancelPending}
+            onChange={changeRevenueSplit}
           />
           <U22SurchargeGroup
             savedEnabled={config.u22SurchargeEnabled}
