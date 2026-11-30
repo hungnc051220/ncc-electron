@@ -20,7 +20,7 @@ import { DownloadIcon, FileSpreadsheet, PlusIcon, SquarePen } from "lucide-react
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RevenueSharingFilterValues } from "../../types";
-import { addSharingSplitFields, toSharingSplitFields } from "../baseTicketPriceTab/revenueSplit";
+import { addSharingSplitFields, toSharingSplitFields } from "../../revenueSplit";
 import { exportRevenueSharingExcel } from "../ExportExcel";
 import { exportRevenueSharingListExcel } from "../ExportListExcel";
 import Filter from "../Filter";

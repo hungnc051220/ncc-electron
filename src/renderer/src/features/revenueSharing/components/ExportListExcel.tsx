@@ -3,7 +3,7 @@ import { saveExcelFile } from "@renderer/lib/saveFile";
 import dayjs from "dayjs";
 import ExcelJS from "exceljs";
 import type { SaveFileResult } from "@renderer/lib/saveFile";
-import { toSharingSplitFields } from "./baseTicketPriceTab/revenueSplit";
+import { toSharingSplitFields } from "../revenueSplit";
 
 const moneyFormat = "#,##0";
 const invalidFileNameChars = new Set(["<", ">", ":", '"', "/", "\\", "|", "?", "*"]);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addSharingSplitFields,
+  getConfigChanges,
   isConfigChanged,
   splitTicket,
   toSharingSplitFields,
@@ -62,11 +63,25 @@ describe("revenueSplit", () => {
     expect(validateBaseTicketPrice(inputValue, inputEnabled)).toBe(expected);
   });
 
-  it("detects a change of the switch or of the price", () => {
-    const saved = { enabled: true, baseTicketPrice: 70000 };
-    expect(isConfigChanged(saved, { enabled: true, baseTicketPrice: 70000 })).toBe(false);
-    expect(isConfigChanged(saved, { enabled: false, baseTicketPrice: 70000 })).toBe(true);
-    expect(isConfigChanged(saved, { enabled: true, baseTicketPrice: 80000 })).toBe(true);
+  it("detects a change of either switch or of the price", () => {
+    const saved = { enabled: true, baseTicketPrice: 70000, u22SurchargeEnabled: false };
+    expect(isConfigChanged(saved, { ...saved })).toBe(false);
+    expect(isConfigChanged(saved, { ...saved, enabled: false })).toBe(true);
+    expect(isConfigChanged(saved, { ...saved, baseTicketPrice: 80000 })).toBe(true);
+    expect(isConfigChanged(saved, { ...saved, u22SurchargeEnabled: true })).toBe(true);
+  });
+
+  it("lists every changed field in Vietnamese, the U22 switch flagged as a selling price change", () => {
+    const actual = getConfigChanges(
+      { enabled: false, baseTicketPrice: 70000, u22SurchargeEnabled: false },
+      { enabled: true, baseTicketPrice: 75000, u22SurchargeEnabled: true }
+    );
+    expect(actual.map(({ label, before, after }) => `${label}: ${before} → ${after}`)).toEqual([
+      "Phân chia doanh thu phụ thu: Tắt → Bật",
+      "Giá vé gốc: 70.000đ → 75.000đ",
+      "Phụ thu phim dài cho vé U22: Tắt → Bật"
+    ]);
+    expect(actual.map((change) => change.affectsSellingPrice)).toEqual([false, false, true]);
   });
 
   it("reads an old backend row (no split fields) as the former split", () => {

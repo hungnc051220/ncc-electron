@@ -1,14 +1,15 @@
 /**
- * E2E "Cấu hình giá vé gốc": Electron thật → NestJS local (`scripts/dev/run-local.js`, nhánh
- * feature/revenue-split-base-price) → `CinemaTicketDev`. Chụp màn hình giao diện thật ở 1024×768 và 1920×1080 (sáng/tối).
+ * E2E "Cấu hình phụ thu vé" + báo cáo phân chia doanh thu + Lịch sử hoạt động: Electron thật → NestJS local
+ * (`scripts/dev/run-local.js`) → `CinemaTicketDev`. Chụp màn hình giao diện thật ở 1024×768 và 1920×1080 (sáng/tối).
  *
  * Opt-in, chỉ chạy với backend loopback. Cần `npm run build` trước (Electron chạy bản `out/`).
  * Env:
  *   E2E_REVENUE_SPLIT_API_BASE                     http://127.0.0.1:<port>
- *   E2E_REVENUE_SPLIT_USERNAME / _PASSWORD          tài khoản có quyền revenue_sharing (access, update)
- *   E2E_REVENUE_SPLIT_WRITE=1                      (tùy chọn) bật + lưu 70.000đ qua giao diện. Phiên bản cấu hình được
- *                                                  ghi thật vào DEV: người chạy tự xóa sau khi test.
- *   E2E_REVENUE_SPLIT_FILM                         (tùy chọn) tên phim để lọc tab "Phân chia doanh thu" trước khi chụp.
+ *   E2E_REVENUE_SPLIT_USERNAME / _PASSWORD          tài khoản có quyền ticket_surcharge_config (access, update),
+ *                                                  revenue_sharing (access) và access_history (access)
+ *   E2E_REVENUE_SPLIT_WRITE=1                      (tùy chọn) lưu cấu hình qua giao diện: bật phân chia 75.000đ + bật
+ *                                                  phụ thu U22, rồi kiểm tra Lịch sử hoạt động. Phiên bản cấu hình và
+ *                                                  dòng log được ghi thật vào DEV: người chạy tự dọn sau khi test.
  *
  * Ảnh lưu ở `test-results/revenue-split/` (git-ignore).
  */
@@ -120,51 +121,101 @@ const openRevenueSharing = async (page: Page) => {
   expect((await listed).ok()).toBe(true);
 };
 
-const openConfigTab = async (page: Page) => {
+/** Menu "Quản lý danh sách": "Cấu hình phụ thu vé" nằm ngay dưới "Danh sách giá vé", mở trang riêng. */
+const openSurchargeConfigFromMenu = async (page: Page) => {
+  await page.getByRole("menuitem", { name: "Quản lý danh sách" }).click();
+  const items = page.locator(".ant-menu-submenu-popup .ant-menu-item");
+  await expect(items.filter({ hasText: "Cấu hình phụ thu vé" })).toBeVisible();
+  const labels = (await items.allInnerTexts()).map((text) => text.trim());
+  const priceIndex = labels.indexOf("Danh sách giá vé");
+  expect(priceIndex).toBeGreaterThanOrEqual(0);
+  expect(labels[priceIndex + 1]).toBe("Cấu hình phụ thu vé");
   const loaded = page.waitForResponse((response) =>
     response.url().includes("/api/pos/revenue-split-config")
   );
-  await page.getByRole("tab", { name: "Cấu hình giá vé gốc" }).click();
+  await items.filter({ hasText: "Cấu hình phụ thu vé" }).click();
   expect((await loaded).status()).toBe(200);
-  await expect(page.getByText("Cách phân bổ doanh thu khi bật")).toBeVisible();
+  await expect(page).toHaveURL(/#\/ticket-surcharge-config/);
+  await expect(page.getByTestId("revenue-split-group")).toBeVisible();
+  await expect(page.getByTestId("u22-surcharge-group")).toBeVisible();
 };
 
-test("cấu hình giá vé gốc + bảng phân chia doanh thu (sáng/tối, 1024×768 + 1920×1080)", async () => {
-  test.setTimeout(300_000);
+const setSwitch = async (page: Page, name: string, checked: boolean) => {
+  const control = page.getByRole("switch", { name });
+  if ((await control.isChecked()) !== checked) await control.click();
+};
+
+const openActivityLogFiltered = async (page: Page) => {
+  await page.evaluate(() => {
+    window.location.hash = "#/access-history";
+  });
+  await page.getByRole("button", { name: /^Bộ lọc/ }).click();
+  const filter = page.locator(".ant-modal").filter({ hasText: "Loại dữ liệu" });
+  await filter.getByLabel("Loại dữ liệu").click();
+  await page.locator(".ant-select-item-option").filter({ hasText: "Cấu hình phụ thu vé" }).click();
+  const listed = page.waitForResponse(
+    (response) =>
+      response.url().includes("/audit-log") && response.url().includes("RevenueSplitConfig")
+  );
+  await filter.getByRole("button", { name: "Tìm kiếm" }).click();
+  expect((await listed).ok()).toBe(true);
+};
+
+test("cấu hình phụ thu vé + phân chia doanh thu + lịch sử hoạt động (sáng/tối, 1024×768 + 1920×1080)", async () => {
+  test.setTimeout(400_000);
   for (const theme of ["light", "dark"] as const) {
     const session = await launch(theme);
+    const { page } = session;
     try {
-      await login(session.page);
-      await openRevenueSharing(session.page);
-      await expect(
-        session.page.getByRole("columnheader", { name: "Doanh thu tính chia" })
-      ).toBeVisible();
+      await login(page);
+      await openRevenueSharing(page);
+      await expect(page.getByRole("columnheader", { name: "Doanh thu tính chia" })).toBeVisible();
+      await expect(page.getByRole("tab", { name: /Cấu hình/ })).toHaveCount(0);
       await shotAllSizes(session, `01-revenue-sharing-${theme}`);
 
-      await openConfigTab(session.page);
+      await openSurchargeConfigFromMenu(page);
       await shotAllSizes(session, `02-config-${theme}`);
 
-      const enabled = session.page.getByRole("switch", {
-        name: "Tách phụ thu khỏi doanh thu chia"
-      });
-      if (!(await enabled.isChecked())) await enabled.click();
-      await session.page.getByRole("spinbutton", { name: "Giá vé gốc" }).fill("70000");
-      await expect(session.page.getByTestId("example-ncc-normal")).toContainText("60.000");
-      await expect(session.page.getByTestId("example-owner-vip")).toContainText("35.000");
+      await setSwitch(page, "Phân chia doanh thu phụ thu", true);
+      await page.getByRole("spinbutton", { name: "Giá vé gốc" }).fill("75000");
+      await setSwitch(page, "Áp dụng phụ thu phim dài cho vé U22", true);
+      await expect(page.getByTestId("example-ncc-normal")).toContainText("65.000");
+      await expect(page.getByTestId("u22-example-on-weekday")).toContainText("65.000");
+      await expect(page.getByTestId("u22-example-on-weekend")).toContainText("80.000");
       await shotAllSizes(session, `03-config-draft-${theme}`);
 
-      if (ALLOW_WRITE && theme === "light") {
-        await session.page.getByRole("button", { name: "Lưu cấu hình" }).click();
-        const dialog = session.page
-          .locator(".ant-modal")
-          .filter({ hasText: "Lưu cấu hình giá vé gốc?" });
-        await expect(dialog).toBeVisible();
-        await shotAllSizes(session, `04-confirm-${theme}`);
-        await dialog.getByRole("button", { name: "Lưu" }).click();
-        await expect(session.page.getByText(/Đã lưu cấu hình giá vé gốc/)).toBeVisible();
-        await expect(session.page.getByTestId("revenue-split-current")).toContainText("Bật");
-        await shotAllSizes(session, `05-saved-${theme}`);
+      await page.getByRole("button", { name: "Lưu cấu hình" }).click();
+      const dialog = page.locator(".ant-modal").filter({ hasText: "Lưu cấu hình phụ thu vé?" });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByTestId("surcharge-config-changes")).toContainText(
+        "Phụ thu phim dài cho vé U22: Tắt → Bật"
+      );
+      await expect(dialog.getByText(/Giá vé U22 thay đổi ngay khi lưu/)).toBeVisible();
+      await shotAllSizes(session, `04-confirm-${theme}`);
+
+      if (!ALLOW_WRITE || theme !== "light") {
+        await dialog.getByRole("button", { name: "Hủy" }).click();
+        continue;
       }
+      await dialog.getByRole("button", { name: "Lưu" }).click();
+      await expect(page.getByText("Đã lưu cấu hình phụ thu vé.")).toBeVisible();
+      await expect(page.getByTestId("surcharge-config-current")).toContainText("Đang áp dụng");
+      await shotAllSizes(session, `05-saved-${theme}`);
+
+      await openActivityLogFiltered(page);
+      const firstRow = page.locator(".ant-table-tbody tr.ant-table-row").first();
+      await expect(firstRow).toContainText("Cấu hình phụ thu vé");
+      await expect(firstRow).toContainText("Phụ thu phim dài cho vé U22");
+      await shotAllSizes(session, `06-activity-log-${theme}`);
+      await firstRow
+        .getByRole("button", { name: /Chi tiết|Xem/ })
+        .first()
+        .click();
+      const drawer = page.locator(".ant-drawer-content");
+      await expect(drawer).toContainText("Giá vé gốc");
+      await expect(drawer).toContainText("75.000đ");
+      await expect(drawer).toContainText("Phụ thu phim dài cho vé U22");
+      await shotAllSizes(session, `07-activity-log-detail-${theme}`);
     } finally {
       await quit(session);
     }

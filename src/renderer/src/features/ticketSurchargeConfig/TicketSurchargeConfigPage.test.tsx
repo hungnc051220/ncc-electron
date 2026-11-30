@@ -8,7 +8,7 @@ import { App, ConfigProvider } from "antd";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import BaseTicketPriceTab from "./index";
+import TicketSurchargeConfigPage from "./TicketSurchargeConfigPage";
 
 const TEST_API = "http://revenue-split.test";
 const CONFIG_URL = `${TEST_API}/api/pos/revenue-split-config`;
@@ -24,6 +24,7 @@ const EMPTY_CONFIG: RevenueSplitConfig = {
   schemaReady: true,
   enabled: false,
   baseTicketPrice: null,
+  u22SurchargeEnabled: false,
   current: null,
   history: [],
   limits: { min: 1000, max: 1000000, step: 1000 }
@@ -36,8 +37,10 @@ const SAVED_VERSION = {
   effectiveFrom: "2026-11-30T14:05:00.000+07:00",
   createdOnUtc: "2026-11-30T07:05:00.000Z",
   createdUser: "admin",
+  u22SurchargeEnabled: false,
   previousEnabled: null,
-  previousBaseTicketPrice: null
+  previousBaseTicketPrice: null,
+  previousU22SurchargeEnabled: null
 };
 
 const setupServer = async (
@@ -60,12 +63,14 @@ const setupServer = async (
       const version = {
         ...SAVED_VERSION,
         enabled: body.enabled,
-        baseTicketPrice: body.baseTicketPrice ?? null
+        baseTicketPrice: body.baseTicketPrice ?? null,
+        u22SurchargeEnabled: body.u22SurchargeEnabled
       };
       state.config = {
         ...state.config,
         enabled: version.enabled,
         baseTicketPrice: version.baseTicketPrice,
+        u22SurchargeEnabled: version.u22SurchargeEnabled,
         current: version,
         history: [version]
       };
@@ -81,7 +86,7 @@ const renderTab = () =>
       <ConfigProvider theme={{ token: { motion: false } }}>
         <App>
           <MemoryRouter>
-            <BaseTicketPriceTab />
+            <TicketSurchargeConfigPage />
           </MemoryRouter>
         </App>
       </ConfigProvider>
@@ -90,7 +95,7 @@ const renderTab = () =>
 
 const getSaveButton = () => screen.getByRole("button", { name: /Lưu cấu hình/ });
 
-describe("BaseTicketPriceTab", { timeout: 30000 }, () => {
+describe("TicketSurchargeConfigPage", { timeout: 30000 }, () => {
   beforeEach(() => {
     queryClient.clear();
     permission.canUpdate = true;
@@ -99,8 +104,10 @@ describe("BaseTicketPriceTab", { timeout: 30000 }, () => {
   it("is off by default and refuses to switch on without a base price", async () => {
     await setupServer(EMPTY_CONFIG);
     renderTab();
-    expect(await screen.findByTestId("revenue-split-current")).toHaveTextContent("Chưa cấu hình");
-    fireEvent.click(screen.getByRole("switch", { name: "Tách phụ thu khỏi doanh thu chia" }));
+    expect(await screen.findByTestId("surcharge-config-current")).toHaveTextContent(
+      "Chưa cấu hình"
+    );
+    fireEvent.click(screen.getByRole("switch", { name: "Phân chia doanh thu phụ thu" }));
     expect(screen.getByTestId("base-price-error")).toHaveTextContent(
       "Nhập giá vé gốc trước khi bật."
     );
@@ -111,7 +118,7 @@ describe("BaseTicketPriceTab", { timeout: 30000 }, () => {
     const state = await setupServer(EMPTY_CONFIG);
     renderTab();
     await screen.findByTestId("revenue-split-current");
-    fireEvent.click(screen.getByRole("switch", { name: "Tách phụ thu khỏi doanh thu chia" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Phân chia doanh thu phụ thu" }));
     fireEvent.change(screen.getByLabelText("Giá vé gốc"), { target: { value: "70000" } });
     expect(screen.getByTestId("example-ncc-normal").textContent?.replace(/\D/g, "")).toBe("60000");
     expect(screen.getByTestId("example-ncc-vip").textContent?.replace(/\D/g, "")).toBe("65000");
@@ -121,12 +128,45 @@ describe("BaseTicketPriceTab", { timeout: 30000 }, () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
     await waitFor(() =>
       expect(state.putBodies).toEqual([
-        { enabled: true, baseTicketPrice: 70000, expectedVersionId: null }
+        {
+          enabled: true,
+          baseTicketPrice: 70000,
+          u22SurchargeEnabled: false,
+          expectedVersionId: null
+        }
       ])
     );
-    expect(await screen.findByText(/Đã lưu cấu hình giá vé gốc/)).toBeInTheDocument();
+    expect(await screen.findByText(/Đã lưu cấu hình phụ thu vé/)).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.getByTestId("revenue-split-current")).toHaveTextContent("Bật")
+      expect(screen.getByTestId("surcharge-config-current")).toHaveTextContent("Đang áp dụng")
+    );
+  });
+
+  it("switches only the U22 surcharge and confirms the selling price change", async () => {
+    const state = await setupServer({
+      ...EMPTY_CONFIG,
+      enabled: true,
+      baseTicketPrice: 70000,
+      current: SAVED_VERSION,
+      history: [SAVED_VERSION]
+    });
+    renderTab();
+    await screen.findByTestId("surcharge-config-current");
+    fireEvent.click(screen.getByRole("switch", { name: "Áp dụng phụ thu phim dài cho vé U22" }));
+    expect(screen.getByTestId("u22-example-on-weekday").textContent?.replace(/\D/g, "")).toBe(
+      "65000"
+    );
+    fireEvent.click(getSaveButton());
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByTestId("surcharge-config-changes")).toHaveTextContent(
+      "Phụ thu phim dài cho vé U22: Tắt → Bật"
+    );
+    expect(within(dialog).getByText(/Giá vé U22 thay đổi ngay khi lưu/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
+    await waitFor(() =>
+      expect(state.putBodies).toEqual([
+        { enabled: true, baseTicketPrice: 70000, u22SurchargeEnabled: true, expectedVersionId: 1 }
+      ])
     );
   });
 
@@ -142,17 +182,17 @@ describe("BaseTicketPriceTab", { timeout: 30000 }, () => {
       { status: 409, body: { code: "REVENUE_SPLIT_CONFIG_CHANGED", message: "changed" } }
     );
     renderTab();
-    await screen.findByTestId("revenue-split-current");
-    fireEvent.click(screen.getByRole("switch", { name: "Tách phụ thu khỏi doanh thu chia" }));
+    await screen.findByTestId("surcharge-config-current");
+    fireEvent.click(screen.getByRole("switch", { name: "Phân chia doanh thu phụ thu" }));
     fireEvent.click(getSaveButton());
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Lưu" }));
     expect(await screen.findByText(/vừa được người khác thay đổi/)).toBeInTheDocument();
     expect(state.putBodies).toEqual([
-      { enabled: false, baseTicketPrice: 70000, expectedVersionId: 1 }
+      { enabled: false, baseTicketPrice: 70000, u22SurchargeEnabled: false, expectedVersionId: 1 }
     ]);
   });
 
-  it("is read-only without revenue_sharing.update", async () => {
+  it("is read-only without ticket_surcharge_config.update", async () => {
     permission.canUpdate = false;
     await setupServer({
       ...EMPTY_CONFIG,
@@ -162,8 +202,11 @@ describe("BaseTicketPriceTab", { timeout: 30000 }, () => {
       history: [SAVED_VERSION]
     });
     renderTab();
-    await screen.findByTestId("revenue-split-current");
-    expect(screen.getByRole("switch", { name: "Tách phụ thu khỏi doanh thu chia" })).toBeDisabled();
+    await screen.findByTestId("surcharge-config-current");
+    expect(screen.getByRole("switch", { name: "Phân chia doanh thu phụ thu" })).toBeDisabled();
+    expect(
+      screen.getByRole("switch", { name: "Áp dụng phụ thu phim dài cho vé U22" })
+    ).toBeDisabled();
     expect(screen.getByLabelText("Giá vé gốc")).toBeDisabled();
     expect(getSaveButton()).toBeDisabled();
     expect(screen.getAllByText("admin").length).toBeGreaterThan(0);
@@ -172,7 +215,7 @@ describe("BaseTicketPriceTab", { timeout: 30000 }, () => {
   it("warns and stays read-only while the migration is missing", async () => {
     await setupServer({ ...EMPTY_CONFIG, schemaReady: false });
     renderTab();
-    expect(await screen.findByText(/chưa có bảng cấu hình giá vé gốc/)).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "Tách phụ thu khỏi doanh thu chia" })).toBeDisabled();
+    expect(await screen.findByText(/chưa có cấu hình phụ thu vé/)).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Phân chia doanh thu phụ thu" })).toBeDisabled();
   });
 });

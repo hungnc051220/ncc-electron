@@ -547,6 +547,24 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       deleted: COMMON_FIELDS.deleted
     }
   },
+  // Cấu hình phụ thu vé: BE ghi StaffAuditLog model `RevenueSplitConfig` (EntityId = Id phiên bản) mỗi lần lưu có thay
+  // đổi (PUT /api/pos/revenue-split-config), chỉ các trường đổi, trước → sau. Bản ghi cũ (thử nghiệm) có thể là CREATE.
+  RevenueSplitConfig: {
+    label: "Cấu hình phụ thu vé",
+    sentenceLabel: "cấu hình phụ thu vé",
+    entityNamePaths: [],
+    fixedEntityLabel: "Cấu hình phụ thu vé",
+    allowCommonFields: false,
+    fields: {
+      enabled: field("Phân chia doanh thu phụ thu", "boolean", 1, {
+        booleanLabels: { true: "Bật", false: "Tắt" }
+      }),
+      baseTicketPrice: field("Giá vé gốc", "money", 2),
+      u22SurchargeEnabled: field("Phụ thu phim dài cho vé U22", "boolean", 3, {
+        booleanLabels: { true: "Bật", false: "Tắt" }
+      })
+    }
+  },
   Customer: USER_ACCOUNT_MODEL_DEFINITION,
   User: USER_ACCOUNT_MODEL_DEFINITION
 };

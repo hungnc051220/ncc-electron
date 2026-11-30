@@ -68,12 +68,61 @@ export const validateBaseTicketPrice = (
   return null;
 };
 
-export const isConfigChanged = (
-  saved: { enabled: boolean; baseTicketPrice: number | null },
-  draft: { enabled: boolean; baseTicketPrice: number | null }
-): boolean =>
-  saved.enabled !== draft.enabled ||
-  (draft.baseTicketPrice ?? null) !== (saved.baseTicketPrice ?? null);
+/** Giá trị một lần lưu "Cấu hình phụ thu vé": hai công tắc độc lập + giá vé gốc. */
+export interface SurchargeConfigValues {
+  enabled: boolean;
+  baseTicketPrice: number | null;
+  u22SurchargeEnabled: boolean;
+}
+
+export interface SurchargeConfigChange {
+  key: keyof SurchargeConfigValues;
+  label: string;
+  before: string;
+  after: string;
+  /** Đổi giá bán (U22) ngay khi lưu, khác với báo cáo. */
+  affectsSellingPrice: boolean;
+}
+
+export const SURCHARGE_CONFIG_LABELS: Record<keyof SurchargeConfigValues, string> = {
+  enabled: "Phân chia doanh thu phụ thu",
+  baseTicketPrice: "Giá vé gốc",
+  u22SurchargeEnabled: "Phụ thu phim dài cho vé U22"
+};
+
+const formatSwitch = (value: boolean) => (value ? "Bật" : "Tắt");
+const formatPrice = (value: number | null) =>
+  value === null ? "Chưa thiết lập" : `${value.toLocaleString("vi-VN")}đ`;
+
+/** Các trường thay đổi so với cấu hình đang áp dụng, theo thứ tự hiển thị (rỗng = không có gì để lưu). */
+export const getConfigChanges = (
+  saved: SurchargeConfigValues,
+  draft: SurchargeConfigValues
+): SurchargeConfigChange[] => {
+  const changes: SurchargeConfigChange[] = [];
+  const add = (key: keyof SurchargeConfigValues, before: string, after: string) =>
+    changes.push({
+      key,
+      label: SURCHARGE_CONFIG_LABELS[key],
+      before,
+      after,
+      affectsSellingPrice: key === "u22SurchargeEnabled"
+    });
+  if (saved.enabled !== draft.enabled)
+    add("enabled", formatSwitch(saved.enabled), formatSwitch(draft.enabled));
+  if ((saved.baseTicketPrice ?? null) !== (draft.baseTicketPrice ?? null))
+    add("baseTicketPrice", formatPrice(saved.baseTicketPrice), formatPrice(draft.baseTicketPrice));
+  if (saved.u22SurchargeEnabled !== draft.u22SurchargeEnabled)
+    add(
+      "u22SurchargeEnabled",
+      formatSwitch(saved.u22SurchargeEnabled),
+      formatSwitch(draft.u22SurchargeEnabled)
+    );
+  return changes;
+};
+
+export const isConfigChanged = (saved: SurchargeConfigValues, draft: SurchargeConfigValues) =>
+  getConfigChanges(saved, draft).length > 0;
 
 /** Nhãn của lý do vé giữ cách chia cũ (mã từ backend). */
 export const UNALLOCATED_REASON_LABELS: Record<string, string> = {

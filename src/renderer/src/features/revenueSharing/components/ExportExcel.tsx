@@ -11,7 +11,7 @@ import { saveExcelFile } from "@renderer/lib/saveFile";
 import dayjs from "dayjs";
 import ExcelJS from "exceljs";
 import type { SaveFileResult } from "@renderer/lib/saveFile";
-import { UNALLOCATED_REASON_LABELS } from "./baseTicketPriceTab/revenueSplit";
+import { UNALLOCATED_REASON_LABELS } from "../revenueSplit";
 
 const moneyFormat = "#,##0";
 /**
