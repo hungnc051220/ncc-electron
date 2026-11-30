@@ -61,6 +61,7 @@ const AccessHistoryPage = () => {
       current,
       pageSize,
       userId: filterValues.userId,
+      action: filterValues.action,
       // Lựa chọn đã gộp (vd "Tài khoản người dùng") lọc mọi model cùng nhãn.
       model: filterValues.model ? getFilterModels(filterValues.model) : undefined,
       fromDate: filterValues.dateRange?.[0],
