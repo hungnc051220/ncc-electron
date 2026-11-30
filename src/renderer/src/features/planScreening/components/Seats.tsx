@@ -16,6 +16,7 @@ import dayjs from "dayjs";
 import { SyncOutlined } from "@ant-design/icons";
 import {
   Dispatch,
+  ReactNode,
   SetStateAction,
   useCallback,
   useEffect,
@@ -69,6 +70,8 @@ interface SeatsProps {
   onIncompleteCancelOrder?: () => void;
   /** Ảnh icon hiệu lực của ghế đã bán (`GET /seat-icon-configs/effective`); không truyền = giao diện mặc định. */
   soldIconUrl?: string | null;
+  /** Nội dung dưới sơ đồ ghế (vd. Bottom Action Bar), dùng chung lớp nền với header và sơ đồ ghế. */
+  footer?: ReactNode;
 }
 
 const getSeatUniqueKey = (seat: ListSeat): string => {
@@ -100,7 +103,8 @@ const Seats = ({
   cancelOrderSelection,
   onCancelOrderSelectionChange,
   onIncompleteCancelOrder,
-  soldIconUrl
+  soldIconUrl,
+  footer
 }: SeatsProps) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -977,6 +981,8 @@ const Seats = ({
           />
         )}
       </div>
+
+      {footer}
 
       {hoverSeat && tooltipPos && (
         <TooltipFloating

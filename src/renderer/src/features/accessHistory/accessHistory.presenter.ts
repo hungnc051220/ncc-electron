@@ -328,7 +328,8 @@ const buildChanges = (
   markReferenceSource: (value: FormattedAuditValue) => FormattedAuditValue
 ): AuditChange[] =>
   diffs
-    .filter((diff) => diff.mapped && diff.definition)
+    // Trường khai báo ẩn (`visibleIn: []`, vd phiên bản giá) không hiện như một thay đổi.
+    .filter((diff) => diff.mapped && diff.definition && diff.definition.visibleIn.length > 0)
     .map((diff) => {
       const definition = diff.definition;
       const formatValue = (value: unknown, fieldDefinition = definition) =>
@@ -373,7 +374,7 @@ const buildSnapshotItems = (
   const fields = canonicalizeFlatFields(snapshot, model);
   const unknownPaths: string[] = [];
   let items = Object.entries(fields).reduce<ActivitySnapshotItem[]>((result, [path, value]) => {
-    if (isSensitiveAuditField(path) || isTechnicalAuditField(path)) return result;
+    if (isSensitiveAuditField(path) || isTechnicalAuditField(path, model)) return result;
     const definition = getFieldDefinition(model, path);
     if (!definition) {
       unknownPaths.push(path);

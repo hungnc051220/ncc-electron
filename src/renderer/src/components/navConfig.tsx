@@ -187,7 +187,7 @@ export const navConfig: NavConfigItem[] = [
         to: "/showtimes?resetDate=1"
       },
       {
-        label: "In vé online",
+        label: "Danh sách in vé",
         key: "print-online-tickets",
         permissionKey: "print_online_tickets",
         to: "/print-online-tickets"

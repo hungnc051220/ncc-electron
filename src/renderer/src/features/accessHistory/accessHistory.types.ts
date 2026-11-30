@@ -111,6 +111,11 @@ export interface AuditModelDefinition {
   allowCommonFields?: boolean;
   /** Tên đối tượng cố định cho bảng cấu hình một dòng (không có trường tên), thay cho "Nhãn #Id". */
   fixedEntityLabel?: string;
+  /**
+   * Hiện dòng "đối tượng" ở cột Nội dung thay đổi cho mọi thao tác (mặc định chỉ khi Cập nhật), với nhãn này
+   * (vd "Suất chiếu"), cho bản ghi mà nội dung không tự nói đang áp dụng cho đối tượng nào.
+   */
+  summaryIdentityLabel?: string;
 }
 
 export interface AuditActionDefinition {

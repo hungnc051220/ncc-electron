@@ -20,7 +20,10 @@ import {
   redactAuditData
 } from "./accessHistory.formatters";
 import {
+  FILTER_MODEL_OPTIONS,
   MODEL_OPTIONS,
+  getFilterModels,
+  shouldShowSummaryIdentity,
   getFieldDefinition,
   getModelDefinition,
   isSensitiveAuditField,
@@ -190,6 +193,8 @@ describe("access history registry", () => {
       "U22PriceConfig",
       "DateInYear",
       "PlanScreeningPricing",
+      "PlanScreeningPolicy",
+      "SeatIconConfig",
       "Customer",
       "User"
     ]);
@@ -926,5 +931,252 @@ describe("DateInYear activity (StaffAuditLog rows written by the holiday routes 
 
     expect(result.entityLabel).toContain("2027");
     expect(result.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_FIELDS");
+  });
+});
+
+describe("SeatIconConfig activity (StaffAuditLog rows written by /api/pos/seat-icon-configs)", () => {
+  const base = {
+    id: 9501,
+    userId: 39193040,
+    username: "admin",
+    model: "SeatIconConfig",
+    entityId: "3",
+    timestamp: "2026-11-30T10:00:00+07:00"
+  };
+  const snapshot = {
+    id: 3,
+    targetType: "SOLD",
+    scope: "ROOM",
+    scopeId: 5,
+    scopeName: "P5",
+    scopeTargetMissing: false,
+    imageUrl: "https://cdn.example/seat-old.png",
+    isEnabled: true,
+    version: 1,
+    createdAt: "2026-11-29T10:00:00+07:00",
+    createdBy: "admin",
+    updatedAt: null,
+    updatedBy: null
+  };
+
+  it("names the model and shows image/status changes instead of an unsupported fallback", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      action: "UPDATE",
+      oldValues: JSON.stringify(snapshot),
+      newValues: JSON.stringify({
+        ...snapshot,
+        imageUrl: "https://cdn.example/seat-new.png",
+        isEnabled: false,
+        version: 2,
+        updatedAt: "2026-11-30T10:00:00+07:00",
+        updatedBy: "admin"
+      })
+    });
+
+    expect(result.title).toBe("Cập nhật cấu hình icon ghế");
+    expect(result.modelLabel).toBe("Cấu hình icon ghế");
+    expect(result.entityLabel).toBe("P5");
+    expect(result.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_MODEL");
+    expect(result.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_FIELDS");
+    expect(result.changes.map((change) => change.label)).toEqual(["Ảnh icon", "Trạng thái"]);
+    expect(result.changes[1]).toMatchObject({ beforeText: "Đang bật", afterText: "Đang tắt" });
+  });
+
+  it("shows business fields when a config is created", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      action: "CREATE",
+      oldValues: null,
+      newValues: JSON.stringify(snapshot)
+    });
+
+    expect(result.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_FIELDS");
+    expect(result.snapshotItems.map((item) => item.label)).toEqual(
+      expect.arrayContaining([
+        "Phạm vi áp dụng",
+        "Áp dụng cho",
+        "Loại ghế",
+        "Ảnh icon",
+        "Trạng thái"
+      ])
+    );
+    expect(JSON.stringify(result.snapshotItems)).toContain("Phòng chiếu");
+  });
+
+  it("keeps imageUrl hidden for models that do not declare it", () => {
+    expect(isTechnicalAuditField("imageUrl")).toBe(true);
+    expect(isTechnicalAuditField("imageUrl", "Film")).toBe(true);
+    expect(isTechnicalAuditField("imageUrl", "SeatIconConfig")).toBe(false);
+  });
+});
+
+describe("access history model filter options", () => {
+  it("drops Order and shows each label once, grouping Customer + User", () => {
+    const values = FILTER_MODEL_OPTIONS.map((option) => option.value);
+    const labels = FILTER_MODEL_OPTIONS.map((option) => option.label);
+
+    expect(values).not.toContain("Order");
+    expect(values).toContain("SeatIconConfig");
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(labels.filter((label) => label === "Tài khoản người dùng")).toHaveLength(1);
+    expect(getFilterModels("Customer")).toEqual(["Customer", "User"]);
+    expect(getFilterModels("Film")).toEqual(["Film"]);
+  });
+});
+
+describe("PlanScreeningPolicy activity (StaffAuditLog rows written by buildU22PolicyAudit)", () => {
+  const base = {
+    id: 9601,
+    userId: 39193040,
+    username: "admin",
+    model: "PlanScreeningPolicy",
+    entityId: "408929",
+    timestamp: "2026-11-30T10:00:00+07:00",
+    changedFields: '["u22Enabled"]'
+  };
+
+  it("names the model and shows the U22 switch change", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      action: "UPDATE",
+      oldValues: JSON.stringify({ priceMode: "LIST", u22Enabled: true }),
+      newValues: JSON.stringify({ priceMode: "LIST", u22Enabled: false })
+    });
+
+    expect(result.title).toBe("Cập nhật ưu đãi U22 của suất chiếu");
+    expect(result.modelLabel).toBe("Ưu đãi U22 suất chiếu");
+    expect(result.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_MODEL");
+    expect(result.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_FIELDS");
+    expect(result.changes).toEqual([
+      expect.objectContaining({
+        label: "Áp dụng ưu đãi U22",
+        beforeText: "Có áp dụng",
+        afterText: "Không áp dụng"
+      })
+    ]);
+  });
+
+  it("shows the switch and price mode when the policy is first created", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      action: "CREATE",
+      oldValues: null,
+      newValues: JSON.stringify({ priceMode: "LEGACY_UNSPECIFIED", u22Enabled: true })
+    });
+
+    expect(result.snapshotItems.map((item) => [item.label, item.valueText])).toEqual([
+      ["Áp dụng ưu đãi U22", "Có áp dụng"],
+      ["Chế độ giá", "Không rõ nguồn"]
+    ]);
+  });
+
+  it("is offered in the model filter", () => {
+    expect(FILTER_MODEL_OPTIONS.map((option) => option.value)).toContain("PlanScreeningPolicy");
+  });
+});
+
+describe("PlanScreeningPricing activity (price source row written with every new screening)", () => {
+  // Dạng bản ghi thật (StaffAuditLog 9891) khi thêm suất trong Lập kế hoạch chiếu phim.
+  const record = {
+    id: 9891,
+    userId: 39193040,
+    username: "admin",
+    model: "PlanScreeningPricing",
+    entityId: "420438",
+    action: "CREATE",
+    oldValues: null,
+    newValues: JSON.stringify({
+      priceSource: "LIST",
+      u22Enabled: "true",
+      priceMode: "LIST",
+      reason: null,
+      dateValue: "2026-11-30",
+      time: "23:00",
+      baseDateTypeId: 1,
+      isHoliday: "false",
+      applyHolidayPrice: null,
+      effectiveDateTypeId: 1,
+      pricingReason: "BASE",
+      daypartId: 7,
+      dayPartName: "Từ sau 23:00",
+      listPricings: { "2": 75000, "3": 80000 },
+      pricingVersion: "v1:abc",
+      matchesList: true,
+      clientDaypartId: 7,
+      clientPricingVersion: "v1:abc",
+      priceOfPosition2: "T:75000",
+      priceOfPosition3: "V:80000"
+    }),
+    timestamp: "2026-11-30T11:53:00+07:00"
+  };
+
+  it("uses business wording, translated values and no technical fields", () => {
+    const result = buildActivityViewModel(record);
+    const items = Object.fromEntries(
+      result.snapshotItems.map((item) => [item.label, item.valueText])
+    );
+
+    expect(result.title).toBe("Tạo giá vé suất chiếu");
+    expect(result.modelLabel).toBe("Giá vé suất chiếu");
+    expect(result.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_FIELDS");
+    expect(items).toMatchObject({
+      "Nguồn giá": "Giá bảng",
+      "Nhóm giá áp dụng": "Ngày thường",
+      "Ngày lễ": "Không",
+      "Cách chọn nhóm giá": "Theo ngày trong tuần",
+      "So với giá bảng": "Khớp giá bảng",
+      "Áp dụng ưu đãi U22": "Có áp dụng",
+      "Ngày chiếu": "30/11/2026",
+      "Giờ chiếu": "23:00"
+    });
+    const labels = Object.keys(items);
+    for (const hidden of [
+      "Chế độ giá",
+      "Loại ngày gốc",
+      "Giá bảng",
+      "Phiên bản giá",
+      "Lý do",
+      "Giá vé ngày lễ"
+    ]) {
+      expect(labels).not.toContain(hidden);
+    }
+    expect(
+      JSON.stringify(result.snapshotItems.map((item) => [item.label, item.valueText]))
+    ).not.toMatch(/LIST|BASE|DateTypeId/);
+    // Tóm tắt ở danh sách bắt đầu bằng nguồn giá và nhóm giá.
+    expect(
+      result.summaryItems.slice(0, 2).map((item) => item.type === "snapshot" && item.label)
+    ).toEqual(["Nguồn giá", "Nhóm giá áp dụng"]);
+  });
+
+  it("names the screening on every action, not only on update", () => {
+    expect(shouldShowSummaryIdentity("PlanScreeningPricing", "CREATE")).toBe(true);
+    expect(shouldShowSummaryIdentity("PlanScreeningPolicy", "CREATE")).toBe(true);
+    expect(shouldShowSummaryIdentity("PlanScreenings", "CREATE")).toBe(false);
+    expect(shouldShowSummaryIdentity("PlanScreenings", "UPDATE")).toBe(true);
+  });
+
+  it("does not list hidden technical fields as changes on update", () => {
+    const result = buildActivityViewModel({
+      ...record,
+      action: "UPDATE",
+      oldValues: JSON.stringify({
+        priceSource: "LIST",
+        pricingVersion: "v1:abc",
+        priceOfPosition2: "T:75000"
+      }),
+      newValues: JSON.stringify({
+        priceSource: "MANUAL",
+        pricingVersion: "v1:def",
+        priceOfPosition2: "T:90000"
+      })
+    });
+
+    expect(result.changes.map((change) => change.label)).toEqual([
+      "Nguồn giá",
+      "Giá vé hạng ghế T"
+    ]);
+    expect(result.changes[0]).toMatchObject({ beforeText: "Giá bảng", afterText: "Giá nhập tay" });
   });
 });

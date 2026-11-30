@@ -1464,21 +1464,23 @@ const PlanScreeningPage = () => {
                 }
           }
           soldIconUrl={isCustomerMode ? null : soldIconUrl}
+          footer={
+            !isCustomerMode && data ? (
+              <Actions
+                data={data}
+                planScreenId={Number(id)}
+                selectedSeats={selectedSeats}
+                setSelectedSeats={setSelectedSeats}
+                cancelMode={cancelMode}
+                setCancelMode={setCancelMode}
+                cancelOrderSelection={cancelOrderSelection}
+                onCancelOrderSelectionClear={() => handleCancelOrderSelectionChange(null)}
+                isSeatSelectionPending={isSeatSelectionPending}
+                verifySelectedSeats={verifySelectedSeatsBeforeAction}
+              />
+            ) : undefined
+          }
         />
-        {!isCustomerMode && data && (
-          <Actions
-            data={data}
-            planScreenId={Number(id)}
-            selectedSeats={selectedSeats}
-            setSelectedSeats={setSelectedSeats}
-            cancelMode={cancelMode}
-            setCancelMode={setCancelMode}
-            cancelOrderSelection={cancelOrderSelection}
-            onCancelOrderSelectionClear={() => handleCancelOrderSelectionChange(null)}
-            isSeatSelectionPending={isSeatSelectionPending}
-            verifySelectedSeats={verifySelectedSeatsBeforeAction}
-          />
-        )}
 
         {isCustomerMode && qrState.isOpen && qrState.data && (
           <QrCodeDialog open dataQr={qrState.data} isCustomerView />
