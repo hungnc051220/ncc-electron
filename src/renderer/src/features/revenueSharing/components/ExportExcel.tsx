@@ -11,8 +11,15 @@ import { saveExcelFile } from "@renderer/lib/saveFile";
 import dayjs from "dayjs";
 import ExcelJS from "exceljs";
 import type { SaveFileResult } from "@renderer/lib/saveFile";
+import { UNALLOCATED_REASON_LABELS } from "../revenueSplit";
 
 const moneyFormat = "#,##0";
+/**
+ * Bảng tổng hợp chia doanh thu: A–I như cũ, J–M là phần tách theo giá vé gốc.
+ * File này gửi cho chủ phim: không xuất các cột phụ thu (phụ thu ghế, phụ thu phim dài, tổng phụ thu).
+ */
+const PERIOD_COLUMNS = 13;
+const PERIOD_MONEY_COLUMNS = new Set([4, 5, 6, 7, 9, 10, 11, 12, 13]);
 const percentFormat = "0%";
 const invalidExcelSheetChars = new Set([":", "\\", "/", "?", "*", "[", "]"]);
 const invalidFileNameChars = new Set(["<", ">", ":", '"', "/", "\\", "|", "?", "*"]);
@@ -180,7 +187,11 @@ const addPeriodRows = (ws: ExcelJS.Worksheet, periods: RevenueSharingPeriodItem[
       toNumber(item.totalSale),
       toNumber(item.contractSale),
       sharingRate,
-      toNumber(item.sharedRevenue)
+      toNumber(item.sharedRevenue),
+      toNumber(item.shareableSale ?? item.totalSale),
+      toNumber(item.nccRevenue ?? toNumber(item.totalSale) - toNumber(item.sharedRevenue)),
+      toNumber(item.unallocatedQuantity),
+      toNumber(item.unallocatedSale)
     ]);
 
     (item.cancellations ?? []).forEach((cancellation) => {
@@ -197,6 +208,29 @@ const addPeriodRows = (ws: ExcelJS.Worksheet, periods: RevenueSharingPeriodItem[
       ]);
     });
   });
+};
+
+/** Ghi chú dưới bảng: vé bán khi đã bật nhưng giữ cách chia cũ, theo lý do. */
+const addUnallocatedNotes = (ws: ExcelJS.Worksheet, periods: RevenueSharingPeriodItem[]) => {
+  const notes = periods.flatMap((period) =>
+    (period.unallocatedReasons ?? []).map(
+      (reason) =>
+        `${period.periodLabel ?? ""}: ${toNumber(reason.tickets).toLocaleString("vi-VN")} vé, ${toNumber(
+          reason.revenue
+        ).toLocaleString(
+          "vi-VN"
+        )} đồng - ${UNALLOCATED_REASON_LABELS[reason.reason] ?? reason.reason}`
+    )
+  );
+  ws.addRow([]);
+  ws.addRow(["Doanh thu tính chia = phần giá vé đến mức giá vé gốc, chia theo tỷ lệ."]).font = {
+    italic: true
+  };
+  if (!notes.length) return;
+  ws.addRow(["Vé chưa phân bổ (giữ cách chia cũ, toàn bộ doanh thu chia theo tỷ lệ):"]).font = {
+    bold: true
+  };
+  notes.forEach((note) => ws.addRow([note]));
 };
 
 export const exportRevenueSharingExcel = async (
@@ -299,13 +333,13 @@ export const exportRevenueSharingExcel = async (
   }
 
   const weekTitleRow = ws.lastRow!.number + 2;
-  ws.mergeCells(weekTitleRow, 1, weekTitleRow, 9);
+  ws.mergeCells(weekTitleRow, 1, weekTitleRow, PERIOD_COLUMNS);
   ws.getCell(weekTitleRow, 1).value = "TỔNG HỢP CHIA DOANH THU";
   ws.getRow(weekTitleRow).font = { bold: true, size: 13 };
   ws.getRow(weekTitleRow).alignment = { horizontal: "left", vertical: "middle" };
 
   const previousSummaryRow = weekTitleRow + 1;
-  ws.mergeCells(previousSummaryRow, 1, previousSummaryRow, 9);
+  ws.mergeCells(previousSummaryRow, 1, previousSummaryRow, PERIOD_COLUMNS);
   ws.getCell(previousSummaryRow, 1).value = previousMonthSummary?.monthLabel
     ? `Tháng trước ${previousMonthSummary.monthLabel}: ${toNumber(
         previousMonthSummary.totalTickets
@@ -324,7 +358,11 @@ export const exportRevenueSharingExcel = async (
     "Doanh thu",
     "Doanh thu HĐ",
     "Tỷ lệ",
-    "Chia chủ phim"
+    "Chia chủ phim",
+    "Doanh thu tính chia",
+    "NCC hưởng",
+    "Vé chưa phân bổ",
+    "DT chưa phân bổ"
   ];
 
   ws.addRow(weekHeaders);
@@ -334,7 +372,7 @@ export const exportRevenueSharingExcel = async (
   addPeriodRows(ws, revenueSharingPeriods);
 
   if (!revenueSharingPeriods.length) {
-    ws.addRow(["Chưa có dữ liệu", "", "", "", "", "", "", "", ""]);
+    ws.addRow(["Chưa có dữ liệu", ...Array.from({ length: PERIOD_COLUMNS - 1 }, () => "")]);
   }
 
   const weekDataEndRow = ws.lastRow!.number;
@@ -347,7 +385,10 @@ export const exportRevenueSharingExcel = async (
     { formula: `SUM(F${weekDataStartRow}:F${weekDataEndRow})` },
     { formula: `SUM(G${weekDataStartRow}:G${weekDataEndRow})` },
     "",
-    { formula: `SUM(I${weekDataStartRow}:I${weekDataEndRow})` }
+    { formula: `SUM(I${weekDataStartRow}:I${weekDataEndRow})` },
+    ...["J", "K", "L", "M"].map((col) => ({
+      formula: `SUM(${col}${weekDataStartRow}:${col}${weekDataEndRow})`
+    }))
   ]);
 
   const weekTableEndRow = ws.lastRow!.number;
@@ -376,15 +417,12 @@ export const exportRevenueSharingExcel = async (
   }
 
   for (let row = weekHeaderRow; row <= weekTableEndRow; row++) {
-    for (let col = 1; col <= 9; col++) {
-      if (row > weekHeaderRow && col >= 4 && col <= 7) {
+    for (let col = 1; col <= PERIOD_COLUMNS; col++) {
+      if (row > weekHeaderRow && PERIOD_MONEY_COLUMNS.has(col)) {
         ws.getCell(row, col).numFmt = moneyFormat;
       }
       if (row > weekHeaderRow && col === 8) {
         ws.getCell(row, col).numFmt = percentFormat;
-      }
-      if (row > weekHeaderRow && col === 9) {
-        ws.getCell(row, col).numFmt = moneyFormat;
       }
 
       ws.getCell(row, col).alignment = {
@@ -402,7 +440,8 @@ export const exportRevenueSharingExcel = async (
   ws.getRow(weekTableEndRow).font = { bold: true };
 
   applyThinBorder(ws, headerGroupRow, bodyEndRow, 1, totalColumns);
-  applyThinBorder(ws, weekHeaderRow, weekTableEndRow, 1, 9);
+  applyThinBorder(ws, weekHeaderRow, weekTableEndRow, 1, PERIOD_COLUMNS);
+  addUnallocatedNotes(ws, revenueSharingPeriods);
 
   ws.views = [
     {
