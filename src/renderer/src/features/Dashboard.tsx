@@ -120,8 +120,8 @@ const Dashboard = () => {
               icon={mainIcon1}
             />
             <MainCard
-              title="In vé online"
-              description="Tra cứu mã đặt chỗ và in vé online cho khách."
+              title="Danh sách in vé"
+              description="In vé online cho khách và tìm đơn offline để in lại vé."
               color="blue"
               href="print-online-tickets"
               icon={mainIcon3}

@@ -47,6 +47,23 @@ const PLAN_CINEMA_STATUS_LABELS: Record<string, string> = {
 /** "Giá vé áp dụng" của ngày lễ (`applyHolidayPrice`, V3.2). */
 const HOLIDAY_PRICE_MODE_LABELS = { true: "Giá ngày lễ", false: "Theo giá ngày trong tuần" };
 
+/** Nguồn giá / chế độ giá của suất chiếu (cùng nhãn với màn rà soát giá vé). */
+const PRICE_SOURCE_LABELS: Record<string, string> = {
+  LIST: "Giá bảng",
+  MANUAL: "Giá nhập tay",
+  UNIFORM: "Đồng giá",
+  LEGACY_UNSPECIFIED: "Không rõ nguồn"
+};
+
+/** `DateTypeId` của nhóm giá: 1 ngày thường, 2 cuối tuần/ngày lễ (BE `PRICING_DATE_TYPE_HOLIDAY`). */
+const PRICING_DATE_TYPE_LABELS: Record<string, string> = {
+  1: "Ngày thường",
+  2: "Cuối tuần, ngày lễ"
+};
+
+/** Trường đã biết nhưng không hiển thị (kỹ thuật hoặc trùng thông tin): không bị báo "chưa hỗ trợ". */
+const HIDDEN: Partial<AuditFieldDefinition> = { visibleIn: [] };
+
 const field = (
   label: string,
   kind: AuditValueKind = "text",
@@ -440,28 +457,94 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
   },
   // Nguồn giá của suất chiếu: BE ghi StaffAuditLog model `PlanScreeningPricing` (EntityId = Id suất) khi tạo/sửa
   // suất có ảnh hưởng giá. Field lạ vẫn hiện theo cơ chế chung.
+  // Dữ liệu (BE `buildAuditEntry`): nguồn giá, loại ngày, khung giờ, giá bảng và giá đã lưu của suất. Trường thuần kỹ
+  // thuật (phiên bản giá, dữ liệu FE gửi lên, Id loại ngày gốc…) được khai báo nhưng ẩn (`HIDDEN`): không hiện, không
+  // bị đếm "chưa hỗ trợ"; vẫn xem được ở "Dữ liệu kỹ thuật".
   PlanScreeningPricing: {
-    label: "Nguồn giá suất chiếu",
-    sentenceLabel: "nguồn giá suất chiếu",
+    label: "Giá vé suất chiếu",
+    sentenceLabel: "giá vé suất chiếu",
     entityNamePaths: [],
     allowCommonFields: false,
+    summaryIdentityLabel: "Suất chiếu",
     fields: {
-      priceMode: field("Chế độ giá", "text", 1),
-      priceSource: field("Nguồn giá", "text", 2),
-      pricingReason: field("Lý do nhóm giá", "text", 3),
-      baseDateTypeId: field("Phân loại gốc (DateTypeId)", "number", 4),
-      effectiveDateTypeId: field("Nhóm giá áp dụng", "number", 5),
-      isHoliday: field("Ngày lễ", "boolean", 6),
-      applyHolidayPrice: field("Giá vé áp dụng", "boolean", 7, {
-        booleanLabels: HOLIDAY_PRICE_MODE_LABELS
+      priceSource: field("Nguồn giá", "status", 1, { valueLabels: PRICE_SOURCE_LABELS }),
+      effectiveDateTypeId: field("Nhóm giá áp dụng", "status", 2, {
+        valueLabels: PRICING_DATE_TYPE_LABELS
       }),
-      daypartId: relationField("Khung giờ", "dayPart", 8),
-      priceOfPosition1: field("Giá vé vị trí 1", "ticketPrice", 10, { omitWhenEmpty: true }),
-      priceOfPosition2: field("Giá vé vị trí 2", "ticketPrice", 11, { omitWhenEmpty: true }),
-      priceOfPosition3: field("Giá vé vị trí 3", "ticketPrice", 12, { omitWhenEmpty: true }),
-      priceOfPosition4: field("Giá vé vị trí 4", "ticketPrice", 13, { omitWhenEmpty: true }),
-      listPricings: field("Giá bảng", "json", 20),
-      reason: field("Lý do", "text", 21)
+      daypartId: relationField("Khung giờ", "dayPart", 3),
+      priceOfPosition1: field("Giá vé vị trí 1", "ticketPrice", 4, { omitWhenEmpty: true }),
+      priceOfPosition2: field("Giá vé vị trí 2", "ticketPrice", 5, { omitWhenEmpty: true }),
+      priceOfPosition3: field("Giá vé vị trí 3", "ticketPrice", 6, { omitWhenEmpty: true }),
+      priceOfPosition4: field("Giá vé vị trí 4", "ticketPrice", 7, { omitWhenEmpty: true }),
+      isHoliday: field("Ngày lễ", "boolean", 8),
+      applyHolidayPrice: field("Giá vé ngày lễ", "boolean", 9, {
+        booleanLabels: HOLIDAY_PRICE_MODE_LABELS,
+        omitWhenEmpty: true
+      }),
+      pricingReason: field("Cách chọn nhóm giá", "status", 10, {
+        visibleIn: DETAIL_CONTEXTS,
+        valueLabels: { BASE: "Theo ngày trong tuần", HOLIDAY: "Ngày lễ áp giá ngày lễ" }
+      }),
+      matchesList: field("So với giá bảng", "boolean", 11, {
+        visibleIn: DETAIL_CONTEXTS,
+        omitWhenEmpty: true,
+        booleanLabels: { true: "Khớp giá bảng", false: "Khác giá bảng" }
+      }),
+      u22Enabled: field("Áp dụng ưu đãi U22", "boolean", 12, {
+        omitWhenEmpty: true,
+        booleanLabels: { true: "Có áp dụng", false: "Không áp dụng" }
+      }),
+      reason: field("Lý do", "text", 13, { omitWhenEmpty: true }),
+      dateValue: field("Ngày chiếu", "date", 14, { visibleIn: DETAIL_CONTEXTS }),
+      time: field("Giờ chiếu", "text", 15, { visibleIn: DETAIL_CONTEXTS }),
+      // Trùng/thuần kỹ thuật: đã có Nguồn giá, Khung giờ, giá đã lưu.
+      priceMode: field("Chế độ giá", "status", 90, HIDDEN),
+      baseDateTypeId: field("Loại ngày gốc", "number", 90, HIDDEN),
+      dayPartName: field("Tên khung giờ", "text", 90, HIDDEN),
+      listPricings: field("Giá bảng", "json", 90, HIDDEN),
+      pricingVersion: field("Phiên bản giá", "text", 90, HIDDEN),
+      clientDaypartId: field("Khung giờ FE gửi", "number", 90, HIDDEN),
+      clientPricingVersion: field("Phiên bản giá FE gửi", "text", 90, HIDDEN)
+    }
+  },
+  // Ưu đãi U22 của từng suất: BE ghi StaffAuditLog model `PlanScreeningPolicy` (EntityId = Id suất) khi bật/tắt
+  // "Áp dụng ưu đãi U22" của suất (`buildU22PolicyAudit`), dữ liệu `{ priceMode, u22Enabled }`.
+  PlanScreeningPolicy: {
+    label: "Ưu đãi U22 suất chiếu",
+    sentenceLabel: "ưu đãi U22 của suất chiếu",
+    entityNamePaths: [],
+    allowCommonFields: false,
+    summaryIdentityLabel: "Suất chiếu",
+    fields: {
+      u22Enabled: field("Áp dụng ưu đãi U22", "boolean", 1, {
+        booleanLabels: { true: "Có áp dụng", false: "Không áp dụng" }
+      }),
+      priceMode: field("Chế độ giá", "status", 2, { valueLabels: PRICE_SOURCE_LABELS })
+    }
+  },
+  // Cấu hình icon ghế: BE ghi StaffAuditLog model `SeatIconConfig` khi tạo/sửa/xóa (`/api/pos/seat-icon-configs`).
+  SeatIconConfig: {
+    label: "Cấu hình icon ghế",
+    sentenceLabel: "cấu hình icon ghế",
+    entityNamePaths: ["scopeName"],
+    allowCommonFields: false,
+    fields: {
+      scope: field("Phạm vi áp dụng", "status", 1, {
+        valueLabels: { GLOBAL: "Toàn rạp", ROOM: "Phòng chiếu", FILM: "Phim" }
+      }),
+      scopeName: field("Áp dụng cho", "text", 2, { omitWhenEmpty: true }),
+      // Id phòng hoặc phim tùy `scope`, nên không gắn relation cố định.
+      scopeId: field("Mã phòng/phim", "number", 3, { omitWhenEmpty: true }),
+      targetType: field("Loại ghế", "status", 4, { valueLabels: { SOLD: "Ghế đã bán" } }),
+      imageUrl: field("Ảnh icon", "text", 5),
+      isEnabled: field("Trạng thái", "boolean", 6, {
+        booleanLabels: { true: "Đang bật", false: "Đang tắt" }
+      }),
+      scopeTargetMissing: field("Đối tượng áp dụng", "boolean", 7, {
+        visibleIn: DETAIL_CONTEXTS,
+        booleanLabels: { true: "Đã bị xóa", false: "Còn tồn tại" }
+      }),
+      deleted: COMMON_FIELDS.deleted
     }
   },
   Customer: USER_ACCOUNT_MODEL_DEFINITION,
@@ -474,6 +557,26 @@ export const MODEL_OPTIONS = Object.entries(MODEL_REGISTRY_VALUE).map(([value, d
   value,
   label: definition.label
 }));
+
+/** Loại dữ liệu không đưa vào bộ lọc (vẫn hiển thị được khi xem log). */
+const FILTER_EXCLUDED_MODELS = new Set(["Order"]);
+
+/**
+ * Lựa chọn "Loại dữ liệu" của bộ lọc: bỏ model không cần lọc và gộp các model cùng nhãn
+ * (vd `Customer` + `User` = "Tài khoản người dùng") thành một lựa chọn, giá trị là model đầu tiên.
+ */
+export const FILTER_MODEL_OPTIONS = MODEL_OPTIONS.filter(
+  (option, index, options) =>
+    !FILTER_EXCLUDED_MODELS.has(option.value) &&
+    options.findIndex((item) => item.label === option.label) === index
+);
+
+/** Mọi model cùng nhãn với lựa chọn bộ lọc, để lọc log của tất cả các model đã gộp. */
+export const getFilterModels = (model: string): string[] => {
+  const label = MODEL_REGISTRY_VALUE[model]?.label;
+  if (!label) return [model];
+  return MODEL_OPTIONS.filter((option) => option.label === label).map((option) => option.value);
+};
 
 export const ACTION_DEFINITIONS: Record<AuditAction, AuditActionDefinition> = {
   CREATE: { label: "Tạo mới", compactVerb: "Tạo", verb: "đã tạo mới" },
@@ -530,6 +633,8 @@ const TECHNICAL_FIELDS = new Set([
   "updatedonutc",
   "createduser",
   "updateduser",
+  "createdby",
+  "updatedby",
   "subjecttoacl",
   "limitedtostores",
   "pictureid",
@@ -574,22 +679,39 @@ export const isSensitiveAuditField = (path: string) => {
   return SENSITIVE_FIELD_PATTERNS.some((pattern) => pattern.test(normalized));
 };
 
-export const isTechnicalAuditField = (path: string) =>
-  TECHNICAL_FIELDS.has(normalizePolicyKey(path));
+/**
+ * Field kỹ thuật bị ẩn khỏi nội dung thay đổi, trừ khi model khai báo rõ field đó là nội dung nghiệp vụ
+ * (vd `imageUrl` của SeatIconConfig chính là ảnh icon được đổi).
+ */
+export const isTechnicalAuditField = (path: string, model?: string | null) => {
+  if (!TECHNICAL_FIELDS.has(normalizePolicyKey(path))) return false;
+  const definition = getModelDefinition(model);
+  return !definition?.fields[getCanonicalFieldPath(path, model)];
+};
 
 export const getModelDefinition = (model: string | null | undefined) =>
   model ? MODEL_REGISTRY_VALUE[model] : undefined;
+
+/**
+ * Cột Nội dung thay đổi có dòng "đối tượng" không: mọi bản ghi Cập nhật, và mọi thao tác của model mà nội dung
+ * không tự nói áp dụng cho đối tượng nào (`summaryIdentityLabel`, vd giá vé/ưu đãi U22 của suất chiếu).
+ */
+export const shouldShowSummaryIdentity = (model: string | null | undefined, action: string) =>
+  action === "UPDATE" || !!getModelDefinition(model)?.summaryIdentityLabel;
 
 export const getFieldDefinition = (
   model: string | null | undefined,
   path: string
 ): AuditFieldDefinition | undefined => {
-  if (isSensitiveAuditField(path) || isTechnicalAuditField(path)) return undefined;
+  if (isSensitiveAuditField(path) || isTechnicalAuditField(path, model)) return undefined;
 
   const canonicalPath = getCanonicalFieldPath(path, model);
   const definition = getModelDefinition(model);
   const modelField = definition?.fields[canonicalPath];
   if (modelField) return modelField;
+  // Object lồng nhau bị tách thành `cha.con` (vd `listPricings.2`): con của trường ẩn cũng ẩn theo.
+  const parentField = definition?.fields[canonicalPath.split(".")[0]];
+  if (parentField && parentField.visibleIn.length === 0) return parentField;
 
   if (definition?.allowCommonFields === false || canonicalPath.includes(".")) return undefined;
   return COMMON_FIELDS[canonicalPath];

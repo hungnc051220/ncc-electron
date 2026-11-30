@@ -442,26 +442,29 @@ const RevenueSharingTab = ({ onActionsChange }: RevenueSharingTabProps) => {
         }}
         summary={() => {
           return revenueSharings && revenueSharings.length > 0 ? (
-            <Table.Summary.Row>
-              <Table.Summary.Cell index={0} colSpan={4} align="center" className="font-bold">
-                Tổng
-              </Table.Summary.Cell>
-              <Table.Summary.Cell align="right" index={4} className="font-bold">
-                {formatMoney(revenueSummary.totalRevenueNCC)}
-              </Table.Summary.Cell>
-              <Table.Summary.Cell align="right" index={5} className="font-bold">
-                {formatMoney(revenueSummary.totalSharedRevenue)}
-              </Table.Summary.Cell>
-              <Table.Summary.Cell align="right" index={6} className="font-bold">
-                {formatMoney(revenueSummary.allRevenue)}
-              </Table.Summary.Cell>
-              <Table.Summary.Cell align="right" index={7} className="font-bold">
-                {formatMoney(revenueSummary.shareableRevenue)}
-              </Table.Summary.Cell>
-              <Table.Summary.Cell align="right" index={8} className="font-bold">
-                {formatMoney(revenueSummary.totalSurcharge)}
-              </Table.Summary.Cell>
-            </Table.Summary.Row>
+            // fixed: dòng Tổng luôn dính đáy vùng cuộn của bảng
+            <Table.Summary fixed>
+              <Table.Summary.Row>
+                <Table.Summary.Cell index={0} colSpan={4} align="center" className="font-bold">
+                  Tổng
+                </Table.Summary.Cell>
+                <Table.Summary.Cell align="right" index={4} className="font-bold">
+                  {formatMoney(revenueSummary.totalRevenueNCC)}
+                </Table.Summary.Cell>
+                <Table.Summary.Cell align="right" index={5} className="font-bold">
+                  {formatMoney(revenueSummary.totalSharedRevenue)}
+                </Table.Summary.Cell>
+                <Table.Summary.Cell align="right" index={6} className="font-bold">
+                  {formatMoney(revenueSummary.allRevenue)}
+                </Table.Summary.Cell>
+                <Table.Summary.Cell align="right" index={7} className="font-bold">
+                  {formatMoney(revenueSummary.shareableRevenue)}
+                </Table.Summary.Cell>
+                <Table.Summary.Cell align="right" index={8} className="font-bold">
+                  {formatMoney(revenueSummary.totalSurcharge)}
+                </Table.Summary.Cell>
+              </Table.Summary.Row>
+            </Table.Summary>
           ) : null;
         }}
       />

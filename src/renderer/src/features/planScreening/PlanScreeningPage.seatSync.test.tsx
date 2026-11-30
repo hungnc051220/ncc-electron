@@ -95,10 +95,11 @@ vi.mock("./components/Actions", () => ({
   }
 }));
 vi.mock("./components/QrCodeDialog", () => ({ default: () => null }));
+// Sơ đồ ghế giả vẫn render `footer` (thanh thao tác Actions nằm trong footer của Seats từ Bottom Action Bar).
 vi.mock("./components/Seats", () => ({
   default: (props: Record<string, unknown>) => {
     mocks.seatsProps = props;
-    return null;
+    return (props.footer as import("react").ReactNode) ?? null;
   }
 }));
 

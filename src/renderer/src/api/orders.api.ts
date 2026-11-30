@@ -36,6 +36,68 @@ export interface OrdersQuery {
   projectDate?: string;
 }
 
+export type PrintOnlineSortField =
+  | "orderId"
+  | "barCode"
+  | "printedOnUtc"
+  | "customerName"
+  | "customerPhone"
+  | "filmName"
+  | "projectTime"
+  | "roomName"
+  | "ticketCount";
+
+export type PrintOnlineStatus = "printed" | "unprinted";
+
+/** Kênh bán của màn Danh sách in vé: đơn mua online hoặc đơn bán offline (quầy, kiosk). */
+export type PrintOrderChannel = "online" | "offline";
+
+/**
+ * Query `GET /api/pos/order/print-online`: lọc, sắp xếp, phân trang phía server.
+ * Tab offline không gửi `projectDate` để tìm trên mọi ngày chiếu.
+ */
+export interface PrintOnlineOrdersQuery {
+  channel: PrintOrderChannel;
+  projectDate?: string;
+  keyword?: string;
+  filmIds?: number[];
+  roomIds?: number[];
+  printStatus?: PrintOnlineStatus;
+  sortField?: PrintOnlineSortField;
+  sortOrder?: "asc" | "desc";
+  current: number;
+  pageSize: number;
+}
+
+/** Dòng rút gọn của màn Danh sách in vé; chi tiết đơn tải riêng khi xem/in. */
+export interface PrintOnlineOrderRow {
+  orderId: number;
+  barCode: string;
+  customerName: string;
+  customerPhone: string;
+  printedOnUtc: string | null;
+  isPrinted: boolean;
+  filmId: number | null;
+  filmName: string;
+  roomId: number | null;
+  roomName: string;
+  projectDate: string | null;
+  projectTime: string | null;
+  ticketCount: number;
+  seats: string;
+}
+
+export interface PrintOnlineFacet {
+  id: number;
+  name: string;
+  count: number;
+}
+
+export interface PrintOnlineOrdersResponse extends ApiResponse<PrintOnlineOrderRow> {
+  facets: { films: PrintOnlineFacet[]; rooms: PrintOnlineFacet[] };
+  summary: { totalOrders: number; printedOrders: number; totalTickets: number };
+}
+
 export interface OrderDto {
   planScreenId: number;
   floorNo: number;
@@ -302,6 +364,20 @@ export const ordersApi = {
 
     const res = await api.get(`/api/pos/order?${query}`);
 
+    return res.data;
+  },
+  getPrintOnline: async (params: PrintOnlineOrdersQuery): Promise<PrintOnlineOrdersResponse> => {
+    const query = queryString.stringify(
+      {
+        ...params,
+        keyword: params.keyword?.trim(),
+        filmIds: params.filmIds?.length ? params.filmIds.join(",") : undefined,
+        roomIds: params.roomIds?.length ? params.roomIds.join(",") : undefined
+      },
+      { skipEmptyString: true, skipNull: true }
+    );
+
+    const res = await api.get(`/api/pos/order/print-online?${query}`);
     return res.data;
   },
   getDetail: async (id: number): Promise<OrderDetailProps> => {

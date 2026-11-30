@@ -8,7 +8,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import timezone from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
 import { startTransition, useEffect, useMemo, useState } from "react";
-import { MODEL_OPTIONS } from "../accessHistory.registry";
+import { FILTER_MODEL_OPTIONS, MODEL_OPTIONS } from "../accessHistory.registry";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -329,7 +329,7 @@ const Filter = ({ onSearch, filterValues, observedActorOptions = [] }: FilterPro
         )}
       >
         <Form.Item name="model" label="Loại dữ liệu">
-          <Select options={MODEL_OPTIONS} placeholder="Chọn loại dữ liệu" allowClear />
+          <Select options={FILTER_MODEL_OPTIONS} placeholder="Chọn loại dữ liệu" allowClear />
         </Form.Item>
         <Form.Item name="userId" label="Người thao tác">
           <Select
