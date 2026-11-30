@@ -1,5 +1,5 @@
-// Menu "Cấu hình phụ thu vé" (Quản lý danh sách): hai công tắc độc lập trong một cấu hình có phiên bản
-// (RevenueSplitConfig): 1. phân chia doanh thu phụ thu + giá vé gốc (báo cáo), 2. phụ thu phim dài cho vé U22 (giá bán).
+// Menu "Cấu hình phụ thu vé" (Quản lý danh sách): hai nhóm độc lập trong một cấu hình có phiên bản (RevenueSplitConfig):
+// 1. phân chia doanh thu phụ thu (báo cáo, có ngày bắt đầu áp dụng), 2. phụ thu cho vé U22 (giá bán, áp dụng ngay).
 // Quyền riêng `ticket_surcharge_config` (access: xem, update: lưu).
 import AppBreadcrumb from "@renderer/components/AppBreadcrumb";
 import PageHeader from "@renderer/components/PageHeader";
@@ -12,17 +12,17 @@ import {
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
 import { getApiErrorCode, getSafeApiErrorMessage } from "@renderer/lib/apiError";
 import { usePermission } from "@renderer/permissions/usePermission";
-import { Alert, Button, Card, Skeleton, Typography } from "antd";
-import dayjs from "dayjs";
+import type { RevenueSplitConfig } from "@shared/types";
+import { Alert, Button, Skeleton, Typography } from "antd";
 import { useEffect, useState } from "react";
 import {
   DEFAULT_BASE_TICKET_PRICE_LIMITS,
   getConfigChanges,
   type SurchargeConfigChange,
+  type SurchargeConfigContext,
   type SurchargeConfigValues,
   validateBaseTicketPrice
 } from "../revenueSharing/revenueSplit";
-import ConfigHistoryTable from "./components/ConfigHistoryTable";
 import RevenueSplitGroup from "./components/RevenueSplitGroup";
 import U22SurchargeGroup from "./components/U22SurchargeGroup";
 
@@ -30,56 +30,45 @@ const { Text } = Typography;
 
 export const TICKET_SURCHARGE_PERMISSION_KEY = "ticket_surcharge_config";
 
-const NEVER_CONFIGURED: SurchargeConfigValues = {
-  enabled: false,
-  baseTicketPrice: null,
-  u22SurchargeEnabled: false
-};
+const dayOf = (instant: string | null | undefined) => (instant ? instant.slice(0, 10) : null);
+
+/** Giá trị của kế hoạch đang sửa (chờ áp dụng, nếu không thì đang áp dụng). */
+const savedValuesOf = (config: RevenueSplitConfig): SurchargeConfigValues => ({
+  enabled: config.enabled,
+  baseTicketPrice: config.baseTicketPrice,
+  effectiveDate: dayOf(config.effectiveFrom),
+  u22SurchargeEnabled: config.u22SurchargeEnabled
+});
+
+/** Bản nháp ban đầu: ngày chờ áp dụng nếu có, nếu không là hôm nay (thay đổi mới áp dụng ngay). */
+const initialDraftOf = (config: RevenueSplitConfig): SurchargeConfigValues => ({
+  ...savedValuesOf(config),
+  effectiveDate: dayOf(config.pending?.effectiveFrom) ?? config.today
+});
+
+const contextOf = (config: RevenueSplitConfig): SurchargeConfigContext => ({
+  today: config.today,
+  active: config.active && {
+    enabled: config.active.enabled,
+    baseTicketPrice: config.active.baseTicketPrice
+  },
+  pending: config.pending && {
+    enabled: config.pending.enabled,
+    baseTicketPrice: config.pending.baseTicketPrice,
+    effectiveDate: config.pending.effectiveFrom.slice(0, 10)
+  }
+});
 
 const ChangeList = ({ changes }: { changes: SurchargeConfigChange[] }) => (
   <ul className="m-0 flex list-none flex-col gap-1 p-0" data-testid="surcharge-config-changes">
     {changes.map((change) => (
       <li key={change.key} className={change.affectsSellingPrice ? "text-[#d4380d]" : undefined}>
-        {change.label}: {change.before} → <strong>{change.after}</strong>
+        {change.label}: {change.before && `${change.before} → `}
+        <strong>{change.after}</strong>
       </li>
     ))}
   </ul>
 );
-
-const ConfirmContent = ({ changes }: { changes: SurchargeConfigChange[] }) => {
-  const affectsSellingPrice = changes.some((change) => change.affectsSellingPrice);
-  const affectsReport = changes.some((change) => !change.affectsSellingPrice);
-  return (
-    <div className="flex flex-col gap-2">
-      <ChangeList changes={changes} />
-      {affectsSellingPrice && (
-        <Alert
-          type="warning"
-          showIcon
-          title={
-            <strong>Giá vé U22 thay đổi ngay khi lưu trên POS, website và ViettelMoney.</strong>
-          }
-        />
-      )}
-      {affectsReport && (
-        <Text type="secondary">
-          Phân chia doanh thu áp dụng cho đơn tạo từ thời điểm lưu; vé đã bán giữ nguyên cách chia
-          cũ.
-        </Text>
-      )}
-    </div>
-  );
-};
-
-const toValues = (config: {
-  enabled: boolean;
-  baseTicketPrice: number | null;
-  u22SurchargeEnabled?: boolean;
-}): SurchargeConfigValues => ({
-  enabled: config.enabled,
-  baseTicketPrice: config.baseTicketPrice,
-  u22SurchargeEnabled: config.u22SurchargeEnabled ?? false
-});
 
 const TicketSurchargeConfigPage = () => {
   const { message, modal } = useAntdApp();
@@ -87,26 +76,30 @@ const TicketSurchargeConfigPage = () => {
   const canUpdate = can(TICKET_SURCHARGE_PERMISSION_KEY, "update");
   const { data: config, isLoading, isFetching, error, refetch } = useRevenueSplitConfig();
   const updateConfig = useUpdateRevenueSplitConfig();
-  const [draft, setDraft] = useState<SurchargeConfigValues>(NEVER_CONFIGURED);
+  const [draft, setDraft] = useState<SurchargeConfigValues | null>(null);
 
   useEffect(() => {
-    if (config) setDraft(toValues(config));
+    if (config) setDraft(initialDraftOf(config));
   }, [config]);
 
-  const saved = config ? toValues(config) : NEVER_CONFIGURED;
   const limits = config?.limits ?? DEFAULT_BASE_TICKET_PRICE_LIMITS;
-  const validationError = validateBaseTicketPrice(draft.baseTicketPrice, draft.enabled, limits);
-  const changes = getConfigChanges(saved, draft);
+  const validationError = draft
+    ? validateBaseTicketPrice(draft.baseTicketPrice, draft.enabled, limits)
+    : null;
+  const changesOf = (values: SurchargeConfigValues | null) =>
+    config && values ? getConfigChanges(savedValuesOf(config), values, contextOf(config)) : [];
+  const changes = changesOf(draft);
   const isEditable = canUpdate && !!config?.schemaReady;
   const update = (patch: Partial<SurchargeConfigValues>) =>
-    setDraft((previous) => ({ ...previous, ...patch }));
+    setDraft((previous) => (previous ? { ...previous, ...patch } : previous));
 
-  const save = async () => {
+  const save = async (values: SurchargeConfigValues) => {
     try {
       await updateConfig.mutateAsync({
-        enabled: draft.enabled,
-        baseTicketPrice: draft.baseTicketPrice ?? undefined,
-        u22SurchargeEnabled: draft.u22SurchargeEnabled,
+        enabled: values.enabled,
+        baseTicketPrice: values.baseTicketPrice ?? undefined,
+        effectiveDate: values.effectiveDate ?? undefined,
+        u22SurchargeEnabled: values.u22SurchargeEnabled,
         expectedVersionId: config?.current?.id ?? null
       });
       message.success("Đã lưu cấu hình phụ thu vé.");
@@ -122,15 +115,30 @@ const TicketSurchargeConfigPage = () => {
     }
   };
 
-  const confirmSave = () => {
+  const confirmSave = (values: SurchargeConfigValues, title = "Lưu cấu hình phụ thu vé?") => {
+    const pendingChanges = changesOf(values);
+    if (!pendingChanges.length) return;
     modal.confirm({
-      title: "Lưu cấu hình phụ thu vé?",
-      width: 520,
-      content: <ConfirmContent changes={changes} />,
+      title,
+      width: 480,
+      content: <ChangeList changes={pendingChanges} />,
       okText: "Lưu",
       cancelText: "Hủy",
-      onOk: save
+      onOk: () => save(values)
     });
+  };
+
+  /** Hủy lịch: quay về phân chia đang áp dụng (hoặc tắt), áp dụng ngay. */
+  const cancelPending = () => {
+    if (!config || !draft) return;
+    const values: SurchargeConfigValues = {
+      ...draft,
+      enabled: config.active?.enabled ?? false,
+      baseTicketPrice: config.active?.baseTicketPrice ?? draft.baseTicketPrice,
+      effectiveDate: config.today
+    };
+    setDraft(values);
+    confirmSave(values, "Hủy lịch chờ áp dụng?");
   };
 
   const header = (
@@ -140,14 +148,14 @@ const TicketSurchargeConfigPage = () => {
         <>
           <RefreshButton loading={isFetching} onRefresh={() => refetch()} />
           <Button
-            onClick={() => setDraft(saved)}
+            onClick={() => config && setDraft(initialDraftOf(config))}
             disabled={!changes.length || updateConfig.isPending}
           >
             Hoàn tác
           </Button>
           <Button
             type="primary"
-            onClick={confirmSave}
+            onClick={() => draft && confirmSave(draft)}
             disabled={!isEditable || !changes.length || !!validationError}
             loading={updateConfig.isPending}
           >
@@ -158,7 +166,7 @@ const TicketSurchargeConfigPage = () => {
     />
   );
 
-  if (error || isLoading || !config) {
+  if (error || isLoading || !config || !draft) {
     return (
       <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden px-4 pt-4 pb-3">
         {header}
@@ -189,46 +197,31 @@ const TicketSurchargeConfigPage = () => {
           <Alert
             type="warning"
             showIcon
-            title="Cơ sở dữ liệu chưa có cấu hình phụ thu vé (migration 20261130_02_revenue_split): báo cáo chia doanh thu và giá U22 giữ như cũ."
+            title="Chưa chạy migration 20261130_02_revenue_split: chỉ xem, báo cáo và giá U22 giữ như cũ."
           />
         )}
-        {!canUpdate && (
-          <Alert
-            type="info"
-            showIcon
-            title="Bạn chỉ có quyền xem (cần quyền Sửa của Cấu hình phụ thu vé để thay đổi)."
-          />
+        {config.schemaReady && !canUpdate && (
+          <Text type="secondary">Bạn chỉ có quyền xem cấu hình này.</Text>
         )}
-        <Text type="secondary" data-testid="surcharge-config-current">
-          {config.current
-            ? `Đang áp dụng từ ${dayjs(config.current.effectiveFrom).format("DD/MM/YYYY HH:mm:ss")} (${config.current.createdUser}). Hai công tắc hoạt động độc lập.`
-            : "Chưa cấu hình: chia toàn bộ doanh thu vé theo tỷ lệ và giá U22 chưa gồm phụ thu phim dài (như trước)."}
-        </Text>
-        <RevenueSplitGroup
-          enabled={draft.enabled}
-          baseTicketPrice={draft.baseTicketPrice}
-          limits={limits}
-          validationError={validationError}
-          disabled={!isEditable}
-          onEnabledChange={(enabled) => update({ enabled })}
-          onBaseTicketPriceChange={(baseTicketPrice) => update({ baseTicketPrice })}
-        />
-        <U22SurchargeGroup
-          enabled={draft.u22SurchargeEnabled}
-          disabled={!isEditable}
-          onEnabledChange={(u22SurchargeEnabled) => update({ u22SurchargeEnabled })}
-        />
-        {changes.length > 0 && (
-          <Alert
-            type="info"
-            showIcon
-            title="Thay đổi chưa lưu"
-            description={<ChangeList changes={changes} />}
+        <div className="flex flex-col gap-3">
+          <RevenueSplitGroup
+            config={config}
+            enabled={draft.enabled}
+            baseTicketPrice={draft.baseTicketPrice}
+            effectiveDate={draft.effectiveDate}
+            limits={limits}
+            validationError={validationError}
+            disabled={!isEditable}
+            onChange={update}
+            onCancelPending={cancelPending}
           />
-        )}
-        <Card size="small" title="Lịch sử thay đổi">
-          <ConfigHistoryTable history={config.history} />
-        </Card>
+          <U22SurchargeGroup
+            savedEnabled={config.u22SurchargeEnabled}
+            enabled={draft.u22SurchargeEnabled}
+            disabled={!isEditable}
+            onEnabledChange={(u22SurchargeEnabled) => update({ u22SurchargeEnabled })}
+          />
+        </div>
       </div>
     </div>
   );

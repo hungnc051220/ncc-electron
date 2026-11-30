@@ -168,8 +168,23 @@ const openActivityLogFiltered = async (page: Page) => {
   expect((await listed).ok()).toBe(true);
 };
 
-test("cấu hình phụ thu vé + phân chia doanh thu + lịch sử hoạt động (sáng/tối, 1024×768 + 1920×1080)", async () => {
+/** Ngày theo giờ VN (YYYY-MM-DD) cách hôm nay `days` ngày. */
+const vnDay = (days: number) =>
+  new Date(Date.now() + 7 * 3600_000 + days * 86_400_000).toISOString().slice(0, 10);
+const toDisplayDay = (day: string) => day.split("-").reverse().join("/");
+
+const pickStartDay = async (page: Page, day: string) => {
+  const input = page.getByTestId("revenue-split-group").locator(".ant-picker input");
+  await input.click();
+  await input.press("Control+a");
+  await input.fill(toDisplayDay(day));
+  await input.press("Enter");
+  await expect(input).toHaveValue(toDisplayDay(day));
+};
+
+test("cấu hình phụ thu vé: lên lịch, hủy lịch, lịch sử hoạt động (sáng/tối, 1024×768 + 1920×1080)", async () => {
   test.setTimeout(400_000);
+  const tomorrow = vnDay(1);
   for (const theme of ["dark", "light"] as const) {
     const session = await launch(theme);
     const { page } = session;
@@ -181,45 +196,85 @@ test("cấu hình phụ thu vé + phân chia doanh thu + lịch sử hoạt đ�
       await shotAllSizes(session, `01-revenue-sharing-${theme}`);
 
       await openSurchargeConfigFromMenu(page);
+      await resize(session, 1024, 768);
+      // Cả hai công tắc thấy ngay khi vào màn (không cần cuộn) ở 1024×768.
+      for (const name of ["Phân chia doanh thu phụ thu", "Phụ thu cho vé U22"]) {
+        const box = await page.getByRole("switch", { name }).boundingBox();
+        expect(box && box.y + box.height <= 768).toBe(true);
+      }
+      await expect(page.getByTestId("revenue-split-status")).toHaveText("Đang tắt");
       await shotAllSizes(session, `02-config-${theme}`);
 
       await setSwitch(page, "Phân chia doanh thu phụ thu", true);
       await page.getByRole("spinbutton", { name: "Giá vé gốc" }).fill("75000");
-      await setSwitch(page, "Áp dụng phụ thu phim dài cho vé U22", true);
+      await pickStartDay(page, tomorrow);
+      await page.getByRole("button", { name: "Xem ví dụ" }).click();
       await expect(page.getByTestId("example-ncc-normal")).toContainText("57.500");
-      await expect(page.getByTestId("u22-example-on-weekday")).toContainText("65.000");
-      await expect(page.getByTestId("u22-example-on-weekend")).toContainText("80.000");
       await shotAllSizes(session, `03-config-draft-${theme}`);
-
-      await page.getByRole("button", { name: "Lưu cấu hình" }).click();
-      const dialog = page.locator(".ant-modal").filter({ hasText: "Lưu cấu hình phụ thu vé?" });
-      await expect(dialog).toBeVisible();
-      await expect(dialog.getByTestId("surcharge-config-changes")).toContainText(
-        "Phụ thu phim dài cho vé U22: Tắt → Bật"
-      );
-      await expect(dialog.getByText(/Giá vé U22 thay đổi ngay khi lưu/)).toBeVisible();
-      await shotAllSizes(session, `04-confirm-${theme}`);
+      await page.keyboard.press("Escape");
 
       if (!ALLOW_WRITE || theme !== "light") {
+        // Lượt chỉ xem: kiểm tra hộp xác nhận cả U22 (không lưu, giá bán U22 không đổi).
+        await setSwitch(page, "Phụ thu cho vé U22", true);
+        await page.getByRole("button", { name: "Lưu cấu hình" }).click();
+        const dialog = page.locator(".ant-modal").filter({ hasText: "Lưu cấu hình phụ thu vé?" });
+        await expect(dialog.getByTestId("surcharge-config-changes")).toContainText(
+          "Thao tác: Lên lịch áp dụng"
+        );
+        await expect(dialog.getByTestId("surcharge-config-changes")).toContainText(
+          "Phụ thu cho vé U22: Tắt → Bật"
+        );
+        await shotAllSizes(session, `04-confirm-${theme}`);
         await dialog.getByRole("button", { name: "Hủy" }).click();
         continue;
       }
+
+      await page.getByRole("button", { name: "Lưu cấu hình" }).click();
+      const dialog = page.locator(".ant-modal").filter({ hasText: "Lưu cấu hình phụ thu vé?" });
+      await expect(dialog.getByTestId("surcharge-config-changes")).toContainText(
+        `Ngày bắt đầu áp dụng`
+      );
+      await expect(dialog.getByTestId("surcharge-config-changes")).toContainText(
+        toDisplayDay(tomorrow)
+      );
+      await shotAllSizes(session, `04-confirm-${theme}`);
       await dialog.getByRole("button", { name: "Lưu" }).click();
       await expect(page.getByText("Đã lưu cấu hình phụ thu vé.")).toBeVisible();
-      await expect(page.getByTestId("surcharge-config-current")).toContainText("Đang áp dụng");
-      await shotAllSizes(session, `05-saved-${theme}`);
+      await expect(page.getByTestId("revenue-split-status")).toHaveText(
+        `Chờ áp dụng từ ${toDisplayDay(tomorrow)}`
+      );
+      await expect(page.getByTestId("revenue-split-pending")).toContainText("75.000");
+      await shotAllSizes(session, `05-pending-${theme}`);
+
+      await page
+        .getByTestId("revenue-split-pending")
+        .getByRole("button", { name: "Hủy lịch" })
+        .click();
+      const cancelDialog = page.locator(".ant-modal").filter({ hasText: "Hủy lịch chờ áp dụng?" });
+      await expect(cancelDialog.getByTestId("surcharge-config-changes")).toContainText(
+        "Thao tác: Hủy lịch chờ áp dụng"
+      );
+      await cancelDialog.getByRole("button", { name: "Lưu" }).click();
+      await expect(page.getByTestId("revenue-split-status")).toHaveText("Đang tắt");
+      await expect(page.getByTestId("revenue-split-pending")).toHaveCount(0);
+      await shotAllSizes(session, `06-cancelled-${theme}`);
 
       await openActivityLogFiltered(page);
-      const firstRow = page.locator(".ant-table-tbody tr.ant-table-row").first();
-      await expect(firstRow).toContainText("Cấu hình phụ thu vé");
-      await expect(firstRow).toContainText("Phụ thu phim dài cho vé U22");
-      await shotAllSizes(session, `06-activity-log-${theme}`);
-      await firstRow.getByRole("button", { name: /Xem chi tiết hoạt động/ }).click();
+      const rows = page.locator(".ant-table-tbody tr.ant-table-row");
+      await expect(rows.nth(0)).toContainText("Hủy lịch chờ áp dụng");
+      await expect(rows.nth(1)).toContainText("Lên lịch áp dụng");
+      await expect(rows.nth(1)).toContainText(`Ngày bắt đầu áp dụng`);
+      await expect(rows.nth(1)).toContainText(toDisplayDay(tomorrow));
+      await shotAllSizes(session, `07-activity-log-${theme}`);
+      await rows
+        .nth(1)
+        .getByRole("button", { name: /Xem chi tiết hoạt động/ })
+        .click();
       const drawer = page.getByRole("dialog");
       await expect(drawer).toContainText("Giá vé gốc");
       await expect(drawer).toContainText("75.000đ");
-      await expect(drawer).toContainText("Phụ thu phim dài cho vé U22");
-      await shotAllSizes(session, `07-activity-log-detail-${theme}`);
+      await expect(drawer).toContainText(toDisplayDay(tomorrow));
+      await shotAllSizes(session, `08-activity-log-detail-${theme}`);
     } finally {
       await quit(session);
     }

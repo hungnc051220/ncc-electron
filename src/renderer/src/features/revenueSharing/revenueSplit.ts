@@ -68,15 +68,35 @@ export const validateBaseTicketPrice = (
   return null;
 };
 
-/** Giá trị một lần lưu "Cấu hình phụ thu vé": hai công tắc độc lập + giá vé gốc. */
+/** Giá trị đang sửa của "Cấu hình phụ thu vé": phân chia doanh thu (+ ngày bắt đầu) và công tắc U22. */
 export interface SurchargeConfigValues {
   enabled: boolean;
   baseTicketPrice: number | null;
+  /** YYYY-MM-DD; null = hôm nay. */
+  effectiveDate: string | null;
   u22SurchargeEnabled: boolean;
 }
 
+type SplitValues = { enabled: boolean; baseTicketPrice: number | null };
+
+/** Bối cảnh từ backend: hôm nay, phân chia đang áp dụng và chờ áp dụng. */
+export interface SurchargeConfigContext {
+  today: string;
+  active: SplitValues | null;
+  pending: (SplitValues & { effectiveDate: string }) | null;
+}
+
+export type ScheduleAction = "APPLY_NOW" | "SCHEDULE" | "RESCHEDULE" | "CANCEL_PENDING";
+
+export const SCHEDULE_ACTION_LABELS: Record<ScheduleAction, string> = {
+  APPLY_NOW: "Áp dụng ngay",
+  SCHEDULE: "Lên lịch áp dụng",
+  RESCHEDULE: "Thay đổi lịch áp dụng",
+  CANCEL_PENDING: "Hủy lịch chờ áp dụng"
+};
+
 export interface SurchargeConfigChange {
-  key: keyof SurchargeConfigValues;
+  key: keyof SurchargeConfigValues | "scheduleAction";
   label: string;
   before: string;
   after: string;
@@ -84,23 +104,53 @@ export interface SurchargeConfigChange {
   affectsSellingPrice: boolean;
 }
 
-export const SURCHARGE_CONFIG_LABELS: Record<keyof SurchargeConfigValues, string> = {
+export const SURCHARGE_CONFIG_LABELS: Record<
+  keyof SurchargeConfigValues | "scheduleAction",
+  string
+> = {
   enabled: "Phân chia doanh thu phụ thu",
   baseTicketPrice: "Giá vé gốc",
-  u22SurchargeEnabled: "Phụ thu phim dài cho vé U22"
+  effectiveDate: "Ngày bắt đầu áp dụng",
+  u22SurchargeEnabled: "Phụ thu cho vé U22",
+  scheduleAction: "Thao tác"
 };
 
+const OFF: SplitValues = { enabled: false, baseTicketPrice: null };
+const sameSplit = (left: SplitValues, right: SplitValues) =>
+  left.enabled === right.enabled &&
+  (left.baseTicketPrice ?? null) === (right.baseTicketPrice ?? null);
 const formatSwitch = (value: boolean) => (value ? "Bật" : "Tắt");
 const formatPrice = (value: number | null) =>
   value === null ? "Chưa thiết lập" : `${value.toLocaleString("vi-VN")}đ`;
+export const formatDay = (value: string | null) =>
+  value ? value.split("-").reverse().join("/") : "Chưa thiết lập";
 
-/** Các trường thay đổi so với cấu hình đang áp dụng, theo thứ tự hiển thị (rỗng = không có gì để lưu). */
+/** Kết quả lưu phần phân chia doanh thu (cùng quy tắc với backend `planSplitSave`). */
+export const planSplitDraft = (draft: SurchargeConfigValues, context: SurchargeConfigContext) => {
+  const active = context.active ?? OFF;
+  const { pending, today } = context;
+  if (sameSplit(draft, active) || (!draft.enabled && !active.enabled)) {
+    const changed = !!pending || !sameSplit(draft, active);
+    return { changed, effectiveDate: today, action: pending ? ("CANCEL_PENDING" as const) : null };
+  }
+  const start = draft.effectiveDate && draft.effectiveDate > today ? draft.effectiveDate : today;
+  if (pending && sameSplit(draft, pending) && pending.effectiveDate === start) {
+    return { changed: false, effectiveDate: start, action: null };
+  }
+  const action: ScheduleAction =
+    start === today ? "APPLY_NOW" : pending ? "RESCHEDULE" : "SCHEDULE";
+  return { changed: true, effectiveDate: start, action };
+};
+
+/** Các thay đổi sẽ lưu (rỗng = không có gì để lưu), so với kế hoạch đang sửa `saved`. */
 export const getConfigChanges = (
   saved: SurchargeConfigValues,
-  draft: SurchargeConfigValues
+  draft: SurchargeConfigValues,
+  context: SurchargeConfigContext
 ): SurchargeConfigChange[] => {
   const changes: SurchargeConfigChange[] = [];
-  const add = (key: keyof SurchargeConfigValues, before: string, after: string) =>
+  const add = (key: SurchargeConfigChange["key"], before: string, after: string) =>
+    before !== after &&
     changes.push({
       key,
       label: SURCHARGE_CONFIG_LABELS[key],
@@ -108,21 +158,26 @@ export const getConfigChanges = (
       after,
       affectsSellingPrice: key === "u22SurchargeEnabled"
     });
-  if (saved.enabled !== draft.enabled)
+  const split = planSplitDraft(draft, context);
+  if (split.changed) {
     add("enabled", formatSwitch(saved.enabled), formatSwitch(draft.enabled));
-  if ((saved.baseTicketPrice ?? null) !== (draft.baseTicketPrice ?? null))
     add("baseTicketPrice", formatPrice(saved.baseTicketPrice), formatPrice(draft.baseTicketPrice));
-  if (saved.u22SurchargeEnabled !== draft.u22SurchargeEnabled)
-    add(
-      "u22SurchargeEnabled",
-      formatSwitch(saved.u22SurchargeEnabled),
-      formatSwitch(draft.u22SurchargeEnabled)
-    );
+    add("effectiveDate", formatDay(saved.effectiveDate), formatDay(split.effectiveDate));
+    if (split.action) add("scheduleAction", "", SCHEDULE_ACTION_LABELS[split.action]);
+  }
+  add(
+    "u22SurchargeEnabled",
+    formatSwitch(saved.u22SurchargeEnabled),
+    formatSwitch(draft.u22SurchargeEnabled)
+  );
   return changes;
 };
 
-export const isConfigChanged = (saved: SurchargeConfigValues, draft: SurchargeConfigValues) =>
-  getConfigChanges(saved, draft).length > 0;
+export const isConfigChanged = (
+  saved: SurchargeConfigValues,
+  draft: SurchargeConfigValues,
+  context: SurchargeConfigContext
+) => getConfigChanges(saved, draft, context).length > 0;
 
 /** Nhãn của lý do vé giữ cách chia cũ (mã từ backend). */
 export const UNALLOCATED_REASON_LABELS: Record<string, string> = {

@@ -3,6 +3,7 @@ import {
   addSharingSplitFields,
   getConfigChanges,
   isConfigChanged,
+  planSplitDraft,
   splitTicket,
   toSharingSplitFields,
   validateBaseTicketPrice
@@ -63,25 +64,72 @@ describe("revenueSplit", () => {
     expect(validateBaseTicketPrice(inputValue, inputEnabled)).toBe(expected);
   });
 
-  it("detects a change of either switch or of the price", () => {
-    const saved = { enabled: true, baseTicketPrice: 70000, u22SurchargeEnabled: false };
-    expect(isConfigChanged(saved, { ...saved })).toBe(false);
-    expect(isConfigChanged(saved, { ...saved, enabled: false })).toBe(true);
-    expect(isConfigChanged(saved, { ...saved, baseTicketPrice: 80000 })).toBe(true);
-    expect(isConfigChanged(saved, { ...saved, u22SurchargeEnabled: true })).toBe(true);
-  });
-
-  it("lists every changed field in Vietnamese, the U22 switch flagged as a selling price change", () => {
-    const actual = getConfigChanges(
-      { enabled: false, baseTicketPrice: 70000, u22SurchargeEnabled: false },
-      { enabled: true, baseTicketPrice: 75000, u22SurchargeEnabled: true }
+  const TODAY = "2026-11-30";
+  const OFF = {
+    enabled: false,
+    baseTicketPrice: 70000,
+    effectiveDate: null,
+    u22SurchargeEnabled: false
+  };
+  const describe = (changes: ReturnType<typeof getConfigChanges>) =>
+    changes.map(({ label, before, after }) =>
+      before ? `${label}: ${before} → ${after}` : `${label}: ${after}`
     );
-    expect(actual.map(({ label, before, after }) => `${label}: ${before} → ${after}`)).toEqual([
+
+  it("schedules a future day and lists every change in Vietnamese (U22 flagged as a selling price)", () => {
+    const actual = getConfigChanges(
+      OFF,
+      {
+        enabled: true,
+        baseTicketPrice: 75000,
+        effectiveDate: "2027-01-01",
+        u22SurchargeEnabled: true
+      },
+      { today: TODAY, active: { enabled: false, baseTicketPrice: 70000 }, pending: null }
+    );
+    expect(describe(actual)).toEqual([
       "Phân chia doanh thu phụ thu: Tắt → Bật",
       "Giá vé gốc: 70.000đ → 75.000đ",
-      "Phụ thu phim dài cho vé U22: Tắt → Bật"
+      "Ngày bắt đầu áp dụng: Chưa thiết lập → 01/01/2027",
+      "Thao tác: Lên lịch áp dụng",
+      "Phụ thu cho vé U22: Tắt → Bật"
     ]);
-    expect(actual.map((change) => change.affectsSellingPrice)).toEqual([false, false, true]);
+    expect(actual.map((change) => change.affectsSellingPrice)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      true
+    ]);
+  });
+
+  it("cancels a pending plan when the values in force are chosen again; a day alone changes nothing", () => {
+    const pending = { enabled: true, baseTicketPrice: 75000, effectiveDate: "2027-01-01" };
+    const saved = { ...pending, u22SurchargeEnabled: false };
+    const context = { today: TODAY, active: { enabled: false, baseTicketPrice: 70000 }, pending };
+    expect(planSplitDraft({ ...saved, enabled: false }, context)).toMatchObject({
+      changed: true,
+      action: "CANCEL_PENDING"
+    });
+    expect(planSplitDraft({ ...saved, effectiveDate: "2027-02-01" }, context)).toMatchObject({
+      changed: true,
+      action: "RESCHEDULE"
+    });
+    expect(isConfigChanged(saved, saved, context)).toBe(false);
+    const inForce = {
+      today: TODAY,
+      active: { enabled: true, baseTicketPrice: 70000 },
+      pending: null
+    };
+    const activeSaved = {
+      enabled: true,
+      baseTicketPrice: 70000,
+      effectiveDate: "2026-11-01",
+      u22SurchargeEnabled: false
+    };
+    expect(
+      isConfigChanged(activeSaved, { ...activeSaved, effectiveDate: "2027-01-01" }, inForce)
+    ).toBe(false);
   });
 
   it("reads an old backend row (no split fields) as the former split", () => {

@@ -548,21 +548,32 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
     }
   },
   // Cấu hình phụ thu vé: BE ghi StaffAuditLog model `RevenueSplitConfig` (EntityId = Id phiên bản) mỗi lần lưu có thay
-  // đổi (PUT /api/pos/revenue-split-config), chỉ các trường đổi, trước → sau. Bản ghi cũ (thử nghiệm) có thể là CREATE.
+  // đổi (PUT /api/pos/revenue-split-config), chỉ các trường đổi, trước → sau, kèm thao tác lịch (lên lịch/đổi/hủy).
+  // Bản ghi cũ (thử nghiệm) có thể là CREATE.
   RevenueSplitConfig: {
     label: "Cấu hình phụ thu vé",
     sentenceLabel: "cấu hình phụ thu vé",
     entityNamePaths: [],
     fixedEntityLabel: "Cấu hình phụ thu vé",
     allowCommonFields: false,
-    // Một lần lưu đổi tối đa 3 trường: hiện đủ cả 3 ngay trên bảng.
-    summaryVisibleCount: 3,
+    // Một lần lưu đổi tối đa 5 trường (bật/tắt, giá gốc, ngày bắt đầu, thao tác lịch, U22): hiện đủ trên bảng.
+    summaryVisibleCount: 5,
     fields: {
       enabled: field("Phân chia doanh thu phụ thu", "boolean", 1, {
         booleanLabels: { true: "Bật", false: "Tắt" }
       }),
       baseTicketPrice: field("Giá vé gốc", "money", 2),
-      u22SurchargeEnabled: field("Phụ thu phim dài cho vé U22", "boolean", 3, {
+      effectiveDate: field("Ngày bắt đầu áp dụng", "date", 3),
+      scheduleAction: field("Thao tác", "status", 4, {
+        afterOnly: true,
+        valueLabels: {
+          APPLY_NOW: "Áp dụng ngay",
+          SCHEDULE: "Lên lịch áp dụng",
+          RESCHEDULE: "Thay đổi lịch áp dụng",
+          CANCEL_PENDING: "Hủy lịch chờ áp dụng"
+        }
+      }),
+      u22SurchargeEnabled: field("Phụ thu cho vé U22", "boolean", 5, {
         booleanLabels: { true: "Bật", false: "Tắt" }
       })
     }
