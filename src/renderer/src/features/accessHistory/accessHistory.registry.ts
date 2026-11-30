@@ -578,6 +578,12 @@ export const getFilterModels = (model: string): string[] => {
   return MODEL_OPTIONS.filter((option) => option.label === label).map((option) => option.value);
 };
 
+/** Lựa chọn "Thao tác" của bộ lọc: các hành động backend ghi (`StaffAuditLog.Action`). */
+export const FILTER_ACTION_OPTIONS = (["CREATE", "UPDATE", "DELETE"] as const).map((value) => ({
+  value,
+  label: { CREATE: "Tạo mới", UPDATE: "Cập nhật", DELETE: "Xóa" }[value]
+}));
+
 export const ACTION_DEFINITIONS: Record<AuditAction, AuditActionDefinition> = {
   CREATE: { label: "Tạo mới", compactVerb: "Tạo", verb: "đã tạo mới" },
   UPDATE: { label: "Cập nhật", compactVerb: "Cập nhật", verb: "đã cập nhật" },
