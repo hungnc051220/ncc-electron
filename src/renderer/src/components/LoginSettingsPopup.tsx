@@ -6,11 +6,16 @@ import {
   SettingOutlined
 } from "@ant-design/icons";
 import { initApi } from "@renderer/api/client";
+import {
+  ENDPOINT_PRESETS,
+  getEndpointMode,
+  type EndpointMode
+} from "@renderer/features/settings/endpointPresets";
 import { initSocket } from "@renderer/socket/socket";
 import { usePrinterStore } from "@renderer/store/printer.store";
 import { AppConfig } from "@shared/types";
 import type { InputRef } from "antd";
-import { Alert, Button, Form, Input, Modal, Select, Tabs, Typography } from "antd";
+import { Alert, Button, Form, Input, Modal, Segmented, Select, Tabs, Typography } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
 
@@ -52,6 +57,7 @@ const LoginSettingsPopup = ({ className, showLabel = false }: LoginSettingsPopup
   const [savingEndpoint, setSavingEndpoint] = useState(false);
   const [endpointUnlocked, setEndpointUnlocked] = useState(false);
   const [config, setConfig] = useState<AppConfig | null>(null);
+  const [endpointMode, setEndpointMode] = useState<EndpointMode>("custom");
   const [printerForm] = Form.useForm<PrinterFormValues>();
   const [endpointUnlockForm] = Form.useForm<EndpointUnlockFormValues>();
   const [endpointForm] = Form.useForm<EndpointFormValues>();
@@ -95,22 +101,34 @@ const LoginSettingsPopup = ({ className, showLabel = false }: LoginSettingsPopup
     endpointForm.setFieldsValue({
       apiBaseUrl: config?.apiBaseUrl || ""
     });
+    setEndpointMode(getEndpointMode(config?.apiBaseUrl));
   }, [open, config?.apiBaseUrl, endpointForm]);
 
   useEffect(() => {
-    if (!open || !endpointUnlocked) return;
+    if (!open || !endpointUnlocked || endpointMode !== "custom") return;
 
     const timer = window.setTimeout(() => {
       endpointInputRef.current?.focus();
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, [open, endpointUnlocked, config?.apiBaseUrl, endpointForm]);
+  }, [open, endpointUnlocked, endpointMode, config?.apiBaseUrl, endpointForm]);
+
+  const handleEndpointModeChange = (nextMode: EndpointMode) => {
+    setEndpointMode(nextMode);
+    const preset = ENDPOINT_PRESETS.find((item) => item.key === nextMode);
+
+    if (preset) {
+      endpointForm.setFieldsValue({ apiBaseUrl: preset.url });
+      void endpointForm.validateFields(["apiBaseUrl"]).catch(() => undefined);
+    }
+  };
 
   const closeModal = () => {
     setOpen(false);
     setActiveTab("printer");
     setEndpointUnlocked(false);
+    setEndpointMode("custom");
     printerForm.resetFields();
     endpointUnlockForm.resetFields();
     endpointForm.resetFields();
@@ -146,9 +164,10 @@ const LoginSettingsPopup = ({ className, showLabel = false }: LoginSettingsPopup
     setSavingEndpoint(true);
 
     try {
+      const nextApiBaseUrl = values.apiBaseUrl!.trim();
       const nextConfig: AppConfig = {
-        apiBaseUrl: values.apiBaseUrl!,
-        socketUrl: toSocketUrl(values.apiBaseUrl!),
+        apiBaseUrl: nextApiBaseUrl,
+        socketUrl: toSocketUrl(nextApiBaseUrl),
         theme: config?.theme || "light"
       };
 
@@ -300,14 +319,31 @@ const LoginSettingsPopup = ({ className, showLabel = false }: LoginSettingsPopup
                           title="Sau khi lưu endpoint, màn hình đăng nhập sẽ dùng ngay cấu hình mới."
                         />
 
+                        <Form.Item label="Môi trường" className="mb-4!">
+                          <Segmented<EndpointMode>
+                            aria-label="Môi trường"
+                            value={endpointMode}
+                            onChange={handleEndpointModeChange}
+                            options={[
+                              ...ENDPOINT_PRESETS.map((preset) => ({
+                                label: preset.label,
+                                value: preset.key
+                              })),
+                              { label: "Tùy chỉnh", value: "custom" as const }
+                            ]}
+                          />
+                        </Form.Item>
+
                         <Form.Item<EndpointFormValues>
                           label="API Base URL"
                           name="apiBaseUrl"
-                          rules={[{ required: true, message: "Nhập endpoint" }]}
+                          rules={[{ required: true, whitespace: true, message: "Nhập endpoint" }]}
                         >
                           <Input
                             ref={endpointInputRef}
-                            placeholder="https://testapiv3.chieuphimquocgia.com.vn"
+                            aria-label="API Base URL"
+                            readOnly={endpointMode !== "custom"}
+                            placeholder="Ví dụ: http://192.168.1.10:8080"
                           />
                         </Form.Item>
 
