@@ -1,4 +1,6 @@
+import vnpayPosLogo from "@renderer/assets/images/vnpaypos-horizontal.png";
 import { formatMoney } from "@renderer/lib/utils";
+import type { LucideIcon } from "lucide-react";
 import {
   CircleCheck,
   CircleHelp,
@@ -7,14 +9,44 @@ import {
   Hourglass,
   LoaderCircle,
   Nfc,
-  Smartphone
+  QrCode
 } from "lucide-react";
 import type { SmartPosDeviceScreen } from "../smartPosUi";
 
-const MiniBrand = () => (
-  <span className="font-serif text-[13px] font-black">
-    <span className="text-[#ed1c24]">VN</span>
-    <span className="text-[#005baa]">PAY</span>
+const MiniBrand = ({ large }: { large: boolean }) => (
+  <img
+    src={vnpayPosLogo}
+    alt=""
+    draggable={false}
+    className={`w-auto shrink-0 object-contain select-none ${large ? "h-7" : "h-4.5"}`}
+  />
+);
+
+/** Ô gợi ý thao tác trên máy (QR, quẹt/cắm, chạm): nền xanh nhạt, icon trong vòng tròn trắng. */
+const DeviceOption = ({
+  icon: Icon,
+  large,
+  children
+}: {
+  icon: LucideIcon;
+  large: boolean;
+  children: React.ReactNode;
+}) => (
+  <span
+    className={`flex flex-col items-center rounded-lg border border-[#005baa]/15 bg-[#f0f6fc] font-medium text-[#0b4f8f] ${
+      large
+        ? "gap-1.5 px-3 py-2 text-xs leading-snug"
+        : "gap-1 px-1.5 py-1 text-[9px] leading-tight"
+    }`}
+  >
+    <span
+      className={`grid place-items-center rounded-full bg-white shadow-[0_1px_2px_rgba(0,91,170,0.18)] ${
+        large ? "size-8" : "size-5"
+      }`}
+    >
+      <Icon size={large ? 18 : 12} className="text-[#005baa]" strokeWidth={2.2} />
+    </span>
+    {children}
   </span>
 );
 
@@ -39,14 +71,13 @@ const SmartPosDevice = ({
   large?: boolean;
 }) => {
   const iconSize = large ? 44 : 30;
-  const optionIconSize = large ? 26 : 18;
 
   const content = (() => {
     switch (screen) {
       case "connecting":
         return (
           <>
-            <MiniBrand />
+            <MiniBrand large={large} />
             <LoaderCircle size={iconSize} className="animate-spin text-[#005baa]" />
             <span>Đang nhận yêu cầu…</span>
           </>
@@ -54,43 +85,46 @@ const SmartPosDevice = ({
       case "pay":
         return (
           <>
-            <MiniBrand />
+            <MiniBrand large={large} />
             <span className={`font-extrabold text-[#005baa] ${large ? "text-2xl" : "text-[15px]"}`}>
               {formatMoney(amount)}
             </span>
-            <div className="flex gap-2">
-              <span className="flex flex-col items-center gap-0.5 rounded-md border border-gray-200 px-1.5 py-1">
-                <CreditCard size={optionIconSize} className="text-[#005baa]" />
+            <div className={`flex ${large ? "gap-2" : "gap-1.5"}`}>
+              <DeviceOption icon={CreditCard} large={large}>
                 Quẹt/cắm
-              </span>
-              <span className="flex flex-col items-center gap-0.5 rounded-md border border-gray-200 px-1.5 py-1">
-                <Nfc size={optionIconSize} className="text-[#005baa]" />
+              </DeviceOption>
+              <DeviceOption icon={Nfc} large={large}>
                 Chạm
-              </span>
+              </DeviceOption>
             </div>
-            <span className="text-[10px] text-gray-500">Mời khách đưa thẻ</span>
+            <span className={`text-gray-500 ${large ? "text-[11px]" : "text-[9px]"}`}>
+              Mời khách đưa thẻ
+            </span>
           </>
         );
       case "payQr":
         return (
           <>
-            <MiniBrand />
+            <MiniBrand large={large} />
             <span className={`font-extrabold text-[#005baa] ${large ? "text-2xl" : "text-[15px]"}`}>
               {formatMoney(amount)}
             </span>
-            <span className="flex flex-col items-center gap-0.5 rounded-md border border-gray-200 px-1.5 py-1">
-              <Smartphone size={optionIconSize} className="text-[#005baa]" />
-              Mã QR hiện
-              <br />
-              trên máy này
+            <DeviceOption icon={QrCode} large={large}>
+              <span>
+                Mã QR hiện
+                <br />
+                trên máy này
+              </span>
+            </DeviceOption>
+            <span className={`text-gray-500 ${large ? "text-[11px]" : "text-[9px]"}`}>
+              Khách quét bằng app ngân hàng
             </span>
-            <span className="text-[10px] text-gray-500">Khách quét bằng app ngân hàng</span>
           </>
         );
       case "processing":
         return (
           <>
-            <MiniBrand />
+            <MiniBrand large={large} />
             <LoaderCircle size={iconSize} className="animate-spin text-[#005baa]" />
             <span>
               <b>Đang xử lý thẻ…</b>
@@ -102,7 +136,7 @@ const SmartPosDevice = ({
       case "cancelling":
         return (
           <>
-            <MiniBrand />
+            <MiniBrand large={large} />
             <Hourglass size={iconSize} className="animate-pulse" />
             <span>Đang hủy giao dịch…</span>
           </>
@@ -136,7 +170,7 @@ const SmartPosDevice = ({
       default:
         return (
           <>
-            <MiniBrand />
+            <MiniBrand large={large} />
             <span>Sẵn sàng</span>
           </>
         );
