@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "minSupportedVersion": "0.0.0",
+  "mode": "optional",
+  "messages": ["Có bản thử nghiệm mới dành cho nhóm kiểm thử. Bản này không dùng để bán vé thật."]
+}

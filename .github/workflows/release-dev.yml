@@ -3,7 +3,8 @@ name: Release Desktop App (DEV)
 # Bản cài DEV cho nhóm kiểm thử: mỗi lần push/merge vào `develop` tạo một pre-release mới.
 # - Version `<package.json>-dev.<run_number>` (semver pre-release), tag `v<version>`, GitHub pre-release
 #   (không phải "Latest"): máy cài bản chính thức (kênh `latest`, không nhận pre-release) không bao giờ nhận bản DEV.
-# - Kênh cập nhật `dev` (`dev.yml`): bản DEV chỉ cập nhật lên bản DEV mới hơn.
+# - Kênh cập nhật `dev` (`dev.yml`): bản DEV chỉ cập nhật lên bản DEV mới hơn, theo `src/main/update-policy.dev.json`
+#   của nhánh `develop` (bản chính thức dùng `update-policy.json` của `main`).
 # - Định danh riêng (appId, tên app, thư mục dữ liệu, file cài): cài song song với bản chính thức trên cùng máy,
 #   không ghi đè bản chính thức và không dùng chung cấu hình/đăng nhập.
 # - Giao diện có nhãn "DEV" ở góc trên bên trái (APP_RELEASE_CHANNEL=dev lúc build).
@@ -15,6 +16,7 @@ on:
       - develop
     paths-ignore:
       - "src/main/update-policy.json"
+      - "src/main/update-policy.dev.json"
   workflow_dispatch:
 
 permissions:

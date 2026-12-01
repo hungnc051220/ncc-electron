@@ -6,6 +6,7 @@ on:
       - main
     paths-ignore:
       - "src/main/update-policy.json"
+      - "src/main/update-policy.dev.json"
 
 permissions:
   contents: write

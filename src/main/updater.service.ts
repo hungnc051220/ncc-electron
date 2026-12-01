@@ -17,11 +17,13 @@ import {
 } from "./update-error";
 
 const appReleaseChannel = process.env.APP_RELEASE_CHANNEL ?? "latest";
-// Bản DEV (build từ `develop`, kênh `dev`) đọc policy của nhánh `develop`: bật/tắt/ép cập nhật bản DEV không ảnh
-// hưởng bản chính thức và ngược lại.
-const defaultUpdatePolicyUrl = `https://raw.githubusercontent.com/hungnc051220/ncc-electron/${
-  appReleaseChannel === "dev" ? "develop" : "main"
-}/src/main/update-policy.json`;
+// Bản DEV (build từ `develop`, kênh `dev`) đọc file policy riêng `update-policy.dev.json` trên nhánh `develop`; bản
+// chính thức đọc `update-policy.json` trên `main`. Hai file khác tên nên merge develop ↔ main không ghi đè policy của
+// nhau: bật/tắt/ép cập nhật bản DEV không ảnh hưởng bản chính thức và ngược lại.
+const defaultUpdatePolicyUrl =
+  appReleaseChannel === "dev"
+    ? "https://raw.githubusercontent.com/hungnc051220/ncc-electron/develop/src/main/update-policy.dev.json"
+    : "https://raw.githubusercontent.com/hungnc051220/ncc-electron/main/src/main/update-policy.json";
 const updatePolicyUrl = process.env.APP_UPDATE_POLICY_URL || defaultUpdatePolicyUrl;
 
 let latestPolicy: UpdatePolicy | null = null;
