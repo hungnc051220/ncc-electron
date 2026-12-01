@@ -6,7 +6,9 @@ import { useQuery } from "@tanstack/react-query";
 
 export const vnpaySposKeys = {
   all: ["vnpay-spos"] as const,
-  posConfig: (posShortName: string) => ["vnpay-spos", "pos-config", posShortName] as const
+  posConfig: (posShortName: string) => ["vnpay-spos", "pos-config", posShortName] as const,
+  terminals: () => ["vnpay-spos", "terminals"] as const,
+  orderStatus: (orderId: number) => ["vnpay-spos", "order-status", orderId] as const
 };
 
 /**

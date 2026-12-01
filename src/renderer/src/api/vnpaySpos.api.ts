@@ -11,7 +11,9 @@ import type {
   VnpaySposCreatePaymentRequestDto,
   VnpaySposOrderPaymentStatus,
   VnpaySposPosConfig,
-  VnpaySposPosConfigResult
+  VnpaySposPosConfigResult,
+  VnpaySposTerminal,
+  VnpaySposUpsertTerminalDto
 } from "@shared/types";
 
 const VNPAY_SPOS_BASE_PATH = "/api/pos/vnpay/spos";
@@ -112,6 +114,27 @@ export const vnpaySposApi = {
     const res = await api.post<VnpaySposOrderPaymentStatus>(
       `${VNPAY_SPOS_BASE_PATH}/orders/${encodeURIComponent(orderId)}/cancel-payment`,
       reason ? { posShortName: dto.posShortName, reason } : { posShortName: dto.posShortName }
+    );
+    return res.data;
+  },
+
+  /**
+   * Quản trị (§5.3): danh sách SmartPOS và quầy được gán. Chỉ role admin/super_admin; tài khoản khác
+   * nhận 403 (Electron dùng chính kết quả này để biết có được sửa liên kết hay không).
+   */
+  listTerminals: async (): Promise<VnpaySposTerminal[]> => {
+    const res = await api.get<VnpaySposTerminal[]>(`${VNPAY_SPOS_BASE_PATH}/terminals`);
+    return res.data;
+  },
+
+  /** Quản trị (§5.3): tạo/sửa SmartPOS và quầy được gán. Trùng quầy → 409 `POS_ALREADY_MAPPED`. */
+  upsertTerminal: async (
+    terminalCode: string,
+    dto: VnpaySposUpsertTerminalDto
+  ): Promise<VnpaySposTerminal> => {
+    const res = await api.put<VnpaySposTerminal>(
+      `${VNPAY_SPOS_BASE_PATH}/terminals/${encodeURIComponent(terminalCode)}`,
+      dto
     );
     return res.data;
   }

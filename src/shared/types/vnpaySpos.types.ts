@@ -186,6 +186,33 @@ export interface VnpaySposCancelPaymentDto {
   reason?: string;
 }
 
+/** `GET /api/pos/vnpay/spos/terminals` (admin, super_admin; §5.3). Không bao giờ trả khóa thiết bị. */
+export interface VnpaySposTerminal {
+  terminalCode: string;
+  terminalName: string;
+  /** Quầy Electron được gán; `null` = chưa gán. */
+  posShortName: string | null;
+  /** `merchantCode` VNPay (không phải bí mật). */
+  merchantId: string;
+  /** `terminalCode` VNPay (không phải bí mật). */
+  terminalId: string;
+  supportedPaymentTypes: VnpaySposPaymentType[];
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string | null;
+  deviceKeyIssuedAt: string | null;
+}
+
+/** `PUT /api/pos/vnpay/spos/terminals/{terminalCode}` (admin, super_admin). */
+export interface VnpaySposUpsertTerminalDto {
+  terminalName: string;
+  posShortName: string | null;
+  merchantId: string;
+  terminalId: string;
+  supportedPaymentTypes: VnpaySposPaymentType[];
+  isActive: boolean;
+}
+
 /** Socket `vnpaySposPaymentUpdated` (room `pos:<posShortName>`, §8). Chỉ là tín hiệu. */
 export interface VnpaySposPaymentUpdatedPayload {
   orderId: number;

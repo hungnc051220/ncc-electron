@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  addSmartPosPrintPending,
+  readSmartPosPrintPending,
+  removeSmartPosPrintPending,
   clearSmartPosPending,
   getDefaultSmartPosStorage,
   markSmartPosPaidHandled,
@@ -111,5 +114,27 @@ describe("smartPosPaymentStorage", () => {
     expect(markSmartPosPaidHandled(storage, 9)).toBe(true);
     expect(markSmartPosPaidHandled(storage, 9)).toBe(false);
     expect(markSmartPosPaidHandled(withSmartPosMemoryFallback(null), 9)).toBe(true);
+  });
+});
+
+describe("vé SmartPOS chưa in xong", () => {
+  it("ghi trước khi in, xóa sau khi in; không trùng, bỏ giá trị hỏng", () => {
+    const storage = withSmartPosMemoryFallback(null);
+    addSmartPosPrintPending(storage, 501);
+    addSmartPosPrintPending(storage, 501);
+    addSmartPosPrintPending(storage, 502);
+    expect(readSmartPosPrintPending(storage)).toEqual([501, 502]);
+    removeSmartPosPrintPending(storage, 501);
+    expect(readSmartPosPrintPending(storage)).toEqual([502]);
+    storage.setItem("vnpaySposPrintPendingOrders", "not json");
+    expect(readSmartPosPrintPending(storage)).toEqual([]);
+  });
+
+  it("độc lập với đánh dấu đã thanh toán: đơn đã báo PAID vẫn còn trong danh sách chưa in", () => {
+    const storage = withSmartPosMemoryFallback(null);
+    expect(markSmartPosPaidHandled(storage, 501)).toBe(true);
+    addSmartPosPrintPending(storage, 501);
+    expect(markSmartPosPaidHandled(storage, 501)).toBe(false);
+    expect(readSmartPosPrintPending(storage)).toEqual([501]);
   });
 });

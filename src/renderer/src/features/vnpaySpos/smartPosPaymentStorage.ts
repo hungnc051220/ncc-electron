@@ -153,3 +153,38 @@ export const markSmartPosPaidHandled = (storage: SmartPosStorage, orderId: numbe
 /** Như `markSmartPosPaidHandled`, cho cảnh báo cần đối soát. */
 export const markSmartPosReconcileHandled = (storage: SmartPosStorage, orderId: number) =>
   markOrderHandled(storage, VNPAY_SPOS_HANDLED_RECONCILE_STORAGE_KEY, orderId);
+
+/**
+ * Đơn SmartPOS đã thanh toán nhưng chưa in xong vé trên máy này. Ghi TRƯỚC khi in, xóa khi backend ghi
+ * nhận đã in. Chống trùng "đã thanh toán" (`markSmartPosPaidHandled`) không bao giờ chặn việc in lại:
+ * sau khi máy in lỗi hoặc Electron tắt giữa chừng, danh sách này (đối chiếu `printedOnUtc` của đơn) cho
+ * biết vé nào còn phải in. Không tự in lại (có thể đã in ra giấy trước khi tắt): thu ngân bấm In vé.
+ */
+export const VNPAY_SPOS_PRINT_PENDING_STORAGE_KEY = "vnpaySposPrintPendingOrders";
+
+export const readSmartPosPrintPending = (storage: SmartPosStorage): number[] => {
+  const value = readJson(storage, VNPAY_SPOS_PRINT_PENDING_STORAGE_KEY);
+  return Array.isArray(value)
+    ? value.filter((id): id is number => Number.isInteger(id) && id > 0)
+    : [];
+};
+
+export const addSmartPosPrintPending = (storage: SmartPosStorage, orderId: number) => {
+  const pending = readSmartPosPrintPending(storage);
+  if (pending.includes(orderId)) return;
+  writeJson(
+    storage,
+    VNPAY_SPOS_PRINT_PENDING_STORAGE_KEY,
+    [...pending, orderId].slice(-MAX_HANDLED_ORDERS)
+  );
+};
+
+export const removeSmartPosPrintPending = (storage: SmartPosStorage, orderId: number) => {
+  const pending = readSmartPosPrintPending(storage);
+  if (!pending.includes(orderId)) return;
+  writeJson(
+    storage,
+    VNPAY_SPOS_PRINT_PENDING_STORAGE_KEY,
+    pending.filter((id) => id !== orderId)
+  );
+};

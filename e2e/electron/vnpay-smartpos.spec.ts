@@ -1,0 +1,700 @@
+/* eslint-disable no-empty-pattern */
+/**
+ * VNPay SmartPOS — E2E trên ứng dụng Electron thật (bản build `out/`), môi trường cô lập:
+ * - HTTP: mọi request của renderer bị `page.route` chặn; backend giả trong tiến trình test
+ *   (`vnpay-smartpos.mock.ts`), không mở cổng mạng, không gọi VNPay, không ghi DB nào.
+ * - Socket.IO: giả lập bằng `page.routeWebSocket` (Engine.IO v4) để phát `vnpaySposPaymentUpdated`.
+ * - Máy in: IPC `print-tickets` / `get-printers` của main process thay bằng máy in giả (đếm lệnh in).
+ * Không có Simulator, không endpoint thanh toán giả công khai, không mock nào nằm trong code app.
+ *
+ * Chạy: `npm run build`, rồi
+ *   SMARTPOS_E2E=1 [SMARTPOS_E2E_WIDTH=1366] [SMARTPOS_E2E_SHOTS=<thư mục>] \
+ *     npx playwright test e2e/electron/vnpay-smartpos.spec.ts --workers=1
+ * (Windows/VS Code: bỏ `ELECTRON_RUN_AS_NODE`). Mặc định khung 1024×768 (màn POS chuẩn).
+ */
+import {
+  _electron as electron,
+  expect,
+  test,
+  type ElectronApplication,
+  type Locator,
+  type Page,
+  type TestInfo
+} from "@playwright/test";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import {
+  availableConfig,
+  buildStatus,
+  createMockState,
+  FakeSocketIo,
+  installMockBackend,
+  MOCK_BASE,
+  ORDER_ID,
+  permissions,
+  POS,
+  SCREENING_ID,
+  type MockState,
+  type PaymentState
+} from "./vnpay-smartpos.mock";
+
+test.skip(process.env.SMARTPOS_E2E !== "1", "Đặt SMARTPOS_E2E=1 (cần bản build out/)");
+test.setTimeout(180_000);
+
+const WIDTH = Number(process.env.SMARTPOS_E2E_WIDTH || 1024);
+const SIZE = { width: WIDTH, height: 768 };
+const SHOTS_DIR = process.env.SMARTPOS_E2E_SHOTS
+  ? path.join(process.env.SMARTPOS_E2E_SHOTS, String(WIDTH))
+  : null;
+const FAKE_PRINTER = "E2E-SMARTPOS-PRINTER";
+
+type Pos = {
+  app: ElectronApplication;
+  page: Page;
+  state: MockState;
+  socket: FakeSocketIo;
+  unknown: string[];
+  errors: string[];
+};
+
+const printCount = (pos: Pos) =>
+  pos.app.evaluate(() => (globalThis as unknown as { e2ePrints: unknown[] }).e2ePrints.length);
+
+const quit = async (pos: Pos, { flush = false } = {}) => {
+  // Thoát thẳng (app.exit), không qua hộp "xác nhận thoát" của close(). `flush`: ghi localStorage xuống
+  // đĩa như khi đóng app bình thường (app.exit bỏ qua bước này).
+  if (flush) {
+    await pos.app.evaluate(({ session }) => session.defaultSession.flushStorageData());
+    await pos.page.waitForTimeout(2000);
+  }
+  const child = pos.app.process();
+  const exited = new Promise<void>((resolve) => {
+    if (child.exitCode !== null) resolve();
+    else child.once("exit", () => resolve());
+  });
+  await pos.app.evaluate(({ app }) => app.exit(0)).catch(() => undefined);
+  // Chờ thoát hẳn: lần mở lại cùng profile cần khóa thư mục dữ liệu (localStorage).
+  await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 10_000))]);
+  if (child.exitCode === null) child.kill();
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+};
+
+const launch = async (
+  testInfo: TestInfo,
+  { state = createMockState(), profileDir = testInfo.outputPath("profile") } = {}
+): Promise<Pos> => {
+  await mkdir(profileDir, { recursive: true });
+  await writeFile(
+    path.join(profileDir, "config.json"),
+    JSON.stringify({
+      apiBaseUrl: MOCK_BASE,
+      socketUrl: MOCK_BASE.replace(/^http/, "ws"),
+      theme: "light"
+    })
+  );
+  const env = { ...process.env } as Record<string, string>;
+  delete env.ELECTRON_RUN_AS_NODE;
+  const app = await electron.launch({
+    args: [
+      `--user-data-dir=${profileDir}`,
+      "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost",
+      "."
+    ],
+    cwd: process.cwd(),
+    env
+  });
+  const page = await app.firstWindow();
+  await app.evaluate(({ BrowserWindow, ipcMain }, printer) => {
+    const main = BrowserWindow.getAllWindows()[0];
+    main.setKiosk(false);
+    main.setFullScreen(false);
+    const store = globalThis as unknown as { e2ePrints: unknown[] };
+    store.e2ePrints = [];
+    ipcMain.removeHandler("print-tickets");
+    ipcMain.handle("print-tickets", (_event, tickets: unknown[]) => {
+      store.e2ePrints.push(tickets);
+      return true;
+    });
+    ipcMain.removeHandler("get-printers");
+    ipcMain.handle("get-printers", () => [
+      {
+        name: printer,
+        displayName: printer,
+        description: "E2E",
+        status: 0,
+        isDefault: true,
+        options: {}
+      }
+    ]);
+  }, FAKE_PRINTER);
+  await page.setViewportSize(SIZE);
+  const unknown: string[] = [];
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await installMockBackend(page, state, unknown);
+  const socket = new FakeSocketIo();
+  await socket.install(page);
+  await page.evaluate(
+    ({ printer, pos, assignments }) => {
+      sessionStorage.setItem(
+        "pos-auth",
+        JSON.stringify({
+          state: { token: "e2e-token", refreshToken: "e2e-refresh", userId: 1, isAuth: true },
+          version: 0
+        })
+      );
+      sessionStorage.setItem(
+        "pos-permissions",
+        JSON.stringify({ state: { assignments }, version: 0 })
+      );
+      localStorage.setItem(
+        "pos-settings",
+        JSON.stringify({ state: { posName: "Quầy 3", posShortName: pos }, version: 0 })
+      );
+      localStorage.setItem(
+        "printer-storage",
+        JSON.stringify({
+          state: { printers: [], selectedPrinter: printer, loading: false },
+          version: 0
+        })
+      );
+    },
+    { printer: FAKE_PRINTER, pos: POS, assignments: permissions }
+  );
+  return { app, page, state, socket, unknown, errors };
+};
+
+const go = async (pos: Pos, hash: string) => {
+  await pos.page.evaluate((target) => {
+    window.location.hash = target;
+  }, hash);
+  await pos.page.reload();
+  await pos.page.setViewportSize(SIZE);
+};
+
+const openScreening = async (pos: Pos) => {
+  await go(pos, `#/plan-screening/${SCREENING_ID}`);
+  await expect(pos.page.getByText("MINIONS & QUÁI VẬT (P)").first()).toBeVisible({
+    timeout: 30_000
+  });
+  await expect.poll(() => pos.socket.connected, { timeout: 15_000 }).toBeGreaterThan(0);
+};
+
+const shot = async (pos: Pos, name: string) => {
+  if (!SHOTS_DIR) return;
+  await mkdir(SHOTS_DIR, { recursive: true });
+  await pos.page.waitForTimeout(500);
+  await pos.page.screenshot({ path: path.join(SHOTS_DIR, `${name}.png`), animations: "disabled" });
+};
+
+const selectSeats = async (pos: Pos, codes = ["F12", "F13"]) => {
+  for (const code of codes) {
+    await pos.page.locator(`[data-seat-code="${code}"]`).first().click();
+  }
+};
+
+const smartPosRadio = (pos: Pos) => pos.page.getByLabel("SmartPOS", { exact: true });
+const modal = (pos: Pos, text: string): Locator =>
+  pos.page.locator(".ant-modal", { hasText: text }).last();
+const waitingDialog = (pos: Pos) => modal(pos, "Thanh toán VNPay SmartPOS");
+
+const setStatus = (
+  pos: Pos,
+  paymentState: PaymentState,
+  options?: Parameters<typeof buildStatus>[1]
+) => {
+  pos.state.status = buildStatus(paymentState, options);
+};
+
+const count = (pos: Pos, method: string, pathname: string) =>
+  pos.state.calls.filter((call) => call.method === method && call.path === pathname).length;
+const orderCalls = (pos: Pos) => count(pos, "POST", "/api/pos/order");
+const requestCalls = (pos: Pos) => count(pos, "POST", "/api/pos/vnpay/spos/payment-requests");
+const createQrCalls = (pos: Pos) => count(pos, "POST", "/api/pos/order/create-qr");
+
+/** Chọn ghế + SmartPOS, In vé, chọn hình thức, Gửi sang SmartPOS (bấm hai lần liên tiếp). */
+const sendToSmartPos = async (
+  pos: Pos,
+  method: "Quét mã QR" | "Thanh toán thẻ" = "Quét mã QR",
+  { shotName }: { shotName?: string } = {}
+) => {
+  await selectSeats(pos);
+  await expect(smartPosRadio(pos)).toBeEnabled({ timeout: 15_000 });
+  await smartPosRadio(pos).check();
+  if (shotName) await shot(pos, "01-checkout-smartpos-selected");
+  await pos.page.getByRole("button", { name: /In vé/ }).click();
+  const chooser = modal(pos, "Khách thanh toán trên máy bằng:");
+  await expect(chooser).toBeVisible();
+  if (shotName) await shot(pos, `${shotName}-select-method`);
+  await chooser.getByRole("radio", { name: new RegExp(method) }).click();
+  if (shotName) await shot(pos, `${shotName}-method-selected`);
+  await chooser.getByRole("button", { name: /Gửi sang SmartPOS/ }).dblclick();
+  await expect(waitingDialog(pos)).toBeVisible();
+};
+
+const emitTwice = (pos: Pos) => {
+  pos.socket.emitPaymentUpdated();
+  pos.socket.emitPaymentUpdated();
+};
+
+const messages = (pos: Pos) => pos.page.locator(".ant-message-notice").allInnerTexts();
+
+let current: Pos | null = null;
+const run = async (testInfo: TestInfo, body: (pos: Pos) => Promise<void>, state?: MockState) => {
+  const pos = await launch(testInfo, { state });
+  current = pos;
+  try {
+    await body(current);
+  } finally {
+    await testInfo.attach("unknown-endpoints", {
+      body: [...new Set(current.unknown)].join("\n") || "(none)"
+    });
+    await testInfo.attach("page-errors", { body: current.errors.join("\n") || "(none)" });
+  }
+};
+
+test.afterEach(async () => {
+  if (current) await quit(current);
+  current = null;
+});
+
+test("feature flag tắt / backend cũ: SmartPOS khóa, bán vé như hiện tại", async ({}, testInfo) => {
+  const state = createMockState();
+  state.posConfig = {
+    ...availableConfig(),
+    featureEnabled: false,
+    available: false,
+    terminal: null,
+    unavailableReason: "FEATURE_DISABLED"
+  };
+  await run(
+    testInfo,
+    async (pos) => {
+      await openScreening(pos);
+      await selectSeats(pos);
+      await expect(smartPosRadio(pos)).toBeDisabled();
+      await expect(pos.page.getByLabel("Quét VietQR")).toBeEnabled();
+      await smartPosRadio(pos).hover({ force: true });
+      await expect(
+        pos.page.getByText("Thanh toán VNPay SmartPOS đang tắt tại rạp này.")
+      ).toBeVisible();
+      await shot(pos, "10-flag-off");
+
+      // Backend cũ (404 pos-config): giữ nguyên như develop.
+      pos.state.posConfig = null;
+      await openScreening(pos);
+      await selectSeats(pos);
+      await expect(smartPosRadio(pos)).toBeDisabled();
+      await smartPosRadio(pos).hover({ force: true });
+      await expect(pos.page.getByText("SmartPOS chưa được hỗ trợ")).toBeVisible();
+      expect(requestCalls(pos)).toBe(0);
+    },
+    state
+  );
+});
+
+test("chưa gán máy: radio khóa với lý do", async ({}, testInfo) => {
+  const state = createMockState();
+  state.posConfig = {
+    ...availableConfig(),
+    available: false,
+    terminal: null,
+    unavailableReason: "POS_NOT_MAPPED"
+  };
+  await run(
+    testInfo,
+    async (pos) => {
+      await openScreening(pos);
+      await selectSeats(pos);
+      await expect(smartPosRadio(pos)).toBeDisabled();
+      await smartPosRadio(pos).hover({ force: true });
+      await expect(pos.page.getByText(/Quầy này chưa được gán máy SmartPOS/)).toBeVisible();
+      await shot(pos, "11-not-mapped");
+    },
+    state
+  );
+});
+
+test("QR thành công: 1 đơn, 1 yêu cầu (double click), không create-qr; PAID qua socket trùng + polling in 1 lần", async ({}, testInfo) => {
+  await run(testInfo, async (pos) => {
+    await openScreening(pos);
+    await sendToSmartPos(pos, "Quét mã QR", { shotName: "02" });
+
+    const dialog = waitingDialog(pos);
+    await expect(dialog.getByText("Đang chờ máy SmartPOS nhận yêu cầu")).toBeVisible();
+    expect(orderCalls(pos)).toBe(1);
+    expect(requestCalls(pos)).toBe(1);
+    expect(createQrCalls(pos)).toBe(0);
+    const order = pos.state.calls.find((call) => call.path === "/api/pos/order");
+    expect(order?.body).toMatchObject({ paymentMethodSystemName: "Payments.VNPay.SmartPOS" });
+    expect(pos.state.calls.find((call) => call.path.endsWith("/payment-requests"))?.body).toEqual({
+      orderId: ORDER_ID,
+      posShortName: POS,
+      paymentType: "VNPAY_QRCODE"
+    });
+    await shot(pos, "03-waiting-device");
+
+    setStatus(pos, "WAITING_PAYMENT");
+    pos.socket.emitPaymentUpdated();
+    await expect(dialog.getByText("Mời khách quét mã QR trên máy SmartPOS")).toBeVisible();
+    await shot(pos, "04-waiting-payment-qr");
+    expect(await printCount(pos)).toBe(0);
+
+    // IPN về: backend PAID. Socket lặp 3 lần + polling 2 giây chạy song song.
+    setStatus(pos, "PAID");
+    emitTwice(pos);
+    pos.socket.emitPaymentUpdated();
+    await expect.poll(() => printCount(pos), { timeout: 15_000 }).toBe(1);
+    await shot(pos, "05-success-printing");
+    await pos.page.waitForTimeout(5000);
+    pos.socket.emitPaymentUpdated();
+    await pos.page.waitForTimeout(1000);
+    expect(await printCount(pos)).toBe(1);
+    expect(pos.state.printCalls).toBe(1);
+    await expect(dialog).toBeHidden();
+    expect(orderCalls(pos)).toBe(1);
+  });
+});
+
+test("Thẻ: đang xử lý → kiểm tra lại → hủy yêu cầu → chờ xác nhận hủy → đã hủy → Đóng trả ghế", async ({}, testInfo) => {
+  const state = createMockState();
+  state.status = buildStatus("WAITING_PAYMENT", { paymentType: "VNPAY_SPOS_CARD" });
+  await run(
+    testInfo,
+    async (pos) => {
+      await openScreening(pos);
+      await sendToSmartPos(pos, "Thanh toán thẻ");
+      const dialog = waitingDialog(pos);
+      await expect(dialog.getByText("Mời khách thanh toán thẻ trên máy SmartPOS")).toBeVisible();
+      await shot(pos, "06-waiting-payment-card");
+
+      setStatus(pos, "PROCESSING", { paymentType: "VNPAY_SPOS_CARD" });
+      pos.socket.emitPaymentUpdated();
+      await expect(dialog.getByText("Khách đang thanh toán trên máy")).toBeVisible();
+      await shot(pos, "07-processing");
+
+      await dialog.getByRole("button", { name: /Hủy yêu cầu/ }).click();
+      const confirm = modal(pos, "Hủy yêu cầu thanh toán trên SmartPOS?");
+      await expect(confirm).toBeVisible();
+      await shot(pos, "08-cancel-confirm");
+      await confirm.getByRole("button", { name: "Hủy yêu cầu" }).click();
+      await expect(dialog.getByText("Đã gửi yêu cầu hủy — chờ VNPay xác nhận")).toBeVisible();
+      await expect(dialog.getByRole("button", { name: /Đã gửi yêu cầu hủy/ })).toBeDisabled();
+      await shot(pos, "09-cancel-requested");
+      expect(count(pos, "POST", `/api/pos/vnpay/spos/orders/${ORDER_ID}/cancel-payment`)).toBe(1);
+
+      setStatus(pos, "CANCELLED", { paymentType: "VNPAY_SPOS_CARD", requestStatus: "CANCELLED" });
+      pos.socket.emitPaymentUpdated();
+      await expect(dialog.getByText("Đã hủy yêu cầu thanh toán")).toBeVisible();
+      await shot(pos, "12-cancelled");
+      await dialog.locator("aside").getByRole("button", { name: "Đóng", exact: true }).click();
+      await expect(dialog).toBeHidden();
+      expect(count(pos, "PUT", `/api/pos/order/${ORDER_ID}/status`)).toBe(1);
+      expect(await printCount(pos)).toBe(0);
+    },
+    state
+  );
+});
+
+test("máy bận → Gửi lại cùng đơn; thất bại → Thử lại; hết hạn → Đóng", async ({}, testInfo) => {
+  const state = createMockState();
+  state.createError = { status: 409, code: "TERMINAL_BUSY", details: { orderId: 412300 } };
+  await run(
+    testInfo,
+    async (pos) => {
+      await openScreening(pos);
+      await selectSeats(pos);
+      await smartPosRadio(pos).check();
+      await pos.page.getByRole("button", { name: /In vé/ }).click();
+      const chooser = modal(pos, "Khách thanh toán trên máy bằng:");
+      await chooser.getByRole("radio", { name: /Quét mã QR/ }).click();
+      await chooser.getByRole("button", { name: /Gửi sang SmartPOS/ }).click();
+      const busy = modal(pos, "Máy SmartPOS đang xử lý đơn khác");
+      await expect(busy).toBeVisible();
+      await expect(busy.getByText(/Đơn #412300/)).toBeVisible();
+      await shot(pos, "13-terminal-busy");
+
+      pos.state.createError = null;
+      setStatus(pos, "FAILED");
+      await busy.getByRole("button", { name: /Gửi lại/ }).click();
+      const dialog = waitingDialog(pos);
+      await expect(dialog.getByText("Thanh toán không thành công")).toBeVisible();
+      await expect(dialog.getByText("Mã lỗi: 51")).toBeVisible();
+      await shot(pos, "14-failed");
+      expect(orderCalls(pos)).toBe(1);
+      expect(requestCalls(pos)).toBe(2);
+
+      setStatus(pos, "WAITING_PAYMENT");
+      await dialog.getByRole("button", { name: /Thử lại trên SmartPOS/ }).click();
+      await expect(dialog.getByText("Mời khách quét mã QR trên máy SmartPOS")).toBeVisible();
+      expect(requestCalls(pos)).toBe(3);
+      expect(orderCalls(pos)).toBe(1);
+
+      setStatus(pos, "EXPIRED", { requestStatus: "EXPIRED" });
+      pos.socket.emitPaymentUpdated();
+      await expect(dialog.getByText("Yêu cầu thanh toán đã hết hạn")).toBeVisible();
+      await shot(pos, "15-expired");
+      await dialog.locator("aside").getByRole("button", { name: "Đóng", exact: true }).click();
+      await expect(dialog).toBeHidden();
+      expect(await printCount(pos)).toBe(0);
+    },
+    state
+  );
+});
+
+test("gửi yêu cầu thất bại (chưa cấu hình VNPay): Đóng kết thúc đơn", async ({}, testInfo) => {
+  const state = createMockState();
+  state.createError = { status: 503, code: "SPOS_PROVIDER_NOT_CONFIGURED" };
+  // 5xx: Electron không biết yêu cầu đã được ghi hay chưa → đọc lại trạng thái (không có yêu cầu).
+  state.status = buildStatus("NOT_REQUESTED", { requestStatus: "CANCELLED" });
+  await run(
+    testInfo,
+    async (pos) => {
+      await openScreening(pos);
+      await selectSeats(pos);
+      await smartPosRadio(pos).check();
+      await pos.page.getByRole("button", { name: /In vé/ }).click();
+      const chooser = modal(pos, "Khách thanh toán trên máy bằng:");
+      await chooser.getByRole("radio", { name: /Quét mã QR/ }).click();
+      await chooser.getByRole("button", { name: /Gửi sang SmartPOS/ }).click();
+      // 503 = lỗi tạm thời: vẫn theo dõi, không tạo đơn mới. Sau đó backend trả lỗi nghiệp vụ.
+      const dialog = waitingDialog(pos);
+      await expect(dialog.getByText("Yêu cầu thanh toán đã kết thúc")).toBeVisible({
+        timeout: 15_000
+      });
+      expect(orderCalls(pos)).toBe(1);
+      await dialog.locator("aside").getByRole("button", { name: "Đóng", exact: true }).click();
+      await expect(dialog).toBeHidden();
+      expect(count(pos, "PUT", `/api/pos/order/${ORDER_ID}/status`)).toBe(1);
+      expect(await printCount(pos)).toBe(0);
+    },
+    state
+  );
+});
+
+test("mất mạng + UNKNOWN: không coi là thất bại; đóng chạy nền; IPN muộn in đúng 1 lần", async ({}, testInfo) => {
+  const state = createMockState();
+  state.status = buildStatus("WAITING_PAYMENT");
+  await run(
+    testInfo,
+    async (pos) => {
+      await openScreening(pos);
+      await sendToSmartPos(pos);
+      const dialog = waitingDialog(pos);
+      await expect(dialog.getByText("Mời khách quét mã QR trên máy SmartPOS")).toBeVisible();
+
+      pos.state.statusNetworkError = true;
+      pos.socket.emitPaymentUpdated();
+      await expect(dialog.getByText("Mất kết nối máy chủ — đang thử kết nối lại")).toBeVisible({
+        timeout: 15_000
+      });
+      await expect(dialog.getByRole("button", { name: /Hủy yêu cầu/ })).toBeDisabled();
+      await expect(dialog.getByText("Thanh toán không thành công")).toHaveCount(0);
+      await shot(pos, "16-connection-lost");
+
+      pos.state.statusNetworkError = false;
+      setStatus(pos, "UNKNOWN", { startedAgoMs: 15 * 60_000 + 40_000 });
+      await dialog.getByRole("button", { name: /Kiểm tra lại/ }).click();
+      await expect(dialog.getByText("Chưa xác định kết quả thanh toán")).toBeVisible({
+        timeout: 15_000
+      });
+      await expect(dialog.getByRole("button", { name: /Thử lại/ })).toHaveCount(0);
+      await shot(pos, "17-unknown");
+
+      await dialog.getByRole("button", { name: /Đóng, chờ quản lý xử lý/ }).click();
+      await expect(dialog).toBeHidden();
+      await expect(pos.page.getByLabel("Có giao dịch SmartPOS đang chờ")).toBeVisible();
+      await shot(pos, "18-unknown-background");
+
+      setStatus(pos, "PAID");
+      emitTwice(pos);
+      await expect.poll(() => printCount(pos), { timeout: 15_000 }).toBe(1);
+      await pos.page.waitForTimeout(4000);
+      expect(await printCount(pos)).toBe(1);
+    },
+    state
+  );
+});
+
+test("cần đối soát: không in vé", async ({}, testInfo) => {
+  const state = createMockState();
+  state.status = buildStatus("WAITING_PAYMENT");
+  await run(
+    testInfo,
+    async (pos) => {
+      await openScreening(pos);
+      await sendToSmartPos(pos);
+      setStatus(pos, "RECONCILE_REQUIRED");
+      pos.socket.emitPaymentUpdated();
+      const notice = modal(pos, "Cần đối soát — không in vé");
+      await expect(notice).toBeVisible();
+      await shot(pos, "19-reconcile-required");
+      await notice.getByRole("button", { name: "Đã báo quản lý" }).click();
+      expect(await printCount(pos)).toBe(0);
+    },
+    state
+  );
+});
+
+test("tạo đơn timeout: tìm lại đơn vừa tạo, không tạo đơn thứ hai", async ({}, testInfo) => {
+  const state = createMockState();
+  state.orderCreateNetworkError = true;
+  state.screeningOrders = [
+    {
+      id: ORDER_ID,
+      paymentMethodSystemName: "Payments.VNPay.SmartPOS",
+      orderStatusId: 10,
+      paymentStatusId: 10,
+      posShortName: POS,
+      items: [{ listChairValueF1: "F12,F13", listChairValueF2: "", listChairValueF3: "" }]
+    }
+  ];
+  await run(
+    testInfo,
+    async (pos) => {
+      await openScreening(pos);
+      await sendToSmartPos(pos);
+      await expect.poll(() => requestCalls(pos)).toBe(1);
+      expect(orderCalls(pos)).toBe(1);
+      expect(
+        pos.state.calls.find((call) => call.path.endsWith("/payment-requests"))?.body
+      ).toMatchObject({ orderId: ORDER_ID });
+    },
+    state
+  );
+});
+
+test("khởi động lại Electron: mở lại giao dịch đang chờ; PAID in 1 lần", async ({}, testInfo) => {
+  const state = createMockState();
+  state.status = buildStatus("WAITING_PAYMENT");
+  const profileDir = testInfo.outputPath("profile-restart");
+  let pos = await launch(testInfo, { state, profileDir });
+  current = pos;
+  await openScreening(pos);
+  await sendToSmartPos(pos);
+  await expect(
+    waitingDialog(pos).getByText("Mời khách quét mã QR trên máy SmartPOS")
+  ).toBeVisible();
+  await quit(pos, { flush: true });
+
+  pos = await launch(testInfo, { state, profileDir });
+  current = pos;
+  await openScreening(pos);
+  const dialog = waitingDialog(pos);
+  await expect(dialog.getByText("Mời khách quét mã QR trên máy SmartPOS")).toBeVisible();
+  await expect(dialog.getByText("F12, F13")).toBeVisible();
+  await shot(pos, "20-restart-restored");
+  expect(orderCalls(pos)).toBe(1);
+
+  setStatus(pos, "PAID");
+  emitTwice(pos);
+  await expect.poll(() => printCount(pos), { timeout: 15_000 }).toBe(1);
+});
+
+test("màn khác: notification đã thanh toán; In vé từ thông báo", async ({}, testInfo) => {
+  const state = createMockState();
+  state.status = buildStatus("WAITING_PAYMENT");
+  await run(
+    testInfo,
+    async (pos) => {
+      await openScreening(pos);
+      await sendToSmartPos(pos);
+      await expect(
+        waitingDialog(pos).getByText("Mời khách quét mã QR trên máy SmartPOS")
+      ).toBeVisible();
+      // Thu ngân chuyển sang Cài đặt (màn chờ đóng theo màn bán vé, giao dịch vẫn đang chờ).
+      await go(pos, "#/settings?section=settings-pos");
+      await expect(pos.page.getByText("Liên kết SmartPOS")).toBeVisible({ timeout: 20_000 });
+      await expect.poll(() => pos.socket.connected, { timeout: 15_000 }).toBeGreaterThan(0);
+      await shot(pos, "21-settings-linked");
+
+      setStatus(pos, "PAID");
+      emitTwice(pos);
+      const notice = pos.page.locator(".ant-notification-notice", {
+        hasText: "Thanh toán thành công"
+      });
+      await expect(notice).toBeVisible({ timeout: 15_000 });
+      await expect(notice).toHaveCount(1);
+      await shot(pos, "22-toast-other-screen");
+      expect(await printCount(pos)).toBe(0);
+      await notice.getByRole("button", { name: /In vé/ }).click();
+      await expect.poll(() => printCount(pos), { timeout: 15_000 }).toBe(1);
+      await expect(notice).toBeHidden();
+    },
+    state
+  );
+});
+
+test("Cài đặt: quản trị viên sửa liên kết", async ({}, testInfo) => {
+  const state = createMockState();
+  state.terminals = [
+    {
+      terminalCode: "SPOS-Q3",
+      terminalName: "SmartPOS Quầy 3",
+      posShortName: POS,
+      merchantId: "NCC0145",
+      terminalId: "SQ0003",
+      supportedPaymentTypes: ["VNPAY_QRCODE", "VNPAY_SPOS_CARD"],
+      isActive: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: null,
+      deviceKeyIssuedAt: null
+    }
+  ];
+  state.posConfig = {
+    ...availableConfig(),
+    available: false,
+    unavailableReason: "PROVIDER_NOT_CONFIGURED"
+  };
+  await run(
+    testInfo,
+    async (pos) => {
+      await go(pos, "#/settings?section=settings-pos");
+      await expect(pos.page.getByText("Chưa sẵn sàng thanh toán")).toBeVisible({ timeout: 20_000 });
+      await shot(pos, "23-settings-admin-not-ready");
+      await pos.page.getByRole("button", { name: /Sửa liên kết/ }).click();
+      await expect(pos.page.getByRole("button", { name: "Lưu liên kết" })).toBeVisible();
+      await shot(pos, "24-settings-admin-edit");
+    },
+    state
+  );
+});
+
+test("màn hình khách (bản xem tĩnh)", async ({}, testInfo) => {
+  test.skip(!SHOTS_DIR, "Chỉ chụp ảnh");
+  const state = createMockState();
+  state.status = buildStatus("WAITING_PAYMENT");
+  await run(
+    testInfo,
+    async (pos) => {
+      // Cửa sổ khách chỉ mở khi có màn hình ngoài: máy chạy test có thể chỉ có một màn hình, nên giả
+      // lập thêm một màn hình (chỉ trong tiến trình test) như quầy thật có màn hình phụ.
+      await pos.app.evaluate(({ screen }, size) => {
+        const displays = screen.getAllDisplays();
+        if (displays.length > 1) return;
+        const extra = { ...displays[0], id: 990001, bounds: { x: 0, y: 0, ...size } };
+        screen.getAllDisplays = () => [...displays, extra];
+      }, SIZE);
+      await openScreening(pos);
+      await sendToSmartPos(pos);
+      const customer = await expect
+        .poll(() => pos.app.windows().length, { timeout: 15_000 })
+        .toBeGreaterThan(1)
+        .then(() => pos.app.windows().find((window) => window.url().includes("view=customer")));
+      if (!customer) return;
+      await customer.setViewportSize(SIZE);
+      const visible = await customer
+        .getByText("Vui lòng thanh toán trên máy SmartPOS")
+        .waitFor({ timeout: 20_000 })
+        .then(() => true)
+        .catch(() => false);
+      testInfo.annotations.push({ type: "customer-display", description: String(visible) });
+      if (!visible) return;
+      await customer.waitForTimeout(500);
+      await customer.screenshot({ path: path.join(SHOTS_DIR!, "25-customer-display.png") });
+    },
+    state
+  );
+});
+
+export { messages };

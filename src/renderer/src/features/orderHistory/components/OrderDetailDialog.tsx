@@ -59,6 +59,7 @@ import { useLocation, useNavigate } from "react-router";
 import { usePermission } from "@renderer/permissions/usePermission";
 import InvitationTicketPreview from "./InvitationTicketPreview";
 import { OrderPaperVoucherLines, OrderPaperVoucherPaymentRows } from "./OrderPaperVoucherPayment";
+import SmartPosOrderInfo from "@renderer/features/vnpaySpos/components/SmartPosOrderInfo";
 import { PAPER_VOUCHER_PAYMENT_LABELS } from "./OrderPaperVoucherPayment.utils";
 import {
   canExportOrderETicket,
@@ -1611,6 +1612,11 @@ const OrderDetailDialog = ({
         )}
 
         {paperVoucher && <OrderPaperVoucherLines paperVoucher={paperVoucher} />}
+
+        {currentOrder?.id &&
+          resolvePaymentType(currentOrder.paymentMethodSystemName) === PaymentType.VNPAY_SPOS && (
+            <SmartPosOrderInfo orderId={currentOrder.id} />
+          )}
 
         {hasCancelTickets && (
           <section className="h-fit self-start rounded-xl border border-rose-200 bg-rose-50/70 p-3 dark:border-rose-500/20 dark:bg-rose-500/5">

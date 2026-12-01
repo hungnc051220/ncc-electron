@@ -3,12 +3,14 @@ import { useEffectiveSeatIcon } from "@renderer/hooks/seatIconConfigs/useEffecti
 import { useSeatTypes } from "@renderer/hooks/seatTypes/useSeatTypes";
 import { useThemeStore } from "@renderer/store/theme.store";
 import {
+  isSmartPosCustomerDisplayData,
   ListSeat,
   OrderResponseProps,
   PlanScreeningDetailProps,
   QrState,
   SeatTypeProps
 } from "@shared/types";
+import SmartPosCustomerView from "@renderer/features/vnpaySpos/components/SmartPosCustomerView";
 import { Button, Result, Spin } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
@@ -1495,9 +1497,14 @@ const PlanScreeningPage = () => {
           </p>
         )}
 
-        {isCustomerMode && qrState.isOpen && qrState.data && (
-          <QrCodeDialog open dataQr={qrState.data} isCustomerView />
-        )}
+        {isCustomerMode &&
+          qrState.isOpen &&
+          qrState.data &&
+          (isSmartPosCustomerDisplayData(qrState.data) ? (
+            <SmartPosCustomerView data={qrState.data} />
+          ) : (
+            <QrCodeDialog open dataQr={qrState.data} isCustomerView />
+          ))}
       </div>
     </Spin>
   );

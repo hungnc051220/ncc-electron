@@ -4,11 +4,14 @@ import React, { useEffect, useState } from "react";
 import { Link, Outlet } from "react-router";
 import logo from "../assets/images/logo-text.png";
 import NavActions from "@renderer/components/NavActions";
+import SmartPosPaymentNotifications from "@renderer/features/vnpaySpos/SmartPosPaymentNotifications";
 
 const { Content } = Layout;
 
 const DashboardLayout: React.FC = () => {
   const [version, setVersion] = useState("");
+  // Màn hình phụ cho khách không nhận thông báo/không in vé (chỉ cửa sổ thu ngân).
+  const isCustomerView = window.location.hash.includes("view=customer");
 
   useEffect(() => {
     window.api?.getVersion().then(setVersion);
@@ -26,6 +29,7 @@ const DashboardLayout: React.FC = () => {
       <Content className="flex-1 overflow-y-auto bg-app-bg">
         <Outlet />
       </Content>
+      {!isCustomerView && <SmartPosPaymentNotifications />}
       <footer className="mt-auto border-t border-slate-200/80 bg-white/80 px-4 py-4 backdrop-blur-xl dark:border-white/12 dark:bg-slate-950/60 lg:px-8">
         <div className="flex flex-col items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-300/75 sm:flex-row">
           <p>Sản phẩm được phát triển bởi AN VUI JSC. {version && `Phiên bản ${version}`}</p>

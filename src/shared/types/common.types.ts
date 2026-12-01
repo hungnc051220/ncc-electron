@@ -1,4 +1,5 @@
 import { QrDialogData } from "./order.types";
+import type { VnpaySposPaymentType } from "./vnpaySpos.types";
 
 export interface MachineSerialProps {
   shortName: string;
@@ -52,7 +53,24 @@ export interface BackgroundProps {
 
 export type AppTheme = "light" | "dark";
 
+/** Màn hình phụ hướng về khách khi chờ thanh toán VNPay SmartPOS (cùng kênh `qr:open`). */
+export interface SmartPosCustomerDisplayData {
+  kind: "smartpos";
+  orderId: number;
+  amount: number;
+  paymentType: VnpaySposPaymentType | null;
+  filmName: string;
+  seats: string;
+  projectDate: string;
+  projectTime: string;
+}
+
 export interface QrState {
   isOpen: boolean;
-  data?: QrDialogData;
+  data?: QrDialogData | SmartPosCustomerDisplayData;
 }
+
+export const isSmartPosCustomerDisplayData = (
+  data: QrState["data"]
+): data is SmartPosCustomerDisplayData =>
+  !!data && (data as SmartPosCustomerDisplayData).kind === "smartpos";

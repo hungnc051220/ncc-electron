@@ -1,6 +1,8 @@
 import { usePermissionStore } from "@renderer/store/permission.store";
 import { usePrinterStore } from "@renderer/store/printer.store";
 import { useSettingPosStore } from "@renderer/store/settingPos.store";
+import { queryClient } from "@renderer/lib/queryClient";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App, ConfigProvider } from "antd";
 import type { ReactNode } from "react";
@@ -12,9 +14,11 @@ import SettingPrinter from "./SettingPrinter";
 
 const renderWithProviders = (ui: ReactNode) =>
   render(
-    <ConfigProvider theme={{ token: { motion: false } }}>
-      <App>{ui}</App>
-    </ConfigProvider>
+    <QueryClientProvider client={queryClient}>
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <App>{ui}</App>
+      </ConfigProvider>
+    </QueryClientProvider>
   );
 
 const grant = (permissionKey: string, actions: Record<string, boolean>) => {
