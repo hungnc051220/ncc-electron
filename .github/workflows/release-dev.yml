@@ -1,0 +1,186 @@
+name: Release Desktop App (DEV)
+
+# Bản cài DEV cho nhóm kiểm thử: mỗi lần push/merge vào `develop` tạo một pre-release mới.
+# - Version `<package.json>-dev.<run_number>` (semver pre-release), tag `v<version>`, GitHub pre-release
+#   (không phải "Latest"): máy cài bản chính thức (kênh `latest`, không nhận pre-release) không bao giờ nhận bản DEV.
+# - Kênh cập nhật `dev` (`dev.yml`): bản DEV chỉ cập nhật lên bản DEV mới hơn.
+# - Định danh riêng (appId, tên app, thư mục dữ liệu, file cài): cài song song với bản chính thức trên cùng máy,
+#   không ghi đè bản chính thức và không dùng chung cấu hình/đăng nhập.
+# - Giao diện có nhãn "DEV" ở góc trên bên trái (APP_RELEASE_CHANNEL=dev lúc build).
+# Luồng phát hành chính thức (`main`, release.yml) giữ nguyên.
+
+on:
+  push:
+    branches:
+      - develop
+    paths-ignore:
+      - "src/main/update-policy.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-dev-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  DEV_APP_ID: com.hungnc.app.dev
+  DEV_PRODUCT_NAME: "Hệ thống quản lý Rạp Chiếu Phim Quốc Gia (DEV)"
+  DEV_PACKAGE_NAME: ncc-system-dev
+
+jobs:
+  prepare-release:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      channel: ${{ steps.meta.outputs.channel }}
+      release_name: ${{ steps.meta.outputs.release_name }}
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Compute release metadata
+        id: meta
+        shell: bash
+        run: |
+          base_version=$(node -p "require('./package.json').version")
+          channel="dev"
+          version="${base_version}-dev.${GITHUB_RUN_NUMBER}"
+
+          if git ls-remote --exit-code --tags origin "refs/tags/v${version}" > /dev/null; then
+            echo "Tag v${version} already exists on origin." >&2
+            exit 1
+          fi
+
+          {
+            echo "version=${version}"
+            echo "tag=v${version}"
+            echo "channel=${channel}"
+            echo "release_name=Desktop DEV ${version}"
+          } >> "$GITHUB_OUTPUT"
+          echo "DEV release ${version} (channel ${channel})" >> "$GITHUB_STEP_SUMMARY"
+
+  build-windows:
+    needs: prepare-release
+    runs-on: windows-2025
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn --frozen-lockfile
+
+      - name: Build Windows app
+        shell: pwsh
+        env:
+          APP_RELEASE_CHANNEL: ${{ needs.prepare-release.outputs.channel }}
+          APP_ENABLE_DEVTOOLS: "true"
+        run: |
+          yarn build
+          npx electron-builder --win --publish never `
+            --config.appId=$env:DEV_APP_ID `
+            --config.productName="$env:DEV_PRODUCT_NAME" `
+            --config.win.executableName=$env:DEV_PACKAGE_NAME `
+            --config.extraMetadata.name=$env:DEV_PACKAGE_NAME `
+            --config.extraMetadata.productName="$env:DEV_PRODUCT_NAME" `
+            --config.extraMetadata.version=${{ needs.prepare-release.outputs.version }} `
+            --config.extraMetadata.releaseChannel=${{ needs.prepare-release.outputs.channel }} `
+            --config.publish.channel=${{ needs.prepare-release.outputs.channel }}
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-dev-release
+          if-no-files-found: error
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+            dist/*.yml
+
+  build-linux:
+    needs: prepare-release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn --frozen-lockfile
+
+      - name: Build Linux AppImage and DEB
+        env:
+          APP_RELEASE_CHANNEL: ${{ needs.prepare-release.outputs.channel }}
+          APP_ENABLE_DEVTOOLS: "true"
+        run: |
+          yarn build
+          npx electron-builder --linux AppImage deb --publish never \
+            --config.appId="$DEV_APP_ID" \
+            --config.productName="$DEV_PRODUCT_NAME" \
+            --config.extraMetadata.name="$DEV_PACKAGE_NAME" \
+            --config.extraMetadata.productName="$DEV_PRODUCT_NAME" \
+            --config.extraMetadata.version=${{ needs.prepare-release.outputs.version }} \
+            --config.extraMetadata.releaseChannel=${{ needs.prepare-release.outputs.channel }} \
+            --config.publish.channel=${{ needs.prepare-release.outputs.channel }}
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-dev-release
+          if-no-files-found: error
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.blockmap
+            dist/*.yml
+
+  publish-release:
+    needs:
+      - prepare-release
+      - build-windows
+      - build-linux
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish GitHub pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare-release.outputs.tag }}
+          name: ${{ needs.prepare-release.outputs.release_name }}
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: "false"
+          generate_release_notes: true
+          files: |
+            dist/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

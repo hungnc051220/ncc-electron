@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Link, Outlet } from "react-router";
 import logo from "../assets/images/logo-text.png";
 import NavActions from "@renderer/components/NavActions";
+import DevBuildBadge from "@renderer/components/DevBuildBadge";
 import SmartPosPaymentNotifications from "@renderer/features/vnpaySpos/SmartPosPaymentNotifications";
 
 const { Content } = Layout;
@@ -20,9 +21,12 @@ const DashboardLayout: React.FC = () => {
   return (
     <Layout className="h-screen">
       <header className="sticky top-0 z-50 flex h-12 w-full items-center gap-10 border-b border-transparent bg-white/80 px-4 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/58 dark:shadow-[0_14px_40px_-28px_rgba(0,0,0,0.9)]">
-        <Link to="/">
-          <img src={logo} alt="logo" className="h-8 w-auto object-contain" />
-        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link to="/">
+            <img src={logo} alt="logo" className="h-8 w-auto object-contain" />
+          </Link>
+          <DevBuildBadge />
+        </div>
         <NavItems />
         <NavActions />
       </header>

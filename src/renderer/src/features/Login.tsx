@@ -23,6 +23,7 @@ import logo from "../assets/images/logo-3d.png";
 import { useLogin } from "../hooks/useLogin";
 import { useAuthStore } from "../store/auth.store";
 import QuitApp from "@renderer/components/QuitApp";
+import DevBuildBadge from "@renderer/components/DevBuildBadge";
 
 type LoginForm = {
   username: string;
@@ -97,6 +98,7 @@ export default function Login() {
         <div className="absolute inset-0 bg-slate-950/62" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_18%,rgba(70,79,180,0.34),transparent_34%),radial-gradient(circle_at_82%_78%,rgba(14,165,233,0.2),transparent_30%)]" />
       </div>
+      <DevBuildBadge className="absolute top-5 left-4 z-99 px-2.5 py-1 text-sm" />
       <div className="absolute top-3 right-4 z-99 flex items-center gap-0.5 rounded-xl border border-white/15 bg-slate-950/35 p-1 text-sm text-white shadow-[0_16px_45px_-20px_rgba(2,6,23,0.9)] backdrop-blur-xl">
         <LoginSettingsPopup
           showLabel

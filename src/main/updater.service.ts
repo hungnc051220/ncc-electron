@@ -17,8 +17,11 @@ import {
 } from "./update-error";
 
 const appReleaseChannel = process.env.APP_RELEASE_CHANNEL ?? "latest";
-const defaultUpdatePolicyUrl =
-  "https://raw.githubusercontent.com/hungnc051220/ncc-electron/main/src/main/update-policy.json";
+// Bản DEV (build từ `develop`, kênh `dev`) đọc policy của nhánh `develop`: bật/tắt/ép cập nhật bản DEV không ảnh
+// hưởng bản chính thức và ngược lại.
+const defaultUpdatePolicyUrl = `https://raw.githubusercontent.com/hungnc051220/ncc-electron/${
+  appReleaseChannel === "dev" ? "develop" : "main"
+}/src/main/update-policy.json`;
 const updatePolicyUrl = process.env.APP_UPDATE_POLICY_URL || defaultUpdatePolicyUrl;
 
 let latestPolicy: UpdatePolicy | null = null;
