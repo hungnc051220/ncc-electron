@@ -144,9 +144,7 @@ const SmartPosMethodDialog = ({
               className={`flex cursor-pointer items-center gap-3 rounded-[10px] border-[1.5px] bg-white px-4 py-3.5 text-left transition-colors disabled:cursor-not-allowed dark:bg-[#141414] ${
                 selected
                   ? "border-primary bg-[#eef0fa]! shadow-[0_0_0_2px_rgba(70,79,180,0.18)] dark:bg-primary/20!"
-                  : method
-                    ? "border-gray-300 dark:border-white/20"
-                    : "border-[#faad14] dark:border-[#d89614]"
+                  : "border-gray-300 dark:border-white/20"
               }`}
             >
               <Icon size={26} className="shrink-0 text-indigo-600 dark:text-indigo-300" />

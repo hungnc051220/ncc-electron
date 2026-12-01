@@ -1491,7 +1491,8 @@ const PlanScreeningPage = () => {
         {isCustomerMode && (
           <p
             data-testid="customer-screen-credit"
-            className="pointer-events-none absolute right-6 bottom-4 z-10 m-0 text-xs text-slate-400 dark:text-slate-500"
+            // Trên mọi lớp của màn hình khách (sơ đồ ghế, QR, SmartPOS: `z-1000`).
+            className="pointer-events-none fixed right-6 bottom-4 z-1100 m-0 text-xs text-slate-400 dark:text-slate-500"
           >
             Phát triển bởi Nguyễn Cảnh Hưng
           </p>

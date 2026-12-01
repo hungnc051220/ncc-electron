@@ -106,29 +106,37 @@ const statusButtons: { state: PaymentState; label: string; request?: string; ton
 const panelHtml = () => `<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><title>Bảng thử SmartPOS</title>
 <style>
+  :root { color-scheme: light; --bg: #f5f6fa; --card: #fff; --line: #e2e4ee; --input: #d0d3e2;
+    --text: #1f2333; --muted: #6b7280; --accent: #464fb4; --note: #b45309; --log: #374151;
+    --btn: #fff; }
+  body.dark { color-scheme: dark; --bg: #0f1117; --card: #1a1d27; --line: #2c3040;
+    --input: #3a3f52; --text: #e6e8f0; --muted: #9aa1b5; --accent: #8f97f0; --note: #f0b45a;
+    --log: #c3c8d8; --btn: #222634; }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 12px; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; color: #1f2333;
-    background: #f5f6fa; }
+  body { margin: 0; padding: 12px; font: 13px/1.4 "Segoe UI", system-ui, sans-serif;
+    color: var(--text); background: var(--bg); }
   h1 { font-size: 15px; margin: 0 0 2px; }
-  .sub { color: #6b7280; font-size: 11.5px; margin-bottom: 10px; }
-  section { background: #fff; border: 1px solid #e2e4ee; border-radius: 10px; padding: 10px;
-    margin-bottom: 10px; }
-  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #464fb4;
+  .sub { color: var(--muted); font-size: 11.5px; margin-bottom: 10px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px; margin-bottom: 10px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--accent);
     margin: 0 0 8px; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  button { font: inherit; padding: 7px 8px; border-radius: 7px; border: 1px solid #d0d3e2;
-    background: #fff; cursor: pointer; text-align: left; }
-  button:hover { border-color: #464fb4; }
+  button { font: inherit; color: inherit; padding: 7px 8px; border-radius: 7px;
+    border: 1px solid var(--input); background: var(--btn); cursor: pointer; text-align: left; }
+  button:hover { border-color: var(--accent); }
   button.info { border-left: 4px solid #1677ff; }
   button.success { border-left: 4px solid #52c41a; }
   button.error { border-left: 4px solid #ff4d4f; }
   button.warning { border-left: 4px solid #faad14; }
-  select { width: 100%; font: inherit; padding: 6px; border-radius: 7px; border: 1px solid #d0d3e2; }
+  select { width: 100%; font: inherit; color: inherit; padding: 6px; border-radius: 7px;
+    border: 1px solid var(--input); background: var(--btn); }
   label.check { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
   .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
+  .kv span { color: var(--muted); }
   .kv b { font-weight: 600; }
-  #note { min-height: 18px; color: #b45309; font-size: 12px; margin-top: 6px; }
-  #log { font: 11px/1.45 Consolas, monospace; color: #374151; max-height: 150px; overflow: auto;
+  #note { min-height: 18px; color: var(--note); font-size: 12px; margin-top: 6px; }
+  #log { font: 11px/1.45 Consolas, monospace; color: var(--log); max-height: 150px; overflow: auto;
     white-space: pre; }
   .row { display: flex; gap: 6px; }
   .row button { flex: 1; text-align: center; }
@@ -231,6 +239,9 @@ const panelHtml = () => `<!doctype html>
       document.getElementById(key).textContent = s[key];
     }
     document.getElementById("log").textContent = s.log;
+    // Theo theme của app (ô "Giao diện tối" hoặc nút sáng/tối trên thanh trên).
+    document.body.classList.toggle("dark", s.dark);
+    document.getElementById("dark").checked = s.dark;
   };
 </script>
 </body></html>`;
@@ -475,7 +486,11 @@ test("Bảng thử SmartPOS (thử tay)", async ({}, testInfo) => {
       paymentState?: string;
       request?: { paymentType?: string } | null;
     };
+    const dark = await page
+      .evaluate(() => document.documentElement.classList.contains("dark"))
+      .catch(() => false);
     const snapshot = {
+      dark,
       orderId: state.createdOrders ? `#${state.orderId}` : "—",
       paymentState: state.createdOrders ? (status?.paymentState ?? "—") : "—",
       paymentType: state.createdOrders
