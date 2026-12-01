@@ -191,6 +191,7 @@ const panelHtml = () => `<!doctype html>
     <option value="legacy">Backend cũ (404)</option>
   </select>
   <label class="check"><input type="checkbox" id="admin"> Quyền quản trị (sửa liên kết ở Cài đặt)</label>
+  <label class="check"><input type="checkbox" id="dark"> Giao diện tối</label>
 </section>
 
 <section>
@@ -217,7 +218,7 @@ const panelHtml = () => `<!doctype html>
     const button = event.target.closest("button[data-action]");
     if (button) call(button.dataset.action, button.dataset.value);
   });
-  for (const id of ["socket", "offline", "printFail", "admin"]) {
+  for (const id of ["socket", "offline", "printFail", "admin", "dark"]) {
     document.getElementById(id).addEventListener("change", (event) =>
       call(id, String(event.target.checked))
     );
@@ -419,6 +420,16 @@ test("Bảng thử SmartPOS (thử tay)", async ({}, testInfo) => {
       case "admin":
         state.terminals = value === "true" ? terminalsFixture() : "forbidden";
         await go("current");
+        return "";
+      case "dark":
+        // Như nút sáng/tối trên thanh trên: main lưu và gửi cho cửa sổ chính + màn hình khách.
+        await page.evaluate(
+          (theme) =>
+            (
+              window as unknown as { api: { sendThemeUpdate: (next: string) => void } }
+            ).api.sendThemeUpdate(theme),
+          value === "true" ? "dark" : "light"
+        );
         return "";
       case "go":
         await go(value === "settings" ? "settings" : "screening");
