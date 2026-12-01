@@ -29,16 +29,49 @@
   --text: rgba(0, 0, 0, 0.88);
   --text-2: rgba(0, 0, 0, 0.65);
   --text-3: rgba(0, 0, 0, 0.45);
+  --text-4: rgba(0, 0, 0, 0.25);
   --border: #d9d9d9;
-  --border-2: #e5e7eb;
-  /* semantics */
-  --blue: #1677ff; --blue-bg: #e6f4ff; --blue-bd: #91caff; --blue-tx: #0958d9;
-  --green: #389e0d; --green-bg: #f6ffed; --green-bd: #b7eb8f; --green-tx: #237804;
-  --red: #f5222d; --red-bg: #fff1f0; --red-bd: #ffa39e; --red-tx: #cf1322;
-  --amber: #d46b08; --amber-bg: #fff7e6; --amber-bd: #ffd591; --amber-tx: #ad4e00;
-  --purple: #722ed1; --purple-bg: #f9f0ff; --purple-bd: #d3adf7; --purple-tx: #531dab;
-  --slate: #475569; --slate-bg: #f1f5f9; --slate-bd: #cbd5e1; --slate-tx: #334155;
-  --gray: #8c8c8c; --gray-bg: #fafafa; --gray-bd: #d9d9d9; --gray-tx: #434343;
+  --border-2: #f0f0f0;
+  --surface: #fff;        /* colorBgContainer */
+  --elevated: #fff;       /* colorBgElevated: Modal, message, notification */
+  --fill: rgba(0, 0, 0, .04);
+  --fill-alter: #f5f5f5;  /* "goku" card */
+  --app-bg: #fff;
+  --shadow: 0 6px 16px rgba(0, 0, 0, .08), 0 3px 6px -4px rgba(0, 0, 0, .12), 0 9px 28px 8px rgba(0, 0, 0, .05);
+  /* Semantic colors = antd 6 seed (colorSuccess/Info/Warning/Error) và palette *Bg / *Border của nó.
+     *-ic: icon; *-tx: tiêu đề (bậc 7-8 của palette để đủ tương phản trên nền pastel). */
+  --success-ic: #52c41a; --success-bg: #f6ffed; --success-bd: #b7eb8f; --success-tx: #237804;
+  --info-ic: #1677ff;    --info-bg: #e6f4ff;    --info-bd: #91caff;    --info-tx: #0958d9;
+  --warning-ic: #faad14; --warning-bg: #fffbe6; --warning-bd: #ffe58f; --warning-tx: #ad6800;
+  --error-ic: #ff4d4f;   --error-bg: #fff2f0;   --error-bd: #ffccc7;   --error-tx: #cf1322;
+  --neutral-ic: rgba(0, 0, 0, .45); --neutral-bg: #fafafa; --neutral-bd: #d9d9d9; --neutral-tx: rgba(0, 0, 0, .88);
+  /* Tag preset purple (chip mã đơn như QrCodeDialog), không dùng cho trạng thái */
+  --purple-bg: #f9f0ff; --purple-bd: #d3adf7; --purple-tx: #531dab;
+}
+/* Dark = antd darkAlgorithm + AntdProvider (colorBgContainer #141414, nền app #000). */
+body.dark {
+  --primary-bg: rgba(70, 79, 180, .22);
+  --goku: #1d1d1d;
+  --trunks: rgba(255, 255, 255, .65);
+  --whis: #7b8cff;
+  --text: rgba(255, 255, 255, .85);
+  --text-2: rgba(255, 255, 255, .65);
+  --text-3: rgba(255, 255, 255, .45);
+  --text-4: rgba(255, 255, 255, .25);
+  --border: #424242;
+  --border-2: #303030;
+  --surface: #141414;
+  --elevated: #1f1f1f;
+  --fill: rgba(255, 255, 255, .08);
+  --fill-alter: #1d1d1d;
+  --app-bg: #000;
+  --shadow: 0 6px 16px rgba(0, 0, 0, .48), 0 3px 6px -4px rgba(0, 0, 0, .6), 0 9px 28px 8px rgba(0, 0, 0, .3);
+  --success-ic: #49aa19; --success-bg: #162312; --success-bd: #274916; --success-tx: #6abe39;
+  --info-ic: #1668dc;    --info-bg: #111a2c;    --info-bd: #15325b;    --info-tx: #3c89e8;
+  --warning-ic: #d89614; --warning-bg: #2b2111; --warning-bd: #594214; --warning-tx: #e8b339;
+  --error-ic: #dc4446;   --error-bg: #2c1618;   --error-bd: #5b2526;   --error-tx: #e86e6b;
+  --neutral-ic: rgba(255, 255, 255, .45); --neutral-bg: rgba(255, 255, 255, .04); --neutral-bd: #424242; --neutral-tx: rgba(255, 255, 255, .85);
+  --purple-bg: #1a1325; --purple-bd: #301c4d; --purple-tx: #ab7ae0;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -87,11 +120,12 @@ button { font-family: inherit; }
 body.bare #switcher { display: none; }
 body.bare #viewport { padding: 0; overflow: hidden; }
 body.bare #frame { box-shadow: none; }
+body.dark #frame { background: #000; color: var(--text); }
 
 /* ---------- antd-like primitives ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 15px;
-  font-size: 14px; border-radius: 6px; border: 1px solid var(--border); background: #fff; color: var(--text);
+  font-size: 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
   cursor: pointer; white-space: nowrap; transition: all .2s; box-shadow: 0 2px 0 rgba(0, 0, 0, .02);
 }
 .btn:hover:not([disabled]) { color: var(--primary-hover); border-color: var(--primary-hover); }
@@ -102,7 +136,8 @@ body.bare #frame { box-shadow: none; }
 .btn.danger { color: #ff4d4f; border-color: #ff4d4f; }
 .btn.danger:hover:not([disabled]) { color: #ff7875; border-color: #ff7875; }
 .btn.danger.primary { background: #ff4d4f; color: #fff; }
-.btn[disabled] { cursor: not-allowed; color: rgba(0, 0, 0, .25); background: rgba(0, 0, 0, .04); border-color: var(--border); box-shadow: none; }
+.btn[disabled] { cursor: not-allowed; color: var(--text-4); background: var(--fill); border-color: var(--border); box-shadow: none; }
+.btn.sm { height: 24px; padding: 0 7px; font-size: 14px; border-radius: 4px; }
 .btn.loading { opacity: .65; cursor: default; }
 .btn svg { width: 18px; height: 18px; flex: none; }
 .spin { animation: spin 1s linear infinite; }
@@ -112,36 +147,38 @@ body.bare #frame { box-shadow: none; }
 
 .tag {
   display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; font-size: 12px; line-height: 20px;
-  border-radius: 4px; border: 1px solid var(--gray-bd); background: var(--gray-bg); color: var(--gray-tx); white-space: nowrap;
+  border-radius: 4px; border: 1px solid var(--neutral-bd); background: var(--neutral-bg); color: var(--neutral-tx); white-space: nowrap;
 }
 .tag.filled { border-color: transparent; }
 .tag svg { width: 13px; height: 13px; }
-.tag.blue { background: var(--blue-bg); border-color: var(--blue-bd); color: var(--blue-tx); }
-.tag.green { background: var(--green-bg); border-color: var(--green-bd); color: var(--green-tx); }
-.tag.red { background: var(--red-bg); border-color: var(--red-bd); color: var(--red-tx); }
-.tag.amber { background: var(--amber-bg); border-color: var(--amber-bd); color: var(--amber-tx); }
+/* antd Tag preset status: success / processing(info) / warning / error / default(neutral) */
+.tag.green { background: var(--success-bg); border-color: var(--success-bd); color: var(--success-tx); }
+.tag.blue { background: var(--info-bg); border-color: var(--info-bd); color: var(--info-tx); }
+.tag.amber { background: var(--warning-bg); border-color: var(--warning-bd); color: var(--warning-tx); }
+.tag.red { background: var(--error-bg); border-color: var(--error-bd); color: var(--error-tx); }
 .tag.purple { background: var(--purple-bg); border-color: var(--purple-bd); color: var(--purple-tx); }
-.tag.slate { background: var(--slate-bg); border-color: var(--slate-bd); color: var(--slate-tx); }
 .tag.b { font-weight: 600; }
 
+/* antd Alert (showIcon, có description) */
 .alert { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border-radius: 8px; border: 1px solid; font-size: 14px; }
-.alert svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+.alert > svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
 .alert .t { font-weight: 600; }
 .alert .d { color: var(--text-2); font-size: 13px; }
-.alert.info { background: var(--blue-bg); border-color: var(--blue-bd); } .alert.info svg { color: var(--blue); }
-.alert.warning { background: #fffbe6; border-color: #ffe58f; } .alert.warning svg { color: #faad14; }
-.alert.error { background: var(--red-bg); border-color: var(--red-bd); } .alert.error svg { color: #ff4d4f; }
+.alert.success { background: var(--success-bg); border-color: var(--success-bd); } .alert.success > svg { color: var(--success-ic); } .alert.success .t { color: var(--success-tx); }
+.alert.info { background: var(--info-bg); border-color: var(--info-bd); } .alert.info > svg { color: var(--info-ic); } .alert.info .t { color: var(--info-tx); }
+.alert.warning { background: var(--warning-bg); border-color: var(--warning-bd); } .alert.warning > svg { color: var(--warning-ic); } .alert.warning .t { color: var(--warning-tx); }
+.alert.error { background: var(--error-bg); border-color: var(--error-bd); } .alert.error > svg { color: var(--error-ic); } .alert.error .t { color: var(--error-tx); }
 
 .checkbox { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; line-height: 22px; white-space: nowrap; }
 .checkbox .box {
-  width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--border); background: #fff; position: relative; flex: none;
+  width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--border); background: var(--surface); position: relative; flex: none;
 }
 .checkbox.checked .box { background: var(--primary); border-color: var(--primary); }
 .checkbox.checked .box::after {
   content: ""; position: absolute; left: 4.5px; top: 1.5px; width: 5px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
-.checkbox.disabled { color: rgba(0, 0, 0, .25); cursor: not-allowed; }
-.checkbox.disabled .box { background: rgba(0, 0, 0, .04); border-color: var(--border); }
+.checkbox.disabled { color: var(--text-4); cursor: not-allowed; }
+.checkbox.disabled .box { background: var(--fill); border-color: var(--border); }
 
 .tooltip {
   position: absolute; z-index: 30; background: rgba(0, 0, 0, .85); color: #fff; font-size: 13px; line-height: 1.45;
@@ -155,8 +192,8 @@ body.bare #frame { box-shadow: none; }
 .modal-pos { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 11; pointer-events: none; }
 .modal-pos.top { z-index: 21; }
 .modal {
-  pointer-events: auto; background: #fff; border-radius: 8px; padding: 20px 24px; width: 880px; position: relative;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, .08), 0 3px 6px -4px rgba(0, 0, 0, .12), 0 9px 28px 8px rgba(0, 0, 0, .05);
+  pointer-events: auto; background: var(--elevated); color: var(--text); border-radius: 8px; padding: 20px 24px; width: 880px; position: relative;
+  box-shadow: var(--shadow);
 }
 .modal-title { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; line-height: 1.5; margin-bottom: 8px; padding-right: 32px; }
 .modal-close { position: absolute; top: 17px; right: 17px; width: 22px; height: 22px; color: var(--text-3); border: 0; background: none; cursor: pointer; padding: 0; }
@@ -176,51 +213,49 @@ body.bare #frame { box-shadow: none; }
 .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; padding-top: 8px; align-items: stretch; }
 .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .card-goku { background: var(--goku); border-radius: 12px; padding: 16px; }
-.sec-title { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 0 0 12px; color: #000; }
+.sec-title { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 0 0 12px; color: var(--text); }
 .sec-title svg { width: 18px; height: 18px; color: var(--primary); }
 .info-row { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; font-size: 14px; margin-top: 6px; }
 .info-row:first-of-type { margin-top: 0; }
 .info-row .l { color: var(--trunks); }
-.info-row .v { font-weight: 600; color: #000; }
+.info-row .v { font-weight: 600; color: var(--text); }
 .pay-card { border: 1px solid var(--border-2); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
 .pay-card .inner { padding: 16px 16px 12px; }
 .money-row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; margin-top: 8px; }
 .money-row .l { color: var(--trunks); }
 .money-row .v { font-weight: 600; }
 .total-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-top: 1px solid rgba(70, 79, 180, .15); background: rgba(70, 79, 180, .05); }
-.total-row .l { font-weight: 600; color: #000; }
+.total-row .l { font-weight: 600; color: var(--text); }
+body.dark .total-row .v { color: #8f97e6; }
 .total-row .v { font-size: 30px; font-weight: 700; color: var(--primary); line-height: 1.15; }
 
+/* Hộp trạng thái thanh toán: một tông semantic cho nền pastel + viền + icon + tiêu đề; mô tả giữ màu chữ phụ
+   (colorTextSecondary) để luôn đủ tương phản. tone: success | info | warning | error | neutral. */
 .status {
   display: flex; align-items: flex-start; gap: 12px; border-radius: 12px; padding: 12px 16px; border: 1px solid;
+  background: var(--tone-bg); border-color: var(--tone-bd);
 }
-.status .ic { width: 34px; height: 34px; flex: none; }
-.status .ic svg { width: 34px; height: 34px; }
-.status .tt { font-weight: 600; font-size: 15px; }
-.status .ds { font-size: 13px; color: var(--trunks); margin-top: 1px; }
+.status .ic { width: 28px; height: 28px; flex: none; color: var(--tone-ic); margin-top: 1px; }
+.status .ic svg { width: 28px; height: 28px; }
+.status .tt { font-weight: 600; font-size: 15px; color: var(--tone-tx); }
+.status .ds { font-size: 13px; color: var(--text-2); margin-top: 1px; }
 .status .tm { margin-left: auto; text-align: right; flex: none; }
 .status .tm .k { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
-.status .tm .t { background: #fff; border-radius: 8px; padding: 2px 10px; font-size: 18px; font-weight: 700; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); display: inline-block; }
+.status .tm .t { background: var(--surface); border: 1px solid var(--tone-bd); color: var(--tone-tx); border-radius: 8px; padding: 1px 10px; font-size: 18px; font-weight: 700; display: inline-block; }
 .status ol { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--text); }
 .status ol li { margin: 2px 0; }
-.st-blue { background: var(--blue-bg); border-color: var(--blue-bd); } .st-blue .ic, .st-blue .tt { color: var(--blue-tx); } .st-blue .tm .t { color: var(--blue-tx); }
-.st-green { background: var(--green-bg); border-color: var(--green-bd); } .st-green .ic, .st-green .tt { color: var(--green-tx); }
-.st-red { background: var(--red-bg); border-color: var(--red-bd); } .st-red .ic, .st-red .tt { color: var(--red-tx); }
-.st-amber { background: var(--amber-bg); border-color: var(--amber-bd); } .st-amber .ic, .st-amber .tt { color: var(--amber-tx); } .st-amber .tm .t { color: var(--amber-tx); }
-.st-purple { background: var(--purple-bg); border-color: var(--purple-bd); } .st-purple .ic, .st-purple .tt { color: var(--purple-tx); }
-.st-slate { background: var(--slate-bg); border-color: var(--slate-bd); } .st-slate .ic, .st-slate .tt { color: var(--slate-tx); }
-.st-gray { background: var(--gray-bg); border-color: var(--gray-bd); } .st-gray .ic, .st-gray .tt { color: var(--gray-tx); }
-.st-stale { opacity: .6; filter: grayscale(.6); }
+.st-success { --tone-bg: var(--success-bg); --tone-bd: var(--success-bd); --tone-ic: var(--success-ic); --tone-tx: var(--success-tx); }
+.st-info { --tone-bg: var(--info-bg); --tone-bd: var(--info-bd); --tone-ic: var(--info-ic); --tone-tx: var(--info-tx); }
+.st-warning { --tone-bg: var(--warning-bg); --tone-bd: var(--warning-bd); --tone-ic: var(--warning-ic); --tone-tx: var(--warning-tx); }
+.st-error { --tone-bg: var(--error-bg); --tone-bd: var(--error-bd); --tone-ic: var(--error-ic); --tone-tx: var(--error-tx); }
+.st-neutral { --tone-bg: var(--neutral-bg); --tone-bd: var(--neutral-bd); --tone-ic: var(--neutral-ic); --tone-tx: var(--neutral-tx); }
+/* Trạng thái gần nhất khi mất kết nối: giữ tông nhưng mờ đi, không đổi nghĩa. */
+.st-stale { opacity: .55; }
 
-.banner {
-  display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; margin: 6px 0 4px;
-  background: #334155; color: #fff;
-}
-.banner svg { width: 22px; height: 22px; flex: none; }
-.banner .t { font-weight: 600; }
-.banner .d { font-size: 13px; color: #cbd5e1; }
-.banner .r { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; color: #e2e8f0; white-space: nowrap; }
-.banner .r svg { width: 16px; height: 16px; }
+/* Mất kết nối = antd Alert warning (banner trên đầu modal), không đỏ. */
+.alert.banner { align-items: center; margin: 6px 0 4px; }
+.alert.banner .r { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--warning-tx); white-space: nowrap; }
+.alert.banner .r svg { width: 16px; height: 16px; }
 
 aside.spos { display: flex; flex-direction: column; align-items: center; border: 1px solid var(--border-2); border-radius: 12px; padding: 16px; }
 .brand { display: inline-flex; align-items: center; gap: 8px; height: 28px; }
@@ -256,41 +291,51 @@ aside.spos { display: flex; flex-direction: column; align-items: center; border:
 .actions { margin-top: auto; padding-top: 14px; width: 100%; display: flex; flex-direction: column; gap: 8px; }
 .actions .hint { font-size: 12px; color: var(--text-3); text-align: center; }
 
-/* ---------- Notification (antd notification) ---------- */
+/* ---------- Toast = antd 6.7 App.useApp() (useAntdApp), không provider/thư viện riêng ----------
+   message: giữa trên (top 8px), padding 9px 12px, icon 16px theo type, 3s, không nút đóng.
+   notification: góc phải trên (24px), rộng 384px, padding 16px 24px, icon 24px theo type, tiêu đề 16px thường,
+   mô tả colorText, nút đóng 22px, actions canh phải; duration mặc định 4.5s (0 = giữ tới khi đóng). */
+.msg-holder { position: absolute; top: 8px; left: 0; right: 0; z-index: 45; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.msg { display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 8px; background: var(--elevated); color: var(--text); box-shadow: var(--shadow); font-size: 14px; line-height: 1.5715; animation: msgIn .3s ease-out; }
+.msg svg { width: 16px; height: 16px; flex: none; }
+.msg.success svg { color: var(--success-ic); } .msg.info svg, .msg.loading svg { color: var(--info-ic); }
+.msg.warning svg { color: var(--warning-ic); } .msg.error svg { color: var(--error-ic); }
+@keyframes msgIn { from { opacity: 0; transform: translateY(-100%); } to { opacity: 1; transform: none; } }
+.notif-stack { position: absolute; top: 24px; right: 24px; z-index: 40; display: flex; flex-direction: column; gap: 16px; }
 .notif {
-  position: absolute; top: 24px; right: 24px; width: 384px; z-index: 40; background: #fff; border-radius: 8px; padding: 18px 20px 16px;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, .08), 0 3px 6px -4px rgba(0, 0, 0, .12), 0 9px 28px 8px rgba(0, 0, 0, .05);
-  display: flex; gap: 12px;
+  position: relative; width: 384px; background: var(--elevated); color: var(--text); border-radius: 8px; padding: 16px 24px;
+  box-shadow: var(--shadow); display: flex; align-items: flex-start; gap: 12px; animation: notifIn .24s ease-out;
 }
-.notif .ic { width: 24px; height: 24px; flex: none; color: #52c41a; }
-.notif .t { font-weight: 600; font-size: 16px; margin-bottom: 4px; }
-.notif .d { font-size: 14px; color: var(--text-2); }
-.notif .x { margin-left: auto; color: var(--text-3); width: 16px; height: 16px; flex: none; }
+@keyframes notifIn { from { opacity: 0; transform: translateX(64px); } to { opacity: 1; transform: none; } }
+.notif > .ic { width: 24px; height: 24px; flex: none; }
+.notif.success > .ic { color: var(--success-ic); } .notif.info > .ic { color: var(--info-ic); }
+.notif.warning > .ic { color: var(--warning-ic); } .notif.error > .ic { color: var(--error-ic); }
+.notif .sec { display: flex; flex-direction: column; gap: 8px; flex: auto; min-width: 0; }
+.notif .t { font-size: 16px; line-height: 1.5; color: var(--text); padding-right: 24px; }
+.notif .d { font-size: 14px; color: var(--text); }
+.notif .d .sub { display: block; color: var(--text-3); font-size: 13px; margin-top: 2px; }
+.notif .x { position: absolute; top: 16px; right: 24px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; color: var(--text-3); border-radius: 4px; }
+.notif .x svg { width: 16px; height: 16px; }
+.notif .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 
 
 /* SmartPOS method picker (antd Segmented-like) */
 .tooltip.tip-right::after { left: auto; right: 40px; }
 .inve.disabled { background: rgba(0, 0, 0, .06); color: rgba(0, 0, 0, .25); cursor: not-allowed; }
 .inve.disabled svg path { fill: rgba(0, 0, 0, .25); }
-.ftile { border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 12px; padding: 9px 14px; min-width: 0; }
-.ftile .k { font-size: 12px; color: var(--text-3); margin-bottom: 2px; }
-.ftile .v { font-weight: 600; font-size: 15px; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lock-note { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: var(--text-3); }
-.lock-note svg { width: 14px; height: 14px; flex: none; }
 .fitem { margin-bottom: 16px; }
 .flabel { margin-bottom: 6px; font-size: 14px; }
 .flabel .req { color: #ff4d4f; margin-right: 4px; }
 .fhelp { font-size: 12px; color: var(--text-3); margin-top: 4px; }
-.inp { height: 32px; border: 1px solid var(--border); border-radius: 6px; padding: 0 11px; display: flex; align-items: center; justify-content: space-between; background: #fff; font-size: 14px; }
-.inp .ph { color: rgba(0, 0, 0, .3); }
+.inp { height: 32px; border: 1px solid var(--border); border-radius: 6px; padding: 0 11px; display: flex; align-items: center; justify-content: space-between; background: var(--surface); color: var(--text); font-size: 14px; }
+.inp .ph { color: var(--text-4); }
+.inp.ro { background: var(--surface); }
+.inp.dis { background: var(--fill); color: var(--text-4); }
 .inp .chev { width: 14px; height: 14px; color: var(--text-3); }
 .switch { width: 44px; height: 22px; border-radius: 11px; background: rgba(0, 0, 0, .25); position: relative; display: inline-block; }
 .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0, 35, 11, .2); }
 .switch.on { background: var(--primary); } .switch.on::after { left: 24px; }
-.notif-stack { position: absolute; top: 24px; right: 24px; z-index: 40; display: flex; flex-direction: column; gap: 16px; }
-.notif-stack .notif { position: static; }
-.notif .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-.notif.purple .ic { color: #722ed1; }
+body.dark .switch { background: rgba(255, 255, 255, .3); } body.dark .switch.on { background: var(--primary); }
 
 /* ---------- POS plan screening background ---------- */
 .pos-page { position: absolute; inset: 0; background: #e8f5ef; padding: 10px 10px 0; display: flex; flex-direction: column; gap: 8px; }
@@ -374,12 +419,13 @@ aside.spos { display: flex; flex-direction: column; align-items: center; border:
 .choose .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .methods { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .methods.one { grid-template-columns: 1fr; }
-.method { display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 14px; border-radius: 10px; border: 1.5px solid var(--border); cursor: pointer; background: #fff; }
+.method { display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 14px; border-radius: 10px; border: 1.5px solid var(--border); cursor: pointer; background: var(--surface); }
 .method svg { width: 26px; height: 26px; color: #4f46e5; flex: none; }
 .method b { display: block; font-size: 15px; }
 .method small { color: var(--text-3); font-size: 12px; }
 .method.on { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(70, 79, 180, .18); background: var(--primary-bg); }
-.method.req { border-color: #faad14; }
+.method.req { border-color: var(--warning-ic); }
+body.dark .choose .sum .amt { color: #8f97e6; }
 .annot {
   position: absolute; z-index: 25; background: #fff; border: 1.5px dashed #8c8c8c; border-radius: 10px; padding: 10px 12px; font-size: 12.5px;
   box-shadow: 0 6px 16px rgba(0, 0, 0, .08); width: 330px;
@@ -389,6 +435,27 @@ aside.spos { display: flex; flex-direction: column; align-items: center; border:
 .annot .it .q { background: rgba(0, 0, 0, .85); color: #fff; border-radius: 5px; padding: 3px 8px; font-size: 12px; }
 .annot .it .w { color: var(--text-3); flex: none; width: 92px; font-size: 11.5px; }
 .ring { outline: 3px solid rgba(70, 79, 180, .45); outline-offset: 4px; border-radius: 8px; }
+body.dark .annot { background: var(--elevated); color: var(--text); border-color: #595959; }
+/* Dark cho nền màn bán vé: gần đúng theo các lớp dark: của Actions.tsx (box #181518/70, viền amber-100/14),
+   chỉ để xem modal/toast SmartPOS trên nền tối; không phải thiết kế mới cho màn bán vé. */
+body.dark .pos-page { background: #0c1311; }
+body.dark .pos-head { background: linear-gradient(180deg, #13201b, #0f1a16); border-color: #1f3a2e; }
+body.dark .pos-film { color: #f1f5f9; }
+body.dark .pos-counts span { background: #141414; }
+body.dark .pos-map { background: rgba(255, 255, 255, .03); border-color: #1f2d27; }
+body.dark .legend { color: #cbd5e1; }
+body.dark .bbox, body.dark .bbox.cancel { background: rgba(24, 21, 24, .7); border: 1px solid rgba(254, 243, 199, .14); box-shadow: none; }
+body.dark .bbox.summary .rows .k, body.dark .bbox.invoice .k { color: #94a3b8; }
+body.dark .bbox.summary .rows .v, body.dark .radio { color: #e2e8f0; }
+body.dark .bbox.summary .total { background: rgba(37, 99, 235, .18); border-color: rgba(96, 165, 250, .3); }
+body.dark .bbox.summary .total .k { color: #bfdbfe; } body.dark .bbox.summary .total .v { color: #93c5fd; }
+body.dark .bbox.cancel .sw { color: #fecaca; }
+body.dark .bbox.cancel .cbtn { background: rgba(255, 255, 255, .04); }
+body.dark .btile { background: transparent; }
+body.dark .radio .o { background: #141414; border-color: #424242; }
+body.dark .radio.on .o { background: var(--primary); border-color: var(--primary); }
+body.dark .cust { background: radial-gradient(circle at 20% 10%, #1b1d33, #0a0a0a 55%), #0a0a0a; }
+body.dark .cust h2, body.dark .cust .meta b { color: #f5f5f5; }
 
 /* ---------- Settings background ---------- */
 .app-header { height: 52px; background: #fff; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; gap: 28px; padding: 0 20px; }
@@ -396,21 +463,36 @@ aside.spos { display: flex; flex-direction: column; align-items: center; border:
 .app-header .nav { display: flex; gap: 22px; color: var(--text-2); font-size: 14px; }
 .app-header .user { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; }
 .app-header .user i { width: 28px; height: 28px; border-radius: 50%; background: var(--primary-bg); display: inline-block; }
-.set-wrap { position: absolute; top: 52px; left: 0; right: 0; bottom: 0; display: flex; background: #fff; }
-.set-menu { width: 230px; border-right: 1px solid #f0f0f0; padding: 12px 8px; }
-.set-menu div { padding: 9px 16px; border-radius: 8px; font-size: 14px; margin-bottom: 4px; color: var(--text); }
-.set-menu div.on { background: var(--primary-bg); color: var(--primary); font-weight: 500; }
-.set-body { flex: 1; padding: 14px 24px; overflow: hidden; }
-.crumb { font-size: 13px; color: var(--text-3); margin-bottom: 8px; }
-.h3 { font-size: 24px; font-weight: 600; margin: 0 0 4px; }
+body.dark .app-header { background: #141414; border-color: #303030; }
+/* SettingPage: PageHeader(AppBreadcrumb) + Layout(Menu 256px | Content px-6), nền app. */
+.set-wrap { position: absolute; top: 52px; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 16px; padding: 16px 16px 0; background: var(--app-bg); color: var(--text); }
+.crumb { font-size: 14px; color: var(--text-3); line-height: 22px; }
+.crumb b { color: var(--text); font-weight: 400; }
+.set-layout { flex: 1; min-height: 0; display: flex; }
+.set-menu { width: 256px; flex: none; border-right: 1px solid var(--border-2); padding: 4px 0; }
+.set-menu div { height: 40px; line-height: 40px; padding: 0 24px; margin: 4px; border-radius: 8px; font-size: 14px; color: var(--text); }
+.set-menu div.on { background: var(--primary-bg); color: var(--primary); }
+body.dark .set-menu div.on { color: #fff; background: var(--primary); }
+.set-body { flex: 1; min-width: 0; padding: 4px 24px 24px; overflow: auto; scrollbar-width: none; }
+.set-section + .set-section { margin-top: 32px; }
+/* SettingHeader: Title level 4 + Paragraph secondary + extra */
+.s-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.s-head h4 { font-size: 20px; line-height: 1.4; font-weight: 600; margin: 0 0 2px; color: var(--text); }
+.s-head p { margin: 0; color: var(--text-3); }
+/* SettingCard (antd Card body padding 0) + SettingRow (grid 200px | 1fr, px-5 py-4, viền colorBorderSecondary) */
+.s-card { border: 1px solid var(--border-2); border-radius: 8px; background: var(--surface); }
+.s-row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; padding: 16px 20px; border-bottom: 1px solid var(--border-2); }
+.s-row:last-child { border-bottom: 0; }
+.s-row .lt { font-weight: 600; color: var(--text); }
+.s-row .lt .req { color: #ef4444; margin-left: 4px; }
+.s-row .ld { display: block; margin-top: 2px; font-size: 13px; line-height: 20px; color: var(--text-3); }
+.s-row .ctl { min-width: 0; align-self: center; }
+.s-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.s-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.s-text-2 { color: var(--text-3); }
+.s-note { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 13px; color: var(--text-3); }
+.s-note svg { width: 14px; height: 14px; flex: none; }
 .secondary { color: var(--text-3); }
-.acard { border: 1px solid #f0f0f0; border-radius: 8px; padding: 20px 24px; background: #fff; }
-.avatar { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; background: #f1f5f9; color: #475569; }
-.avatar svg { width: 26px; height: 26px; }
-.h4 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
-.tile { border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 16px; padding: 14px 16px; }
-.tile .k { font-size: 12px; text-transform: uppercase; letter-spacing: .16em; color: var(--text-3); margin-bottom: 6px; }
-.tile .v { font-size: 16px; font-weight: 600; color: #1e293b; }
 
 /* ---------- Customer display ---------- */
 .cust { position: absolute; inset: 0; background: radial-gradient(circle at 20% 10%, #eef0ff, #ffffff 55%), #fff; display: grid; grid-template-columns: 1fr 1.1fr; align-items: center; padding: 40px 70px; gap: 60px; }
@@ -428,14 +510,14 @@ aside.spos { display: flex; flex-direction: column; align-items: center; border:
 .cust .amount-box .v { font-size: 56px; font-weight: 800; color: var(--primary); line-height: 1.1; }
 .cust .meta { margin-top: 18px; font-size: 16px; color: var(--trunks); display: flex; gap: 22px; flex-wrap: wrap; }
 .cust .meta b { color: #111; }
-.cust .arrow { font-size: 18px; color: var(--blue-tx); font-weight: 600; margin-top: 22px; display: flex; align-items: center; gap: 10px; }
+.cust .arrow { font-size: 18px; color: var(--info-tx); font-weight: 600; margin-top: 22px; display: flex; align-items: center; gap: 10px; }
 .cust .arrow svg { width: 26px; height: 26px; }
 .cust-tag { position: absolute; top: 16px; left: 20px; font-size: 12px; color: var(--text-3); letter-spacing: .1em; text-transform: uppercase; }
 
 /* ---------- Reconcile modal ---------- */
 .dl { display: grid; grid-template-columns: 200px 1fr; border: 1px solid var(--border-2); border-radius: 8px; overflow: hidden; font-size: 14px; margin-top: 12px; }
 .dl div { padding: 7px 12px; border-bottom: 1px solid var(--border-2); }
-.dl div:nth-child(odd) { background: #fafafa; color: var(--trunks); }
+.dl div:nth-child(odd) { background: var(--neutral-bg); color: var(--trunks); }
 .dl div:nth-child(even) { font-weight: 600; }
 .dl div:nth-last-child(-n+2) { border-bottom: 0; }
 </style>
@@ -446,6 +528,7 @@ aside.spos { display: flex; flex-direction: column; align-items: center; border:
     <h1>VNPay SmartPOS · UI preview</h1>
     <p class="sub">App POS Electron. Bấm trạng thái bên dưới hoặc bấm nút trong màn hình để chuyển bước.</p>
     <p class="sub" id="sizes">Khung: <a data-w="1366" href="?w=1366">1366×768</a> · <a data-w="1024" href="?w=1024">1024×768</a></p>
+    <p class="sub" id="themes">Giao diện: <a data-theme="light" href="?theme=light">Sáng</a> · <a data-theme="dark" href="?theme=dark">Tối</a></p>
     <div id="note"></div>
     <div id="nav"></div>
   </nav>
@@ -520,6 +603,7 @@ const payCard = () => `
     <div class="total-row"><span class="l">Tổng thanh toán</span><span class="v tabular" data-testid="spos-amount">${money(ORDER.amount)}</span></div>
   </section>`;
 
+/** tone: success | info | warning | error | neutral (semantic color của design system). */
 const statusCard = ({ tone, icon, spin, title, desc, timerLabel, timer, extra = '', stale }) => `
   <section class="status st-${tone} ${stale ? 'st-stale' : ''}">
     <span class="ic">${ic(icon, spin ? 'spin' : '', 2)}</span>
@@ -565,7 +649,9 @@ const btn = ({ label, icon, primary, danger, disabled, loading, goto, block = tr
   return `<button type="button" class="${cls}" ${disabled ? 'disabled' : ''} ${goto && !disabled && !loading ? `data-goto="${goto}"` : ''} ${extra}>${iconHtml}${label}</button>`;
 };
 
-const titleTag = (tone, text) => `<span class="tag ${tone} b">${text}</span>`;
+/** Tag trạng thái trên tiêu đề modal: cùng tông với hộp trạng thái. */
+const TAG_TONE = { success: 'green', info: 'blue', warning: 'amber', error: 'red', neutral: '' };
+const titleTag = (tone, text) => `<span class="tag ${TAG_TONE[tone] ?? tone} b">${text}</span>`;
 
 /** Màn chờ/kết quả SmartPOS: cùng khung 2 cột như QrCodeDialog để thu ngân quen mắt. */
 const sposModal = ({ tag, banner = '', status, screen, screenCls = '', payType = 'card', txn, actions, hint, closable = false, customer = false }) => `
@@ -698,100 +784,108 @@ function chooseMethodDialog({ method = null, supported = ['qr', 'card'], sending
   </div></div>`;
 }
 
+/* Liên kết SmartPOS: 4 trạng thái theo `GET pos-config` (available / unavailableReason).
+   linked = available; unassigned = POS_NOT_MAPPED; disabled = TERMINAL_DISABLED;
+   notReady = có liên kết nhưng FEATURE_DISABLED / PROVIDER_NOT_CONFIGURED (chưa thanh toán được). */
 const SPOS_LINK = {
-  enabled: { tag: `<span class="tag green b">${ic('check')}Đang bật</span>`, device: `<span class="mono">${TERM.code}</span> · ${TERM.name}`, merchant: 'NC***45', terminal: 'SQ***03', methods: ['qr', 'card'] },
-  unassigned: { tag: '<span class="tag b">Chưa gán</span>', device: '—', merchant: '—', terminal: '—', methods: [] },
-  disabled: { tag: `<span class="tag red b">${ic('ban')}Tắt</span>`, device: `<span class="mono">${TERM.code}</span> · ${TERM.name}`, merchant: 'NC***45', terminal: 'SQ***03', methods: ['qr', 'card'] }
+  linked: {
+    tag: `<span class="tag green b">${ic('check')}Đã liên kết</span>`,
+    summary: 'Sẵn sàng thanh toán: "SmartPOS" hiện ở màn bán vé.',
+    device: `<span class="mono">${TERM.code}</span> · ${TERM.name}`, merchant: 'NC***45', terminal: 'SQ***03', methods: ['qr', 'card']
+  },
+  unassigned: {
+    tag: '<span class="tag b">Chưa cấu hình</span>',
+    summary: 'Máy POS này chưa được gán thiết bị SmartPOS.',
+    device: null, merchant: null, terminal: null, methods: []
+  },
+  disabled: {
+    tag: `<span class="tag red b">${ic('ban')}Đã vô hiệu hóa</span>`,
+    summary: 'Quản trị viên đã tắt liên kết; "SmartPOS" bị khóa ở màn bán vé.',
+    device: `<span class="mono">${TERM.code}</span> · ${TERM.name}`, merchant: 'NC***45', terminal: 'SQ***03', methods: ['qr', 'card']
+  },
+  notReady: {
+    tag: `<span class="tag amber b">${ic('alert')}Chưa sẵn sàng thanh toán</span>`,
+    summary: 'Đã gán thiết bị nhưng rạp chưa cấu hình kết nối VNPay.',
+    device: `<span class="mono">${TERM.code}</span> · ${TERM.name}`, merchant: 'NC***45', terminal: 'SQ***03', methods: ['qr', 'card']
+  }
 };
+const METHOD_LABEL = { qr: ['phone', 'Quét mã QR'], card: ['card', 'Thanh toán thẻ'] };
 const methodTags = (m) => m.length
-  ? m.map((x) => x === 'qr' ? `<span class="tag blue b">${ic('phone')}QR</span>` : `<span class="tag blue b">${ic('card')}Thẻ</span>`).join(' ')
-  : '<span style="color:var(--text-3)">—</span>';
+  ? `<span class="s-inline">${m.map((x) => `<span class="tag">${ic(METHOD_LABEL[x][0])}${METHOD_LABEL[x][1]}</span>`).join('')}</span>`
+  : '<span class="s-text-2">—</span>';
+const dash = '<span class="s-text-2">—</span>';
 
-/** Màn Cài đặt > Cấu hình máy POS + thẻ "Liên kết SmartPOS" (dùng Payment Terminal sẵn có theo mã máy POS). */
+/** SettingRow: tiêu đề + mô tả bên trái (200px), control bên phải. */
+const sRow = (title, desc, control, required = false) => `
+  <div class="s-row"><div><span class="lt">${title}${required ? '<span class="req">*</span>' : ''}</span><span class="ld">${desc}</span></div><div class="ctl">${control}</div></div>`;
+const sHead = (title, desc, extra = '') => `
+  <div class="s-head"><div style="min-width:0"><h4>${title}</h4><p>${desc}</p></div>${extra ? `<div style="flex:none">${extra}</div>` : ''}</div>`;
+
+/** Cài đặt › Cấu hình máy POS. Phần trên = SettingPos.tsx hiện tại (không đổi); phần "Liên kết SmartPOS" thêm
+ *  bên dưới, dựng bằng cùng SettingHeader / SettingCard / SettingRow / SettingActions. */
 function settingsPage(variant) {
   const admin = variant === 'admin' || variant === 'admin-edit';
-  const link = SPOS_LINK[admin ? 'enabled' : variant];
+  const editing = variant === 'admin-edit';
+  const key = { enabled: 'linked', unassigned: 'unassigned', disabled: 'disabled', admin: 'notReady', 'admin-edit': 'linked' }[variant];
+  const link = SPOS_LINK[key];
   const posShortName = variant === 'unassigned' ? 'M11' : 'M3';
   const posName = variant === 'unassigned' ? 'POS Machine 1' : 'Quầy 3';
-  const m11Alert = variant === 'unassigned'
-    ? `<div class="alert warning" style="margin-top:12px">${ic('alert')}<div><div class="t">Mã máy POS đang là giá trị mặc định M11</div><div class="d">Đặt đúng mã quầy (ví dụ M3) trong "Cập nhật cấu hình" để hệ thống tìm đúng liên kết SmartPOS. Khi chưa có liên kết, phương thức "VNPay SmartPOS" bị khóa ở màn bán vé.</div></div></div>`
-    : '';
-  const offAlert = variant === 'disabled'
-    ? `<div class="alert info" style="margin-top:12px;padding:6px 12px">${ic('info')}<div class="d" style="color:var(--text)">Liên kết đang tắt: phương thức "VNPay SmartPOS" bị khóa ở màn bán vé cho tới khi quản trị viên bật lại.</div></div>`
-    : '';
-  const ft = (k, v) => `<div class="ftile"><div class="k">${k}</div><div class="v">${v}</div></div>`;
-  const lockText = admin
-    ? 'Chỉ quản trị viên thấy nút "Sửa liên kết". Thay đổi được lưu vào Payment Terminal trên hệ thống.'
-    : variant === 'unassigned'
-      ? `Chưa có Payment Terminal VNPay SmartPOS cho mã máy ${posShortName}. Liên kết do quản trị viên cấu hình trên hệ thống; thu ngân chỉ xem.`
-      : 'Liên kết do quản trị viên cấu hình trên hệ thống (backend); thu ngân chỉ xem. Mã Merchant/Terminal được che một phần.';
+  const canUpdatePos = admin;
+
+  const posSection = `
+    <section class="set-section">
+      ${sHead('Cấu hình máy POS', 'Thông tin nhận diện máy POS đang dùng tại quầy.')}
+      <div class="s-card">
+        ${sRow('Tên máy POS', 'Tên hiển thị của máy tại quầy.', `<div class="inp ${canUpdatePos ? '' : 'dis'}"><span>${posName}</span></div>`, true)}
+        ${sRow('Mã máy POS', 'Mã máy ghi trên đơn hàng.', `<div class="inp ${canUpdatePos ? '' : 'dis'}"><span>${posShortName}</span></div>`, true)}
+      </div>
+      <div class="s-actions">${btn({ label: 'Hủy thay đổi', lg: false, block: false, disabled: true })}${btn({ label: 'Lưu cấu hình', primary: true, lg: false, block: false, disabled: true })}</div>
+    </section>`;
+
+  const statusRow = sRow('Trạng thái', 'Liên kết của máy này.',
+    `<div class="s-inline">${link.tag}<span class="s-text-2">${link.summary}</span></div>`);
+
+  let alert = '';
+  if (variant === 'unassigned') {
+    alert = `<div class="alert warning" style="margin-top:16px">${ic('alert')}<div><div class="t">Mã máy POS đang là giá trị mặc định M11</div><div class="d">Đặt đúng mã quầy (ví dụ M3) ở phần "Cấu hình máy POS" phía trên để hệ thống tìm đúng liên kết SmartPOS. Nếu mã đã đúng, liên hệ quản trị viên để gán thiết bị.</div></div></div>`;
+  } else if (variant === 'admin') {
+    alert = `<div class="alert warning" style="margin-top:16px">${ic('alert')}<div><div class="t">Chưa thể thanh toán qua SmartPOS</div><div class="d">Rạp chưa cấu hình kết nối VNPay SmartPOS (PROVIDER_NOT_CONFIGURED). Liên kết của máy vẫn được giữ; "SmartPOS" sẽ mở ở màn bán vé khi cấu hình VNPay hoàn tất.</div></div></div>`;
+  }
+
+  const readRows = `
+    ${statusRow}
+    ${sRow('Thiết bị SmartPOS', 'Máy thanh toán đặt tại quầy.', link.device ?? dash)}
+    ${sRow('Mã VNPay', 'Merchant / Terminal ID.', link.merchant ? `<span class="mono">${link.merchant}</span> <span class="s-text-2">/</span> <span class="mono">${link.terminal}</span>` : dash)}
+    ${sRow('Hình thức hỗ trợ', 'Khách chọn trên hộp "In vé".', methodTags(link.methods))}`;
+
+  const editRows = `
+    ${sRow('Thiết bị SmartPOS', 'Máy thanh toán đặt tại quầy.', `<div class="inp"><span><span class="mono">${TERM.code}</span> · ${TERM.name}</span>${ic('chevronDown', 'chev')}</div>`, true)}
+    ${sRow('Mã VNPay', 'Để trống nếu không đổi.', `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="inp"><span class="ph mono">Merchant NC***45</span></div><div class="inp"><span class="ph mono">Terminal SQ***03</span></div></div>`)}
+    ${sRow('Hình thức hỗ trợ', 'Chọn ít nhất một hình thức.', `<div style="display:flex;gap:24px"><span class="checkbox checked"><span class="box"></span>Quét mã QR</span><span class="checkbox checked"><span class="box"></span>Thanh toán thẻ</span></div>`, true)}
+    ${sRow('Kích hoạt', 'Tắt để khóa SmartPOS.', `<div class="s-inline"><span class="switch on"></span><span>Đang bật</span></div>`)}`;
+
+  const note = editing
+    ? ''
+    : `<div class="s-note">${ic('lock')}${admin ? 'Thay đổi được lưu vào Payment Terminal trên hệ thống; Electron không lưu mã VNPay.' : 'Liên kết do quản trị viên cấu hình trên hệ thống; thu ngân chỉ xem.'}</div>`;
+
+  const smartPosSection = `
+    <section class="set-section" id="smartpos-link" data-testid="smartpos-link">
+      ${sHead('Liên kết SmartPOS', `Thiết bị VNPay SmartPOS gán cho máy POS ${posShortName}.`,
+        admin && !editing ? btn({ label: 'Sửa liên kết', icon: 'pencil', lg: false, block: false, goto: 'settings-admin-edit' }) : '')}
+      <div class="s-card">${editing ? editRows : readRows}</div>
+      ${alert}
+      ${editing ? `<div class="s-actions">${btn({ label: 'Hủy thay đổi', lg: false, block: false, goto: 'settings-admin' })}${btn({ label: 'Lưu liên kết', primary: true, lg: false, block: false, goto: 'settings-enabled' })}</div>` : note}
+    </section>`;
+
   return `
   <div class="app-header"><span class="logo">NCC POS</span><div class="nav"><span>Hệ thống</span><span>Quản lý danh sách</span><span>Bán vé</span><span>Báo cáo</span></div><div class="user">${admin ? 'Quản trị viên' : 'Thu ngân'} · Quầy 3 <i></i></div></div>
   <div class="set-wrap">
-    <div class="set-menu"><div>Cài đặt chi nhánh</div><div class="on">Cấu hình máy POS</div><div>Cấu hình máy in</div><div>Cấu hình Endpoint</div><div>Cấu hình tài khoản</div></div>
-    <div class="set-body">
-      <div class="crumb">Hệ thống / Cài đặt / Cấu hình máy POS</div>
-      <h3 class="h3">Cấu hình máy POS</h3>
-      <p class="secondary" style="margin:0 0 12px">Thiết lập tên hiển thị và mã định danh cho máy POS đang sử dụng tại quầy.</p>
-      <div class="acard" style="padding:16px 24px">
-        <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:14px">
-          <span class="avatar" style="width:48px;height:48px">${ic('monitor')}</span>
-          <div><h4 class="h4">Thông tin máy POS</h4><span class="secondary">Dữ liệu này được dùng để nhận diện máy trên giao diện vận hành và một số luồng in vé.</span></div>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <div class="tile"><div class="k">Tên máy hiện tại</div><div class="v">${posName}</div></div>
-          <div class="tile"><div class="k">Mã máy hiện tại</div><div class="v">${posShortName}${variant === 'unassigned' ? ' <span class="tag amber b" style="vertical-align:2px;margin-left:6px">Mặc định</span>' : ''}</div></div>
-        </div>
-        ${m11Alert}
-      </div>
-      <div class="acard" style="margin-top:14px;padding:16px 24px" data-testid="smartpos-link">
-        <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:14px">
-          <span class="avatar" style="width:48px;height:48px;background:#e6f4ff;color:#0958d9">${ic('tablet')}</span>
-          <div style="flex:1;min-width:0"><h4 class="h4" style="display:flex;align-items:center;gap:10px">Liên kết SmartPOS ${link.tag}</h4><span class="secondary">Thiết bị thanh toán (Payment Terminal) gán cho máy POS này theo mã máy và phương thức VNPay SmartPOS.</span></div>
-          ${admin ? `<button class="btn" data-goto="settings-admin-edit">${ic('pencil')}Sửa liên kết</button>` : ''}
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
-          ${ft('Máy POS', `${posShortName} · ${posName}`)}
-          ${ft('Thiết bị SmartPOS', link.device)}
-          ${ft('Trạng thái', link.tag)}
-          ${ft('VNPay Merchant ID', `<span class="mono">${link.merchant}</span>`)}
-          ${ft('VNPay Terminal ID', `<span class="mono">${link.terminal}</span>`)}
-          ${ft('Hình thức hỗ trợ', methodTags(link.methods))}
-        </div>
-        ${offAlert}
-        <div class="lock-note">${ic('lock')}${lockText}</div>
-      </div>
-      <div class="acard" style="margin-top:14px;opacity:.9;padding:16px 24px">
-        <div style="display:flex;gap:12px;align-items:flex-start">
-          <span class="avatar" style="width:44px;height:44px;background:#ecfdf5;color:#059669">${ic('receipt')}</span>
-          <div><h4 class="h4">Cập nhật cấu hình</h4><span class="secondary">Sử dụng tên dễ nhận biết và mã theo cấu hình để đồng bộ thao tác giữa các quầy.</span></div>
-        </div>
-      </div>
+    <div class="crumb">Hệ thống / <b>Cài đặt</b></div>
+    <div class="set-layout">
+      <div class="set-menu"><div>Cài đặt chi nhánh</div><div class="on">Cấu hình máy POS</div><div>Cấu hình máy in</div><div>Cấu hình Endpoint</div><div>Cấu hình tài khoản</div></div>
+      <div class="set-body" data-scroll-to="smartpos-link">${posSection}${smartPosSection}</div>
     </div>
   </div>`;
-}
-
-/** Form nhỏ cho quản trị viên: sửa liên kết Payment Terminal của máy POS. */
-function linkEditForm() {
-  const fi = (label, control, req = true, help = '') => `<div class="fitem"><div class="flabel">${req ? '<span class="req">*</span>' : ''}${label}</div>${control}${help ? `<div class="fhelp">${help}</div>` : ''}</div>`;
-  return `
-  <div class="mask"></div>
-  <div class="modal-pos"><div class="modal" style="width:540px" role="dialog" aria-label="Sửa liên kết SmartPOS">
-    <div class="modal-title"><span>Sửa liên kết SmartPOS</span><span class="tag filled purple b">M3 · Quầy 3</span></div>
-    <button class="modal-close" data-goto="settings-admin" aria-label="Đóng">${ic('x')}</button>
-    <div style="padding-top:8px">
-      ${fi('Thiết bị SmartPOS', `<div class="inp"><span><span class="mono">${TERM.code}</span> · ${TERM.name}</span>${ic('chevronDown', 'chev')}</div>`)}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-        ${fi('VNPay Merchant ID', `<div class="inp"><span class="ph mono">NC***45</span></div>`, true, 'Để trống nếu không đổi')}
-        ${fi('VNPay Terminal ID', `<div class="inp"><span class="ph mono">SQ***03</span></div>`, true, 'Để trống nếu không đổi')}
-      </div>
-      ${fi('Hình thức hỗ trợ', `<div style="display:flex;gap:24px"><span class="checkbox checked"><span class="box"></span>Quét mã QR</span><span class="checkbox checked"><span class="box"></span>Thanh toán thẻ</span></div>`)}
-      ${fi('Trạng thái', `<div style="display:flex;align-items:center;gap:10px"><span class="switch on"></span><span>Bật</span></div>`, false)}
-    </div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px">
-      ${btn({ label: 'Hủy', lg: false, block: false, goto: 'settings-admin' })}${btn({ label: 'Lưu liên kết', primary: true, lg: false, block: false, goto: 'settings-admin' })}
-    </div>
-  </div></div>`;
 }
 
 function customerDisplay() {
@@ -817,45 +911,65 @@ const waitActions = ({ checking, cancelling, cancelDisabled } = {}) =>
 
 /** Luồng mẫu: thu ngân đã chọn "Thanh toán thẻ" ở màn bán vé. */
 const WAIT_PAYMENT = {
-  tag: titleTag('blue', 'Chờ thanh toán'),
-  status: statusCard({ tone: 'blue', icon: 'contactless', title: 'Mời khách thanh toán thẻ trên máy SmartPOS', desc: `Khách chạm, quẹt hoặc cắm thẻ vào ${TERM.code}. Yêu cầu hết hạn lúc 19:22 (còn 14:18).`, timer: '0:42' }),
+  tag: titleTag('info', 'Chờ thanh toán'),
+  status: statusCard({ tone: 'info', icon: 'contactless', title: 'Mời khách thanh toán thẻ trên máy SmartPOS', desc: `Khách chạm, quẹt hoặc cắm thẻ vào ${TERM.code}. Yêu cầu hết hạn lúc 19:22 (còn 14:18).`, timer: '0:42' }),
   screen: SCREENS.pay, payType: 'card'
 };
 
-const notif = ({ tone = '', icon, title, desc, sub = '', acts = '' }) => `
-  <div class="notif ${tone}">${ic(icon, 'ic')}<div style="flex:1;min-width:0"><div class="t">${title}</div><div class="d">${desc}</div>${sub ? `<div class="d" style="font-size:12.5px;color:var(--text-3);margin-top:2px">${sub}</div>` : ''}${acts ? `<div class="acts">${acts}</div>` : ''}</div>${ic('x', 'x')}</div>`;
+/* Toast dùng chung của repo: antd App.useApp() qua useAntdApp() (không Toast Provider riêng).
+   Icon mặc định của antd theo type: success = CheckCircleFilled, info/loading, warning = ExclamationCircleFilled,
+   error = CloseCircleFilled. */
+const ICON_FILLED = {
+  success: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="m7.5 12.2 3 3 6-6.2" fill="none" stroke="var(--elevated)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  warning: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M12 6.5v7" stroke="var(--elevated)" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.4" fill="var(--elevated)"/></svg>',
+  error: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="m8.5 8.5 7 7m0-7-7 7" stroke="var(--elevated)" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  info: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M12 10.5v7" stroke="var(--elevated)" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="6.8" r="1.4" fill="var(--elevated)"/></svg>',
+  loading: ic('loader', 'spin')
+};
 
-/* ---------------- States ---------------- */
+/** notification.<type>({ key, title, description, actions, duration }) — góc phải trên, có nút đóng. */
+const notif = ({ type = 'success', title, desc, sub = '', acts = '' }) => `
+  <div class="notif ${type}" role="alert">${ICON_FILLED[type]}
+    <div class="sec"><div class="t">${title}</div><div class="d">${desc}${sub ? `<span class="sub">${sub}</span>` : ''}</div>${acts ? `<div class="acts">${acts}</div>` : ''}</div>
+    <span class="x" aria-label="Đóng">${ic('x')}</span></div>`;
+
+/** message.<type>(content) / message.open({ type, key, content }) — giữa trên, tự ẩn, không nút đóng. */
+const msgHolder = (items) => `<div class="msg-holder">${items.map(([type, text]) => `<div class="msg ${type}" role="status">${ICON_FILLED[type]}<span>${text}</span></div>`).join('')}</div>`;
+
+/* ---------------- States ----------------
+   tone (chấm màu ở cột trái = màu semantic chính của màn đó):
+   success = thành công; error = thất bại / đã hủy / hết hạn; warning = mất kết nối, chưa xác định, cần đối soát,
+   chờ xác nhận hủy; info = đang chờ máy / chờ khách / đang kiểm tra; neutral = cấu hình, thao tác thường. */
 const STATES = [
-  { id: 'settings-enabled', group: 'Cài đặt', dot: 'var(--green)', label: 'Liên kết SmartPOS · đang bật (thu ngân)',
+  { id: 'settings-enabled', group: 'Cài đặt', tone: 'success', label: 'Liên kết SmartPOS · đã liên kết (thu ngân)',
     bg: () => settingsPage('enabled'),
-    note: ['Thẻ mới "Liên kết SmartPOS" dưới "Thông tin máy POS", dùng lại khái niệm Payment Terminal (theo mã máy POS + phương thức).', 'Merchant ID / Terminal ID che một phần (NC***45). Thu ngân chỉ xem.'] },
-  { id: 'settings-unassigned', group: 'Cài đặt', dot: 'var(--gray)', label: 'Chưa có liên kết + cảnh báo M11',
+    note: ['Dựng bằng đúng SettingHeader / SettingCard / SettingRow / SettingActions của Cài đặt hiện tại; phần "Cấu hình máy POS" phía trên giữ nguyên SettingPos.tsx.', 'Trạng thái = Tag success "Đã liên kết" + một dòng hệ quả. Mã VNPay che một phần; thu ngân chỉ xem.'] },
+  { id: 'settings-unassigned', group: 'Cài đặt', tone: 'neutral', label: 'Chưa cấu hình liên kết + cảnh báo M11',
     bg: () => settingsPage('unassigned'),
-    note: ['Mã máy vẫn là mặc định M11 (store tự đặt khi chưa cấu hình) → tag "Mặc định" + cảnh báo vàng.', 'Tag "Chưa gán" màu xám: không phải lỗi, chỉ là chưa dùng được.'] },
-  { id: 'settings-disabled', group: 'Cài đặt', dot: 'var(--red)', label: 'Liên kết đang tắt',
+    note: ['POS_NOT_MAPPED → Tag mặc định (xám) "Chưa cấu hình": không phải lỗi, chỉ là chưa dùng được.', 'Mã máy vẫn là mặc định M11 → Alert warning hướng dẫn sửa mã máy ở phần trên.'] },
+  { id: 'settings-disabled', group: 'Cài đặt', tone: 'error', label: 'Liên kết bị vô hiệu hóa',
     bg: () => settingsPage('disabled'),
-    note: ['Liên kết có nhưng quản trị tạm tắt → tag đỏ "Tắt" + thông báo xanh giải thích hệ quả.'] },
-  { id: 'settings-admin', group: 'Cài đặt', dot: 'var(--primary)', label: 'Quản trị viên · nút "Sửa liên kết"',
+    note: ['TERMINAL_DISABLED → Tag error "Đã vô hiệu hóa": quản trị chủ động tắt, radio SmartPOS bị khóa.', 'Thông tin thiết bị vẫn hiển thị để đối chiếu.'] },
+  { id: 'settings-admin', group: 'Cài đặt', tone: 'warning', label: 'Quản trị viên · chưa sẵn sàng thanh toán',
     bg: () => settingsPage('admin'),
-    note: ['Chỉ tài khoản quản trị (quyền mới, ví dụ settings_pos.update_terminal) thấy nút "Sửa liên kết".', 'Bấm nút để mở form.'] },
-  { id: 'settings-admin-edit', group: 'Cài đặt', dot: 'var(--primary)', label: 'Quản trị viên · form sửa liên kết',
-    bg: () => settingsPage('admin-edit'), overlay: () => linkEditForm(),
-    note: ['Form nhỏ: chọn thiết bị SmartPOS, Merchant/Terminal ID (để trống = giữ nguyên, không hiện giá trị đầy đủ), hình thức hỗ trợ, Bật/Tắt.', 'Lưu vào Payment Terminal trên backend; Electron không lưu bí mật cục bộ.'] },
+    note: ['Có liên kết nhưng FEATURE_DISABLED / PROVIDER_NOT_CONFIGURED → Tag warning "Chưa sẵn sàng thanh toán" + Alert nêu lý do.', 'Chỉ quản trị viên (quyền mới, ví dụ settings_pos.update_terminal) thấy nút "Sửa liên kết" ở vị trí extra của SettingHeader, giống nút "Quét lại" của Cấu hình máy in.'] },
+  { id: 'settings-admin-edit', group: 'Cài đặt', tone: 'neutral', label: 'Quản trị viên · sửa liên kết',
+    bg: () => settingsPage('admin-edit'),
+    note: ['Sửa ngay trong SettingCard (Select / Input / Checkbox / Switch) + SettingActions "Hủy thay đổi" / "Lưu liên kết", cùng cách với các mục Cài đặt khác; không mở modal riêng.', 'Mã VNPay để trống = giữ nguyên, không hiện giá trị đầy đủ. Lưu vào Payment Terminal trên backend.'] },
 
-  { id: 'checkout-available', group: 'Màn bán vé', dot: 'var(--primary)', label: 'Chọn radio SmartPOS (thanh dưới không đổi)',
+  { id: 'checkout-available', group: 'Màn bán vé', tone: 'neutral', label: 'Chọn radio SmartPOS (thanh dưới không đổi)',
     bg: () => posPage({ ring: true }),
-    note: ['Thanh dưới giữ thiết kế hiện hành (develop: mọi box cao 80px, vừa một hàng ở 1024×768).', 'SmartPOS là radio thứ ba trong box phương thức, cùng kiểu với "Quét VNPayQR" (develop đang hiện sẵn radio này ở trạng thái khóa).', 'Chọn một (single-select): chọn SmartPOS bỏ chọn VietQR/VNPayQR. Bấm "In vé" để chọn hình thức.'] },
-  { id: 'checkout-select-method', group: 'Màn bán vé', dot: 'var(--amber)', label: 'In vé → chọn QR/Thẻ (bắt buộc)',
+    note: ['Thanh dưới giữ thiết kế hiện hành (develop: mọi box cao 80px, vừa một hàng ở 1024×768).', 'SmartPOS là radio thứ ba trong box phương thức, cùng kiểu với "Quét VNPayQR".', 'Chọn một (single-select). Bấm "In vé" để chọn hình thức.'] },
+  { id: 'checkout-select-method', group: 'Màn bán vé', tone: 'neutral', label: 'In vé → chọn QR/Thẻ (bắt buộc)',
     bg: () => posPage(), overlay: () => chooseMethodDialog(),
-    note: ['Hình thức QR/Thẻ chọn trong hộp thoại thay vì trên thanh dưới, nên thanh dưới không cao thêm.', 'Mặc định chưa chọn: nút "Gửi sang SmartPOS" khóa tới khi chọn.', 'Hủy: đóng hộp thoại, chưa tạo đơn.'] },
-  { id: 'checkout-qr-selected', group: 'Màn bán vé', dot: 'var(--primary)', label: 'Đã chọn Quét mã QR',
+    note: ['Hình thức QR/Thẻ chọn trong hộp thoại, nên thanh dưới không cao thêm.', 'Mặc định chưa chọn: nút "Gửi sang SmartPOS" khóa tới khi chọn.', 'Hủy: đóng hộp thoại, chưa tạo đơn.'] },
+  { id: 'checkout-qr-selected', group: 'Màn bán vé', tone: 'neutral', label: 'Đã chọn Quét mã QR',
     bg: () => posPage(), overlay: () => chooseMethodDialog({ method: 'qr' }),
     note: ['Mã QR hiện trên màn hình máy SmartPOS (VNPay App-to-App), không hiện trên Electron.'] },
-  { id: 'checkout-qr-only', group: 'Màn bán vé', dot: 'var(--amber)', label: 'Máy chỉ hỗ trợ QR',
+  { id: 'checkout-qr-only', group: 'Màn bán vé', tone: 'neutral', label: 'Máy chỉ hỗ trợ QR',
     bg: () => posPage(), overlay: () => chooseMethodDialog({ supported: ['qr'] }),
     note: ['Chỉ hiện hình thức mà liên kết/máy hỗ trợ.', 'Vẫn chưa chọn sẵn (câu hỏi mở cho PO: có tự chọn khi chỉ có 1 hình thức?).'] },
-  { id: 'checkout-unavailable', group: 'Màn bán vé', dot: 'var(--gray)', label: 'SmartPOS bị khóa + tooltip lý do',
+  { id: 'checkout-unavailable', group: 'Màn bán vé', tone: 'neutral', label: 'SmartPOS bị khóa + tooltip lý do',
     bg: () => posPage({ selected: 'none', sposDisabled: 'Quầy này chưa được gán máy SmartPOS. Kiểm tra mã máy POS trong Cài đặt › Cấu hình máy POS.' }),
     overlay: () => `<div class="annot" style="left:24px;bottom:150px">
         <div class="h">Ghi chú preview · nội dung tooltip theo lý do</div>
@@ -866,158 +980,170 @@ const STATES = [
         <div class="it"><span class="w">Có voucher giấy</span><span class="q">Đơn có voucher giấy chỉ thu phần còn lại bằng tiền mặt, VietQR hoặc VNPayQR.</span></div>
         <div class="it"><span class="w">Tổng tiền 0đ</span><span class="q">Đơn không cần thanh toán qua SmartPOS.</span></div>
       </div>`,
-    note: ['Radio xám + tooltip khi rê chuột, giống radio SmartPOS đang khóa trên develop.', 'Voucher giấy: backend không cho phép SmartPOS (allowedPaymentMethods = tiền mặt / VietQR / VNPayQR), nên radio khóa. VIP, mã voucher, U22, điểm: giá do server tính khi tạo đơn, SmartPOS thu đúng tổng đơn như VNPayQR.', 'Khung nét đứt chỉ là chú thích cho PO, không có trong app.'] },
-  { id: 'sending', group: 'Màn bán vé', dot: 'var(--blue)', label: 'Đang gửi yêu cầu sang máy',
+    note: ['Radio xám + tooltip khi rê chuột, giống radio SmartPOS đang khóa trên develop.', 'Voucher giấy: backend không cho phép SmartPOS, nên radio khóa. VIP, mã voucher, U22, điểm: giá do server tính, SmartPOS thu đúng tổng đơn như VNPayQR.', 'Khung nét đứt chỉ là chú thích cho PO, không có trong app.'] },
+  { id: 'sending', group: 'Màn bán vé', tone: 'info', label: 'Đang gửi yêu cầu sang máy',
     bg: () => posPage(), overlay: () => chooseMethodDialog({ method: 'card', sending: true }),
-    note: ['Bấm "Gửi sang SmartPOS" → tạo đơn + gửi yêu cầu kèm hình thức đã chọn. Nút khóa và hiện "Đang gửi…" để chống bấm hai lần.'] },
-  { id: 'terminal-busy', group: 'Màn bán vé', dot: 'var(--red)', label: 'Lỗi: SmartPOS đang xử lý đơn khác',
+    note: ['Bấm "Gửi sang SmartPOS" → tạo đơn + gửi yêu cầu kèm hình thức. Nút loading "Đang gửi…" để chống bấm hai lần.'] },
+  { id: 'terminal-busy', group: 'Màn bán vé', tone: 'warning', label: 'Chưa gửi được: SmartPOS đang xử lý đơn khác',
     bg: () => posPage({ method: 'card' }),
     overlay: () => confirmDialog({
-      icon: 'circleX', color: '#ff4d4f', width: 500,
+      icon: 'alert', color: 'var(--warning-ic)', width: 500,
       title: 'Máy SmartPOS đang xử lý đơn khác',
       body: `Chưa gửi được yêu cầu tới <b>${TERM.code} · ${TERM.name}</b> vì máy đang thanh toán <b>Đơn #412300</b>.
         <ul><li>Khách <b>chưa bị trừ tiền</b> cho đơn này.</li><li>Chờ đơn #412300 hoàn tất trên máy rồi bấm "Gửi lại".</li><li>Hoặc đóng và chọn phương thức thanh toán khác.</li></ul>`,
       foot: btn({ label: 'Đóng', lg: false, block: false, goto: 'checkout-available' }) + btn({ label: 'Gửi lại', icon: 'send', primary: true, lg: false, block: false, goto: 'waiting-device' })
     }),
-    note: ['Lỗi khi gửi (trước khi có yêu cầu trên máy) → hộp lỗi đỏ, nhấn mạnh "chưa bị trừ tiền".', 'Cùng kiểu hộp lỗi cho: đơn do nhân viên khác gửi sang máy (403 REQUEST_OWNED_BY_OTHER_STAFF → "liên hệ người gửi hoặc quản lý"), đơn vừa bị hủy/đổi trạng thái (409 ORDER_STATUS_CHANGED → tải lại đơn).'] },
+    note: ['Đổi từ đỏ sang warning: chưa có giao dịch nào, khách chưa bị trừ tiền, chỉ cần chờ rồi gửi lại. Đỏ dành cho thanh toán thất bại / đã hủy / hết hạn.', 'Cùng kiểu hộp cho: REQUEST_OWNED_BY_OTHER_STAFF ("liên hệ người gửi hoặc quản lý"), ORDER_STATUS_CHANGED (tải lại đơn).'] },
 
-  { id: 'waiting-device', group: 'Màn chờ', dot: 'var(--blue)', label: 'WAITING_DEVICE · chờ máy nhận',
+  { id: 'waiting-device', group: 'Màn chờ', tone: 'info', label: 'WAITING_DEVICE · chờ máy nhận',
     overlay: () => sposModal({
-      tag: titleTag('blue', 'Chờ máy nhận yêu cầu'),
-      status: statusCard({ tone: 'blue', icon: 'loader', spin: true, title: 'Đang chờ máy SmartPOS nhận yêu cầu', desc: `Đã gửi tới ${TERM.code}. Kiểm tra máy đang bật và ở màn hình chờ.`, timer: '0:05' }),
+      tag: titleTag('info', 'Chờ máy nhận yêu cầu'),
+      status: statusCard({ tone: 'info', icon: 'loader', spin: true, title: 'Đang chờ máy SmartPOS nhận yêu cầu', desc: `Đã gửi tới ${TERM.code}. Kiểm tra máy đang bật và ở màn hình chờ.`, timer: '0:05' }),
       screen: SCREENS.connecting, payType: 'card', actions: waitActions(), hint: 'Không có mã QR trên máy tính: khách thanh toán trên SmartPOS.'
     }), bg: () => posPage({ method: 'card' }),
-    note: ['Giữ: tổng tiền, mã đơn, máy SmartPOS (mã + tên), trạng thái giao dịch, hình thức đã chọn (Thẻ/QR) ngay từ đầu.', 'Không có nút X: đóng màn chỉ qua "Hủy yêu cầu".', 'Màu xanh dương = đang chờ.'] },
-  { id: 'waiting-payment', group: 'Màn chờ', dot: 'var(--blue)', label: 'WAITING_PAYMENT · Thẻ',
+    note: ['Giữ: tổng tiền, mã đơn, máy SmartPOS (mã + tên), trạng thái giao dịch, hình thức (Thẻ/QR) ngay từ đầu.', 'Không có nút X: đóng màn chỉ qua "Hủy yêu cầu".', 'Info (xanh dương) = đang chờ.'] },
+  { id: 'waiting-payment', group: 'Màn chờ', tone: 'info', label: 'WAITING_PAYMENT · Thẻ',
     overlay: () => sposModal({ ...WAIT_PAYMENT, actions: waitActions() }), bg: () => posPage({ method: 'card' }),
     note: ['"Đã chờ" đếm lên từ lúc gửi yêu cầu; dòng phụ cho biết giờ hết hạn yêu cầu trên SmartPOS.'] },
-  { id: 'waiting-payment-qr', group: 'Màn chờ', dot: 'var(--blue)', label: 'WAITING_PAYMENT · QR',
+  { id: 'waiting-payment-qr', group: 'Màn chờ', tone: 'info', label: 'WAITING_PAYMENT · QR',
     overlay: () => sposModal({
-      tag: titleTag('blue', 'Chờ thanh toán'),
-      status: statusCard({ tone: 'blue', icon: 'phone', title: 'Mời khách quét mã QR trên máy SmartPOS', desc: `Mã QR hiện trên màn hình ${TERM.code}, không hiện trên máy tính. Hết hạn lúc 19:22 (còn 14:18).`, timer: '0:31' }),
+      tag: titleTag('info', 'Chờ thanh toán'),
+      status: statusCard({ tone: 'info', icon: 'phone', title: 'Mời khách quét mã QR trên máy SmartPOS', desc: `Mã QR hiện trên màn hình ${TERM.code}, không hiện trên máy tính. Hết hạn lúc 19:22 (còn 14:18).`, timer: '0:31' }),
       screen: SCREENS.payQr, payType: 'qr', actions: waitActions()
     }), bg: () => posPage({ method: 'qr' }),
     note: ['Biến thể khi thu ngân chọn "Quét mã QR". Hình vẽ máy chỉ ghi chữ, không vẽ mã QR.'] },
-  { id: 'processing', group: 'Màn chờ', dot: 'var(--blue)', label: 'PROCESSING · khách đang thanh toán',
+  { id: 'processing', group: 'Màn chờ', tone: 'info', label: 'PROCESSING · khách đang thanh toán',
     overlay: () => sposModal({
-      tag: titleTag('blue', 'Đang xử lý'),
-      status: statusCard({ tone: 'blue', icon: 'loader', spin: true, title: 'Khách đang thanh toán trên máy', desc: 'Đang chờ VNPay xác nhận. Không thu tiền bằng hình thức khác.', timer: '1:18' }),
+      tag: titleTag('info', 'Đang xử lý'),
+      status: statusCard({ tone: 'info', icon: 'loader', spin: true, title: 'Khách đang thanh toán trên máy', desc: 'Đang chờ VNPay xác nhận. Không thu tiền bằng hình thức khác.', timer: '1:18' }),
       screen: SCREENS.processing, payType: 'card', actions: waitActions()
     }), bg: () => posPage({ method: 'card' }),
-    note: ['"Hủy yêu cầu" vẫn bấm được nhưng luôn qua hộp xác nhận (tiền có thể vẫn về).', 'Không có nút hủy đơn hay trả ghế: hủy đơn ở màn khác bị backend chặn (409 SPOS_BILL_IN_PROGRESS) cho tới khi giao dịch được xác minh.'] },
-  { id: 'checking', group: 'Màn chờ', dot: 'var(--blue)', label: 'Đang "Kiểm tra lại" (loading)',
-    overlay: () => sposModal({ ...WAIT_PAYMENT, actions: waitActions({ checking: true }), hint: 'Đang hỏi VNPay trạng thái giao dịch…' }), bg: () => posPage({ method: 'card' }),
-    note: ['Khi một yêu cầu đang chạy: nút đó quay loading, nút còn lại bị khóa (giống QrCodeDialog isBusy).'] },
-  { id: 'customer-display', group: 'Màn chờ', dot: 'var(--blue)', label: 'Màn hình phụ cho khách',
-    bg: () => customerDisplay(),
-    note: ['Màn hình phụ (customer view) không có nút, chữ lớn, nêu hình thức đã chọn và hướng khách sang máy SmartPOS.'] },
-  { id: 'connection-lost', group: 'Màn chờ', dot: 'var(--slate)', label: 'Mất kết nối (banner)',
+    note: ['"Hủy yêu cầu" vẫn bấm được nhưng luôn qua hộp xác nhận (tiền có thể vẫn về).', 'Hủy đơn ở màn khác bị backend chặn (409 SPOS_BILL_IN_PROGRESS) cho tới khi giao dịch được xác minh.'] },
+  { id: 'checking', group: 'Màn chờ', tone: 'info', label: 'Đang kiểm tra giao dịch (loading)',
     overlay: () => sposModal({
-      tag: titleTag('slate', 'Mất kết nối'),
-      banner: `<div class="banner">${ic('wifiOff')}<div><div class="t">Mất kết nối máy chủ — đang thử kết nối lại</div><div class="d">Đây <b>không phải</b> lỗi thanh toán. Khách có thể vẫn đang thanh toán; kết quả sẽ cập nhật khi có kết nối.</div></div><span class="r">${ic('loader', 'spin')}Lần 3 · 10 giây</span></div>`,
-      status: statusCard({ tone: 'blue', icon: 'contactless', title: 'Trạng thái gần nhất: Chờ khách thanh toán', desc: 'Cập nhật lúc 19:08:12. Xem màn hình SmartPOS để biết khách đã trả chưa.', timer: '2:05', stale: true }),
+      ...WAIT_PAYMENT,
+      status: statusCard({ tone: 'info', icon: 'loader', spin: true, title: 'Đang kiểm tra giao dịch với VNPay…', desc: 'Trạng thái trước đó: chờ khách thanh toán thẻ. Kết quả cập nhật ngay khi VNPay trả lời.', timer: '0:44' }),
+      actions: waitActions({ checking: true })
+    }), bg: () => posPage({ method: 'card' }),
+    note: ['Info: đang kiểm tra, chưa có kết quả. Nút "Kiểm tra lại" loading, "Hủy yêu cầu" khóa (giống QrCodeDialog isBusy).'] },
+  { id: 'customer-display', group: 'Màn chờ', tone: 'info', label: 'Màn hình phụ cho khách',
+    bg: () => customerDisplay(),
+    note: ['Màn hình phụ (customer view) không có nút, chữ lớn, hướng khách sang máy SmartPOS.'] },
+  { id: 'connection-lost', group: 'Màn chờ', tone: 'warning', label: 'Mất kết nối máy chủ',
+    overlay: () => sposModal({
+      tag: titleTag('warning', 'Mất kết nối'),
+      banner: `<div class="alert warning banner" role="status">${ic('wifiOff')}<div><div class="t">Mất kết nối máy chủ — đang thử kết nối lại</div><div class="d">Đây <b>không phải</b> lỗi thanh toán. Khách có thể vẫn đang thanh toán; kết quả cập nhật khi có kết nối.</div></div><span class="r">${ic('loader', 'spin')}Lần 3 · 10 giây</span></div>`,
+      status: statusCard({ tone: 'info', icon: 'contactless', title: 'Trạng thái gần nhất: Chờ khách thanh toán', desc: 'Cập nhật lúc 19:08:12. Xem màn hình SmartPOS để biết khách đã trả chưa.', timer: '2:05', stale: true }),
       screen: SCREENS.pay, payType: 'card', actions: btn({ label: 'Kiểm tra lại', icon: 'searchCheck', primary: true, goto: 'waiting-payment' }) + btn({ label: 'Hủy yêu cầu', icon: 'x', disabled: true }),
       hint: 'Không hủy được khi đang mất kết nối.'
     }), bg: () => posPage({ method: 'card' }),
-    note: ['Banner xám đậm (không đỏ, không vàng) để không bị hiểu là thất bại.', 'Biến thể chữ khi backend báo SmartPOS mất kết nối: "Máy SmartPOS SPOS-Q3 mất kết nối — đang thử lại".'] },
+    note: ['Warning (vàng) thay cho banner xám đậm: cảnh báo cần chú ý, tuyệt đối không đỏ.', 'Hộp trạng thái gần nhất giữ màu info nhưng mờ đi (dữ liệu cũ).', 'Biến thể chữ khi backend báo SmartPOS mất kết nối: "Máy SmartPOS SPOS-Q3 mất kết nối — đang thử lại".'] },
 
-  { id: 'cancel-confirm', group: 'Hủy', dot: 'var(--red)', label: 'Xác nhận hủy yêu cầu',
+  { id: 'cancel-confirm', group: 'Hủy', tone: 'warning', label: 'Xác nhận hủy yêu cầu',
     overlay: () => sposModal({ ...WAIT_PAYMENT, actions: waitActions() }) + confirmDialog({
-      icon: 'alert', color: '#faad14',
+      icon: 'alert', color: 'var(--warning-ic)',
       title: 'Hủy yêu cầu thanh toán trên SmartPOS?',
       body: `Hỏi khách hoặc xem màn hình SmartPOS trước khi hủy.
         <ul><li>Nếu khách <b>đã thanh toán xong</b> trên máy, tiền vẫn có thể về và đơn sẽ được xác nhận.</li><li>Hệ thống sẽ chờ VNPay xác nhận hủy trước khi trả ghế.</li></ul>`,
       foot: btn({ label: 'Quay lại', lg: false, block: false, goto: 'waiting-payment' }) + btn({ label: 'Hủy yêu cầu', primary: true, danger: true, lg: false, block: false, goto: 'cancel-requested' })
     }), bg: () => posPage({ method: 'card' }),
-    note: ['Modal.confirm chồng lên màn chờ; nút mặc định là "Quay lại" (an toàn).'] },
-  { id: 'cancel-requested', group: 'Hủy', dot: 'var(--blue)', label: 'CANCEL_REQUESTED · chờ VNPay xác nhận hủy',
+    note: ['Modal.confirm kiểu warning chồng lên màn chờ; nút mặc định là "Quay lại" (an toàn). Nút "Hủy yêu cầu" danger như các thao tác hủy khác.'] },
+  { id: 'cancel-requested', group: 'Hủy', tone: 'warning', label: 'CANCEL_REQUESTED · chờ xác nhận hủy',
     overlay: () => sposModal({
-      tag: titleTag('blue', 'Đang chờ xác nhận hủy'),
-      status: statusCard({ tone: 'blue', icon: 'hourglass', title: 'Đã gửi yêu cầu hủy — chờ VNPay xác nhận', desc: 'Chưa trả ghế. Nếu khách đã thanh toán, tiền vẫn có thể về và đơn sẽ chuyển sang thành công.', timer: '0:09', timerLabel: 'Đã gửi hủy',
-        extra: `<div class="alert warning" style="margin-top:8px;padding:6px 10px">${ic('alert')}<div class="d" style="color:#614700">Không thu tiền bằng hình thức khác cho tới khi có kết quả.</div></div>` }),
+      tag: titleTag('warning', 'Đang chờ xác nhận hủy'),
+      status: statusCard({ tone: 'warning', icon: 'hourglass', title: 'Đã gửi yêu cầu hủy — chờ VNPay xác nhận', desc: 'Chưa trả ghế. Nếu khách đã thanh toán, tiền vẫn có thể về và đơn chuyển sang thành công. Không thu tiền bằng hình thức khác cho tới khi có kết quả.', timer: '0:09', timerLabel: 'Đã gửi hủy' }),
       screen: SCREENS.cancelling, payType: 'card',
       actions: btn({ label: 'Kiểm tra lại', icon: 'searchCheck', primary: true, goto: 'cancelled' }) + btn({ label: 'Đã gửi yêu cầu hủy', icon: 'x', disabled: true })
     }), bg: () => posPage({ method: 'card' }),
-    note: ['Vẫn là trạng thái chờ (xanh dương) + nhắc vàng nhỏ: tiền vẫn có thể về.'] },
-  { id: 'cancelled', group: 'Hủy', dot: 'var(--gray)', label: 'CANCELLED · đã hủy',
+    note: ['Warning thay cho info + alert vàng lồng bên trong: một hộp, một màu, vẫn nhắc tiền có thể về.'] },
+  { id: 'cancelled', group: 'Hủy', tone: 'error', label: 'CANCELLED · đã hủy',
     overlay: () => sposModal({
-      tag: titleTag('', 'Đã hủy'),
-      status: statusCard({ tone: 'gray', icon: 'ban', title: 'Đã hủy yêu cầu thanh toán', desc: 'VNPay xác nhận không có giao dịch. Ghế đã được trả; có thể bán lại hoặc chọn phương thức khác.' }),
+      tag: titleTag('error', 'Đã hủy'),
+      status: statusCard({ tone: 'error', icon: 'ban', title: 'Đã hủy yêu cầu thanh toán', desc: 'VNPay xác nhận không có giao dịch. Ghế đã được trả; có thể bán lại hoặc chọn phương thức khác.' }),
       screen: SCREENS.idle, screenCls: 'off', payType: 'card', actions: btn({ label: 'Đóng', primary: true, goto: 'checkout-available' })
     }), bg: () => posPage({ method: 'card' }),
-    note: ['Xám trung tính: kết thúc bình thường, không phải lỗi.'] },
-  { id: 'expired', group: 'Hủy', dot: 'var(--gray)', label: 'EXPIRED · hết hạn',
+    note: ['Error (đỏ): yêu cầu đã kết thúc, không thu được tiền. Mô tả nói rõ "không có giao dịch, ghế đã trả".'] },
+  { id: 'expired', group: 'Hủy', tone: 'error', label: 'EXPIRED · hết hạn',
     overlay: () => sposModal({
-      tag: titleTag('', 'Hết hạn'),
-      status: statusCard({ tone: 'gray', icon: 'clock', title: 'Yêu cầu thanh toán đã hết hạn', desc: 'Khách chưa thanh toán trong thời gian cho phép; VNPay xác nhận không có giao dịch. Ghế đã được trả.' }),
+      tag: titleTag('error', 'Hết hạn'),
+      status: statusCard({ tone: 'error', icon: 'clock', title: 'Yêu cầu thanh toán đã hết hạn', desc: 'Khách chưa thanh toán trong thời gian cho phép; VNPay xác nhận không có giao dịch. Ghế đã được trả.' }),
       screen: SCREENS.idle, screenCls: 'off', payType: 'card', actions: btn({ label: 'Đóng', primary: true, goto: 'checkout-available' })
     }), bg: () => posPage({ method: 'card' }),
-    note: ['Khác UNKNOWN: EXPIRED là kết quả đã xác nhận (không có tiền).'] },
+    note: ['Error (đỏ), icon đồng hồ. Khác UNKNOWN: EXPIRED là kết quả đã xác nhận (không có tiền).'] },
 
-  { id: 'success', group: 'Kết quả', dot: 'var(--green)', label: 'PAID · thành công + đang in',
+  { id: 'success', group: 'Kết quả', tone: 'success', label: 'PAID · thành công + đang in',
     overlay: () => sposModal({
-      tag: titleTag('green', 'Đã thanh toán'),
-      status: statusCard({ tone: 'green', icon: 'circleCheck', title: 'Thanh toán thành công', desc: 'Đang in vé (1/2)… Màn này tự đóng khi in xong.' }),
+      tag: titleTag('success', 'Đã thanh toán'),
+      status: statusCard({ tone: 'success', icon: 'circleCheck', title: 'Thanh toán thành công', desc: 'Đang in vé (1/2)… Màn này tự đóng khi in xong.' }),
       screen: SCREENS.success, screenCls: 'ok', payType: 'card', txn: '14523987',
       actions: btn({ label: 'Đang in vé…', icon: 'printer', primary: true, loading: true }) + btn({ label: 'Đóng', disabled: true })
-    }) + `<div class="notif-stack">${notif({ icon: 'circleCheck', title: 'Thanh toán thành công', desc: `Đơn #${ORDER.id} · ${money(ORDER.amount)} qua VNPay SmartPOS (Thẻ). Đang in 2 vé.` })}</div>`,
+    }) + msgHolder([['success', 'Thanh toán thành công! Đang cập nhật dữ liệu...'], ['loading', 'Đang in vé...']]),
     bg: () => posPage({ method: 'card' }),
-    note: ['Xanh lá. Sau khi backend xác nhận PAID → gọi luồng in vé hiện có.', 'Toast góc phải (antd notification) vẫn còn khi modal đã đóng.'] },
-  { id: 'failed', group: 'Kết quả', dot: 'var(--red)', label: 'FAILED · thất bại đã xác nhận',
+    note: ['Toast giống hệt VNPayQR trong Actions.tsx: message.success("Thanh toán thành công! Đang cập nhật dữ liệu...") rồi handlePrint → message.open({ type: "loading", key: "plan-screening-print-<orderId>", content: "Đang in vé..." }), sau đó cùng key đổi thành "In vé thành công".', 'Không còn thẻ notification tự vẽ ở góc phải.'] },
+  { id: 'failed', group: 'Kết quả', tone: 'error', label: 'FAILED · thất bại đã xác nhận',
     overlay: () => sposModal({
-      tag: titleTag('red', 'Thất bại'),
-      status: statusCard({ tone: 'red', icon: 'circleX', title: 'Thanh toán không thành công', desc: 'Ngân hàng từ chối giao dịch: Không đủ số dư.',
+      tag: titleTag('error', 'Thất bại'),
+      status: statusCard({ tone: 'error', icon: 'circleX', title: 'Thanh toán không thành công', desc: 'Ngân hàng từ chối giao dịch: Không đủ số dư.',
         extra: `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><span class="tag red">Mã lỗi: 51</span><span class="tag">Khách chưa bị trừ tiền</span></div>` }),
       screen: SCREENS.failed, screenCls: 'bad', payType: 'card',
       actions: btn({ label: 'Thử lại trên SmartPOS', icon: 'refresh', primary: true, goto: 'waiting-device' }) + btn({ label: 'Hủy yêu cầu', icon: 'x', danger: true, goto: 'cancelled' }),
       hint: 'Thử lại dùng cùng hình thức Thẻ (khách có thể đổi thẻ). Muốn chuyển sang QR: Hủy yêu cầu rồi chọn lại.'
     }), bg: () => posPage({ method: 'card' }),
-    note: ['Đỏ chỉ dùng cho thất bại ĐÃ XÁC NHẬN, kèm lý do + mã lỗi từ VNPay.', '"Thử lại" gửi yêu cầu mới tới cùng máy, giữ nguyên đơn và hình thức.'] },
-  { id: 'unknown', group: 'Kết quả', dot: 'var(--amber)', label: 'UNKNOWN · chưa xác định',
+    note: ['Error chỉ dùng cho kết quả ĐÃ XÁC NHẬN, kèm lý do + mã lỗi từ VNPay.', '"Thử lại" gửi yêu cầu mới tới cùng máy, giữ nguyên đơn và hình thức.'] },
+  { id: 'unknown', group: 'Kết quả', tone: 'warning', label: 'UNKNOWN · chưa xác định',
     overlay: () => sposModal({
-      tag: titleTag('amber', 'Chưa xác định'),
-      status: statusCard({ tone: 'amber', icon: 'circleHelp', title: 'Chưa xác định kết quả thanh toán', desc: 'Đã quá thời gian chờ nhưng VNPay chưa trả kết quả. Đây không phải thất bại.', timer: '15:40',
+      tag: titleTag('warning', 'Chưa xác định'),
+      status: statusCard({ tone: 'warning', icon: 'circleHelp', title: 'Chưa xác định kết quả thanh toán', desc: 'Đã quá thời gian chờ nhưng VNPay chưa trả kết quả. Đây không phải thất bại.', timer: '15:40',
         extra: `<ol><li>Xem màn hình máy <b>${TERM.code}</b>: thành công hay không?</li><li>Bấm <b>Kiểm tra lại</b>. Không thu tiền bằng hình thức khác.</li><li>Vẫn chưa rõ: <b>gọi quản lý ca</b>.</li></ol>` }),
       screen: SCREENS.unknown, screenCls: 'unk', payType: 'card',
       actions: btn({ label: 'Kiểm tra lại', icon: 'searchCheck', primary: true, goto: 'success' }) + btn({ label: 'Đóng, chờ quản lý xử lý', icon: 'call', goto: 'toast-other-screen' }),
       hint: 'Không đổi phương thức thanh toán cho đơn này.'
     }), bg: () => posPage({ method: 'card' }),
-    note: ['Cam/hổ phách, biểu tượng dấu hỏi – khác hẳn đỏ.', 'Không có nút đổi phương thức. Nút phụ chỉ đóng màn; khi backend xác nhận sau đó, thu ngân nhận toast (xem "Màn khác").'] },
-  { id: 'reconcile-required', group: 'Kết quả', dot: 'var(--purple)', label: 'RECONCILE_REQUIRED · cần đối soát',
+    note: ['Warning (vàng) + dấu hỏi: khác hẳn đỏ, không được hiểu là thất bại.', 'Không có nút đổi phương thức. Nút phụ chỉ đóng màn; khi backend xác nhận sau đó, thu ngân nhận notification (xem "Màn khác").'] },
+  { id: 'reconcile-required', group: 'Kết quả', tone: 'warning', label: 'RECONCILE_REQUIRED · cần đối soát',
     bg: () => posPage({ method: 'card' }),
     overlay: () => confirmDialog({
-      icon: 'scale', color: '#722ed1', width: 600,
-      title: `<span style="display:flex;align-items:center;gap:8px">Cần đối soát — không in vé <span class="tag purple b">Đơn #412310</span></span>`,
+      icon: 'scale', color: 'var(--warning-ic)', width: 600,
+      title: `<span style="display:flex;align-items:center;gap:8px">Cần đối soát — không in vé <span class="tag filled purple b">Đơn #412310</span></span>`,
       body: `VNPay báo đã nhận tiền cho một đơn đã đóng/hủy trên hệ thống. <b>Không in vé</b> cho đơn này và báo quản lý để đối soát hoặc hoàn tiền.
         <div class="dl"><div>Số tiền VNPay báo nhận</div><div class="tabular">${money(90000)}</div><div>Mã GD VNPay</div><div class="mono">14520011</div><div>Máy SmartPOS</div><div>${TERM.code} · ${TERM.name}</div><div>Thời điểm nhận tiền</div><div>19:04:37 · 27/11/2026</div><div>Trạng thái đơn</div><div>Đã hủy lúc 19:03:58</div></div>`,
-      foot: btn({ label: 'Sao chép thông tin', icon: 'copy', lg: false, block: false }) + btn({ label: 'Đã báo quản lý', primary: true, lg: false, block: false, goto: 'checkout-available', extra: 'style="background:#722ed1;border-color:#722ed1"' })
+      foot: btn({ label: 'Sao chép thông tin', icon: 'copy', lg: false, block: false }) + btn({ label: 'Đã báo quản lý', primary: true, lg: false, block: false, goto: 'checkout-available' })
     }),
-    note: ['Tím + biểu tượng cân: tách biệt khỏi lỗi (đỏ) và chưa rõ (cam).', 'Đơn cũng nên có tag "Cần đối soát" trong Lịch sử đơn.'] },
+    note: ['Warning (vàng) + biểu tượng cân thay cho tím: cần người xử lý, không phải thất bại. Nút chính dùng màu primary của app.', 'Đơn cũng nên có tag "Cần đối soát" trong Lịch sử đơn.'] },
 
-  { id: 'toast-other-screen', group: 'Màn khác', dot: 'var(--green)', label: 'Toast: đã thanh toán khi ở màn khác',
+  { id: 'toast-other-screen', group: 'Màn khác', tone: 'success', label: 'Notification: đã thanh toán khi ở màn khác',
     bg: () => posPage({ other: true }),
     overlay: () => `<div class="notif-stack">${notif({
-      icon: 'circleCheck', title: 'Thanh toán thành công',
+      type: 'success', title: 'Thanh toán thành công',
       desc: `Đơn #${ORDER.id} đã thanh toán qua VNPay SmartPOS (${TERM.code}) — ${money(ORDER.amount)}`,
       sub: `${ORDER.film} · Ghế ${ORDER.seats} · ${ORDER.time}`,
       acts: btn({ label: 'Xem đơn', lg: false, block: false }) + btn({ label: 'In vé', icon: 'printer', primary: true, lg: false, block: false, goto: 'success' })
     })}</div>`,
-    note: ['Thu ngân đang ở suất chiếu khác (hoặc Lịch sử đơn) khi backend xác nhận đơn cũ → notification góc phải, không tự đóng.', '"In vé" chạy luồng in hiện có cho đơn đó; "Xem đơn" mở chi tiết đơn.'] },
-  { id: 'toast-reconcile', group: 'Màn khác', dot: 'var(--purple)', label: 'Toast: cần đối soát',
+    note: ['notification.success({ key: "vnpay-spos-paid-<orderId>", title, description, actions, duration: 0 }) từ useAntdApp(): góc phải trên, icon/nút đóng/animation mặc định của antd, giữ tới khi thu ngân đóng.', 'Chống trùng giữ nguyên: notifier chỉ gọi onPaid một lần mỗi đơn (markSmartPosPaidHandled, dùng chung với tracker); key theo orderId để lần gọi lặp chỉ cập nhật cùng thẻ.'] },
+  { id: 'toast-reconcile', group: 'Màn khác', tone: 'warning', label: 'Notification: cần đối soát',
     bg: () => posPage({ other: true }),
     overlay: () => `<div class="notif-stack">${notif({
-      tone: 'purple', icon: 'scale', title: 'Cần đối soát — không in vé',
+      type: 'warning', title: 'Cần đối soát — không in vé',
       desc: `Đơn #412310: VNPay báo nhận ${money(90000)} qua ${TERM.code} nhưng đơn đã hủy lúc 19:03:58.`,
       sub: 'Báo quản lý để đối soát hoặc hoàn tiền.',
-      acts: btn({ label: 'Xem chi tiết', primary: true, lg: false, block: false, goto: 'reconcile-required', extra: 'style="background:#722ed1;border-color:#722ed1"' })
+      acts: btn({ label: 'Xem chi tiết', primary: true, lg: false, block: false, goto: 'reconcile-required' })
     })}</div>`,
-    note: ['Biến thể tím cho RECONCILE_REQUIRED khi thu ngân ở màn khác; không có nút In vé.', '"Xem chi tiết" mở hộp đối soát đầy đủ.'] }
+    note: ['notification.warning({ key: "vnpay-spos-reconcile-<orderId>", …, duration: 0 }); một lần mỗi đơn qua markSmartPosReconcileHandled. Không có nút In vé.', '"Xem chi tiết" mở hộp đối soát đầy đủ.'] }
 ];
+const TONE_DOT = { success: 'var(--success-ic)', info: 'var(--info-ic)', warning: 'var(--warning-ic)', error: 'var(--error-ic)', neutral: '#bfbfbf' };
 
 /* ---------------- Rendering ---------------- */
 const params = new URLSearchParams(location.search);
 if (params.get('bare') === '1') document.body.classList.add('bare');
 const FRAME_WIDTH = params.get('w') === '1024' ? 1024 : 1366;
+const THEME = params.get('theme') === 'dark' ? 'dark' : 'light';
+if (THEME === 'dark') document.body.classList.add('dark');
+document.querySelectorAll('#themes a').forEach((a) => {
+  if (a.dataset.theme === THEME) a.style.fontWeight = '700';
+  const url = new URL(location.href);
+  url.searchParams.set('theme', a.dataset.theme);
+  a.href = url.href;
+});
 document.getElementById('frame').classList.add(`w${FRAME_WIDTH}`);
 document.querySelectorAll('#sizes a').forEach((a) => {
   if (Number(a.dataset.w) === FRAME_WIDTH) a.style.fontWeight = '700';
@@ -1030,7 +1156,7 @@ function renderNav(activeId) {
   let html = '', group = '';
   STATES.forEach((s, i) => {
     if (s.group !== group) { group = s.group; html += `<div class="grp">${group}</div>`; }
-    html += `<a href="?state=${s.id}" data-id="${s.id}" class="${s.id === activeId ? 'active' : ''}"><span class="n">${String(i + 1).padStart(2, '0')}</span><span class="dot" style="background:${s.dot}"></span><span>${s.label}</span></a>`;
+    html += `<a href="?state=${s.id}" data-id="${s.id}" class="${s.id === activeId ? 'active' : ''}"><span class="n">${String(i + 1).padStart(2, '0')}</span><span class="dot" style="background:${TONE_DOT[s.tone]}"></span><span>${s.label}</span></a>`;
   });
   document.getElementById('nav').innerHTML = html;
 }
@@ -1041,6 +1167,14 @@ function render(id) {
   document.getElementById('overlay').innerHTML = s.overlay ? s.overlay() : '';
   document.getElementById('note').innerHTML = `<b>Ghi chú thiết kế</b><ul>${(s.note || []).map((n) => `<li>${n}</li>`).join('')}</ul>`;
   document.body.dataset.state = s.id;
+  // Cài đặt: cuộn nội dung tới mục "Liên kết SmartPOS" (trang thật cuộn được, phần máy POS nằm phía trên).
+  const scroller = document.querySelector('[data-scroll-to]');
+  if (scroller) {
+    const target = document.getElementById(scroller.dataset.scrollTo);
+    const top = target.offsetTop - scroller.offsetTop;
+    const overflow = top + target.offsetHeight + 24 - scroller.clientHeight;
+    scroller.scrollTop = Math.max(0, Math.min(top - 4, overflow));
+  }
   renderNav(s.id);
   fit();
 }
