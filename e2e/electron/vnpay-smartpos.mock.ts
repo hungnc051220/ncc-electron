@@ -155,6 +155,14 @@ export interface MockState {
   /** Ghế đang chọn theo máy POS (`selecting-chairs`). */
   selecting: Map<string, Set<string>>;
   printCalls: number;
+  /** Đơn hiện tại (mã đơn, hình thức thu ngân chọn). E2E dùng `ORDER_ID` cố định. */
+  orderId: number;
+  paymentType: PaymentType;
+  /**
+   * Chế độ thử tay (`vnpay-smartpos.sandbox.spec.ts`): mỗi đơn mới một mã, gửi yêu cầu thì về
+   * "chờ máy nhận". `null` = E2E (giữ nguyên dữ liệu do kịch bản đặt).
+   */
+  nextOrderId: number | null;
 }
 
 export const availableConfig = (
@@ -181,8 +189,10 @@ export const buildStatus = (
     paymentType = "VNPAY_QRCODE" as PaymentType,
     requestStatus = "ACTIVE",
     amount = 180000,
-    startedAgoMs = 42_000
+    startedAgoMs = 42_000,
+    orderId = ORDER_ID
   }: {
+    orderId?: number;
     paymentType?: PaymentType;
     requestStatus?: "ACTIVE" | "COMPLETED" | "CANCELLED" | "EXPIRED";
     amount?: number;
@@ -192,7 +202,7 @@ export const buildStatus = (
   const paid = paymentState === "PAID";
   const withBill = !["WAITING_DEVICE", "NOT_REQUESTED"].includes(paymentState);
   return {
-    orderId: ORDER_ID,
+    orderId,
     orderStatusId: paid ? 30 : paymentState === "ORDER_CLOSED" ? 60 : 10,
     paymentStatusId: paid ? 30 : 10,
     isPaid: paid,
@@ -210,9 +220,9 @@ export const buildStatus = (
     },
     bill: withBill
       ? {
-          billNumber: "SP412345K7Q2",
+          billNumber: `SP${orderId}K7Q2`,
           providerBillRef: null,
-          orderId: ORDER_ID,
+          orderId,
           paymentType,
           terminalCode: "SPOS-Q3",
           amount,
@@ -255,11 +265,14 @@ export const createMockState = (): MockState => ({
   order: null,
   screeningOrders: [],
   selecting: new Map(),
-  printCalls: 0
+  printCalls: 0,
+  orderId: ORDER_ID,
+  paymentType: "VNPAY_QRCODE",
+  nextOrderId: null
 });
 
 const orderResponse = (state: MockState, body: Record<string, unknown>) => ({
-  id: ORDER_ID,
+  id: state.orderId,
   orderGuid: "e2e",
   storeId: 1,
   customerId: 0,
@@ -280,10 +293,10 @@ const orderResponse = (state: MockState, body: Record<string, unknown>) => ({
   voucherCode: null,
   createdOnUtc: iso(),
   printedOnUtc: state.printedOnUtc,
-  barCode: "412345",
+  barCode: String(state.orderId),
   items: [
     {
-      orderId: ORDER_ID,
+      orderId: state.orderId,
       planScreenId: SCREENING_ID,
       positionId: 2,
       quantity: 2,
@@ -336,6 +349,15 @@ export const installMockBackend = async (page: Page, state: MockState, unknown: 
         const { status, code, details } = state.createError;
         return fulfill(route, status, { statusCode: status, code, message: code, details });
       }
+      const requested = (body as { paymentType?: PaymentType } | undefined)?.paymentType;
+      if (requested) state.paymentType = requested;
+      if (state.nextOrderId !== null) {
+        state.status = buildStatus("WAITING_DEVICE", {
+          orderId: state.orderId,
+          paymentType: state.paymentType,
+          startedAgoMs: 0
+        });
+      }
       return fulfill(route, 201, state.status);
     }
     if (path.startsWith(`${spos}/orders/`) && path.endsWith("/status")) {
@@ -343,8 +365,25 @@ export const installMockBackend = async (page: Page, state: MockState, unknown: 
       return fulfill(route, 200, state.status);
     }
     if (path.endsWith("/cancel-payment") && method === "POST") {
-      state.status = buildStatus("CANCEL_REQUESTED");
+      state.status = buildStatus("CANCEL_REQUESTED", {
+        orderId: state.orderId,
+        paymentType: state.paymentType
+      });
       return fulfill(route, 200, state.status);
+    }
+    if (
+      path.startsWith(`${spos}/terminals/`) &&
+      method === "PUT" &&
+      Array.isArray(state.terminals)
+    ) {
+      const terminalCode = decodeURIComponent(path.split("/").pop() ?? "");
+      const saved = { ...(body as object), terminalCode, updatedAt: iso() };
+      state.terminals = state.terminals.map((item) =>
+        (item as { terminalCode: string }).terminalCode === terminalCode
+          ? { ...(item as object), ...saved }
+          : item
+      );
+      return fulfill(route, 200, saved);
     }
     if (path === `${spos}/terminals`) {
       return state.terminals === "forbidden"
@@ -354,6 +393,12 @@ export const installMockBackend = async (page: Page, state: MockState, unknown: 
 
     if (path === "/api/pos/order" && method === "POST") {
       state.createdOrders += 1;
+      if (state.nextOrderId !== null) {
+        state.orderId = state.nextOrderId;
+        state.nextOrderId += 1;
+        state.printedOnUtc = null;
+        state.status = buildStatus("NOT_REQUESTED", { orderId: state.orderId });
+      }
       if (state.orderCreateDelayMs) {
         await new Promise((resolve) => setTimeout(resolve, state.orderCreateDelayMs));
       }
@@ -446,9 +491,15 @@ export const installMockBackend = async (page: Page, state: MockState, unknown: 
 /** Giả lập Socket.IO (Engine.IO v4) để phát `vnpaySposPaymentUpdated`; không có server thật. */
 export class FakeSocketIo {
   private sockets = new Set<WebSocketRoute>();
+  /** Mất kết nối: từ chối kết nối mới cho tới khi tắt. */
+  offline = false;
 
   async install(page: Page) {
     await page.routeWebSocket(/socket\.io/, (ws) => {
+      if (this.offline) {
+        void ws.close();
+        return;
+      }
       this.sockets.add(ws);
       ws.send(
         `0${JSON.stringify({
@@ -479,14 +530,14 @@ export class FakeSocketIo {
     for (const ws of this.sockets) ws.send(`42/socket,${JSON.stringify([event, payload])}`);
   }
 
-  emitPaymentUpdated(billStatus: string | null = null) {
+  emitPaymentUpdated(billStatus: string | null = null, orderId = ORDER_ID) {
     this.emit("vnpaySposPaymentUpdated", {
-      orderId: ORDER_ID,
+      orderId,
       requestId: "req-e2e",
       terminalCode: "SPOS-Q3",
       posShortName: POS,
       requestStatus: "ACTIVE",
-      billNumber: "SP412345K7Q2",
+      billNumber: `SP${orderId}K7Q2`,
       billStatus,
       changedAt: iso()
     });
