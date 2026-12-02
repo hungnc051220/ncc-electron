@@ -528,8 +528,13 @@ describe("Actions", () => {
 
     fireEvent.click(screen.getByTestId("apply-discount"));
 
+    // Bottom Action Bar hiển thị tiền giảm kèm dấu trừ ("−25.000 ₫").
     await waitFor(() => {
-      expect(getMoneyTexts(25000)).toHaveLength(1);
+      expect(
+        screen.getAllByText(
+          (content) => content.replace(/\s/g, "") === `−${formatMoney(25000)}`.replace(/\s/g, "")
+        )
+      ).toHaveLength(1);
       expect(getMoneyTexts(225000)).toHaveLength(1);
     });
   });
