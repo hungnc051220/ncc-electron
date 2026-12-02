@@ -23,17 +23,20 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+// Collator tạo một lần: `localeCompare(..., locale, options)` dựng lại collator ở mỗi lần so sánh,
+// sắp xếp vài nghìn dòng chậm hơn khoảng 30 lần.
+const viTextCollator = new Intl.Collator("vi", { sensitivity: "base" });
+const viNaturalCollator = new Intl.Collator("vi", { numeric: true, sensitivity: "base" });
+const defaultNaturalCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
 export const compareText = (left?: string | null, right?: string | null) =>
-  (left || "").localeCompare(right || "", "vi", { sensitivity: "base" });
+  viTextCollator.compare(left || "", right || "");
 
 export const compareNaturalText = (left?: string | null, right?: string | null) =>
-  (left || "").localeCompare(right || "", "vi", { numeric: true, sensitivity: "base" });
+  viNaturalCollator.compare(left || "", right || "");
 
 export const compareNullableText = (left?: string | null, right?: string | null) =>
-  (left ?? "").localeCompare(right ?? "", undefined, {
-    numeric: true,
-    sensitivity: "base"
-  });
+  defaultNaturalCollator.compare(left ?? "", right ?? "");
 
 export const compareNumber = (left?: number | null, right?: number | null) =>
   (left || 0) - (right || 0);

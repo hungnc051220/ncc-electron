@@ -21,11 +21,8 @@ import {
 
 const noop = () => undefined;
 
-/**
- * NCC đặt `colorBgLayout = #FFFFFF` (antd dùng làm nền rãnh Segmented): trả lại nền xám như
- * `films/components/Filter.tsx` để mục đang chọn nổi bật; cùng độ đậm chữ để bề rộng không đổi khi chuyển.
- */
-export const SEGMENTED_CLASS = "bg-gray-200/80 font-medium dark:bg-black";
+/** Cùng độ đậm chữ cho mọi mục để bề rộng Segmented không đổi khi chuyển. */
+export const SEGMENTED_CLASS = "font-medium";
 
 /** Ô ghế đã bán ở các cỡ thật của POS, trước và sau khi áp dụng ảnh (cùng component `Seat` của sơ đồ). */
 export const SoldSeatSamples = ({ url }: { url?: string | null }) => {
