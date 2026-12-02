@@ -139,6 +139,13 @@ import {
 } from "./paperVoucherSale";
 import { paperVoucherKeys } from "@renderer/hooks/paperVouchers/keys";
 import {
+  FESTIVAL_PROMOTION_NOTICE,
+  getFestivalPromotionErrorMessage,
+  isFestivalFilm,
+  isFestivalPromotionError,
+  stripFestivalPromotions
+} from "../festivalPolicy";
+import {
   useSmartPosCheckout,
   type SmartPosCreatedOrder
 } from "@renderer/features/vnpaySpos/useSmartPosCheckout";
@@ -538,6 +545,8 @@ const Actions = ({
   const updateOrder = useUpdateOrder();
   const { data: screeningOrders } = useOrdersByScreening(planScreenId);
   const isPlanScreeningPast = isPlanScreeningLocked(data.projectDate, data.projectTime);
+  // Suất Liên hoan phim: bán đúng giá cấu hình, không giảm giá/voucher/U22/đổi điểm/voucher giấy.
+  const isFestival = isFestivalFilm(data.filmInfo?.statusCode);
   const [isCancelReservePending, setIsCancelReservePending] = useState(false);
 
   /**
@@ -729,6 +738,20 @@ const Actions = ({
     setOpenPaperVoucherDialog(false);
   }, [planScreenId]);
 
+  /** Bỏ mọi ưu đãi đã chọn (giảm giá theo ghế, voucher giấy, thẻ thành viên đã áp cho báo giá). */
+  const clearPromotionSelections = useCallback(() => {
+    setSelectedDiscountGroups((current) => (Object.keys(current).length ? {} : current));
+    setPaperVoucherLines((current) => (current.length ? [] : current));
+    setOpenPaperVoucherDialog(false);
+    setOpenDiscount(false);
+    setVipSelection(null);
+  }, []);
+
+  // Chuyển sang suất Liên hoan phim: không giữ lại ưu đãi đã chọn ở suất trước.
+  useEffect(() => {
+    if (isFestival) clearPromotionSelections();
+  }, [clearPromotionSelections, isFestival, planScreenId]);
+
   useEffect(() => {
     if (selectedSeats.length === 0 || cancelMode) {
       setPaperVoucherLines((current) => (current.length ? [] : current));
@@ -762,7 +785,7 @@ const Actions = ({
   }, [selectedSeats]);
 
   const discountGroupsPayload = useMemo(() => {
-    if (selectedSeats.length === 0) return undefined;
+    if (selectedSeats.length === 0 || isFestival) return undefined;
 
     const grouped = new Map<number, string[]>();
 
@@ -783,12 +806,17 @@ const Actions = ({
       discountId,
       chairIndices
     }));
-  }, [selectedDiscountGroups, selectedSeats]);
+  }, [isFestival, selectedDiscountGroups, selectedSeats]);
 
   // Body báo giá = body tạo đơn + voucher giấy; số tiền khách trả thêm do backend tính. Báo giá
   // không phụ thuộc phương thức thanh toán nên luôn gửi tiền mặt, đổi phương thức không báo giá lại.
   const paperVoucherQuoteDto = useMemo<OrderQuoteDto | null>(() => {
-    if (quotedPaperVoucherLines.length === 0 || cancelMode || selectedSeats.length === 0) {
+    if (
+      quotedPaperVoucherLines.length === 0 ||
+      cancelMode ||
+      selectedSeats.length === 0 ||
+      isFestival
+    ) {
       return null;
     }
     if (!posName || !posShortName) return null;
@@ -819,6 +847,7 @@ const Actions = ({
     cancelMode,
     discountGroupsPayload,
     exportInvoice,
+    isFestival,
     quotedPaperVoucherLines,
     planScreenId,
     posName,
@@ -1060,7 +1089,7 @@ const Actions = ({
     }
     if (verifySelectedSeats && !(await verifySelectedSeats())) return null;
 
-    const body: OrderDto = {
+    const orderBody: OrderDto = {
       planScreenId,
       floorNo: selectedSeats[0]?.floor || 1,
       paymentMethodSystemName: PaymentType.VNPAY_SPOS,
@@ -1077,6 +1106,8 @@ const Actions = ({
       hasManualInvoice: exportInvoice,
       ...buildSeatFieldsByFloor(selectedSeats)
     };
+    // Suất Liên hoan phim: thẻ thành viên chỉ để nhận diện khách, không gửi bất kỳ ưu đãi nào.
+    const body = isFestival ? stripFestivalPromotions(orderBody) : orderBody;
     const seatCodes = selectedSeats.map((seat) => seat.code).join(", ");
     const toCreated = (order: OrderResponseProps): SmartPosCreatedOrder => ({
       order,
@@ -1099,6 +1130,11 @@ const Actions = ({
       );
       return toCreated(order);
     } catch (error) {
+      if (isFestivalPromotionError(error)) {
+        clearPromotionSelections();
+        message.error(getFestivalPromotionErrorMessage(error));
+        return null;
+      }
       if (isU22PriceError(error)) {
         message.error(getU22PriceErrorMessage(error));
         return null;
@@ -1228,7 +1264,7 @@ const Actions = ({
     const paperVoucherOrder = paperVoucherDraft && bindPaperVoucherRequestId(paperVoucherDraft);
     const floorNo = selectedSeats[0]?.floor || 1;
 
-    const body: OrderDto = paperVoucherOrder?.body ?? {
+    const orderBody: OrderDto = paperVoucherOrder?.body ?? {
       planScreenId,
       floorNo,
       paymentMethodSystemName: paymentMethod.length > 0 ? paymentMethod[0] : "POS",
@@ -1245,6 +1281,8 @@ const Actions = ({
       hasManualInvoice: exportInvoice ? true : false,
       ...buildSeatFieldsByFloor(selectedSeats)
     };
+    // Suất Liên hoan phim: thẻ thành viên chỉ để nhận diện khách, không gửi bất kỳ ưu đãi nào.
+    const body = isFestival ? stripFestivalPromotions(orderBody) : orderBody;
 
     createOrder.mutate(body, {
       onSuccess: async (order: OrderResponseProps) => {
@@ -1360,6 +1398,15 @@ const Actions = ({
         }
       },
       onError: (error: unknown) => {
+        // Suất Liên hoan phim không nhận ưu đãi: backend không tạo đơn. Bỏ ưu đãi đã chọn để bán lại
+        // đúng giá cấu hình.
+        if (isFestivalPromotionError(error)) {
+          if (paperVoucherOrder) setPaperVoucherAttempt(null);
+          clearPromotionSelections();
+          message.error(getFestivalPromotionErrorMessage(error));
+          return;
+        }
+
         // Giá U22 đã đổi / thiếu xác nhận: backend không tạo đơn, không ghi gì. Bỏ U22 đã chọn để thu
         // ngân mở lại thẻ VIP và xác nhận giá mới.
         if (isU22PriceError(error)) {
@@ -1441,12 +1488,19 @@ const Actions = ({
         queryClient.invalidateQueries({ queryKey: ordersKeys.getOrdersByScreening(planScreenId) });
       },
       onError: (error: unknown) => {
+        if (isFestivalPromotionError(error)) {
+          clearPromotionSelections();
+          message.error(getFestivalPromotionErrorMessage(error));
+          return;
+        }
         message.error(getApiErrorMessage(error, "Giữ chỗ thất bại"));
       }
     });
   };
 
   const priceDiscount = useMemo(() => {
+    if (isFestival) return 0;
+
     return selectedSeats.reduce((total, seat) => {
       const seatKey = getSeatDiscountKey(seat);
       const discountId = selectedDiscountGroups[seatKey];
@@ -1454,7 +1508,7 @@ const Actions = ({
 
       return total + calculateSeatDiscount(seat, discount);
     }, 0);
-  }, [discountsById, selectedDiscountGroups, selectedSeats]);
+  }, [discountsById, isFestival, selectedDiscountGroups, selectedSeats]);
 
   // Box thông tin theo phương án A đã duyệt: trái 3 dòng như hoá đơn, phải khối Thành tiền.
   const summaryLabelClass =
@@ -1483,7 +1537,16 @@ const Actions = ({
     {
       key: "3",
       label: <span className={summaryLabelClass}>Giảm giá</span>,
-      children: (
+      children: isFestival ? (
+        <Tooltip title={FESTIVAL_PROMOTION_NOTICE}>
+          <p
+            data-testid="festival-discount-disabled"
+            className="shrink-0 cursor-not-allowed text-right text-xs leading-5 font-bold whitespace-nowrap text-slate-400 xl:text-sm dark:text-stone-500"
+          >
+            Không áp dụng
+          </p>
+        </Tooltip>
+      ) : (
         // Giảm giá dạng chữ (phương án B, không gạch chân, không mũi tên): chưa chọn "Chọn giảm giá"
         // xanh, đã chọn "−17.000 ₫" đỏ. Độ cao dòng cố định để không tràn khỏi hàng.
         <button
@@ -2348,16 +2411,18 @@ const Actions = ({
               size="small"
               count={paperVoucherLines.reduce((total, line) => total + line.quantity, 0)}
             >
-              <Button
-                variant="outlined"
-                className={cn(ACTION_TILE_CLASS, ACTION_TILE_TONE_CLASS.violet)}
-                icon={<TicketPercent className={ACTION_TILE_ICON_CLASS} />}
-                aria-busy={isSeatSelectionPending}
-                disabled={disableNonCancelActions || selectedSeats.length === 0}
-                onClick={() => setOpenPaperVoucherDialog(true)}
-              >
-                Voucher giấy
-              </Button>
+              <Tooltip title={isFestival ? FESTIVAL_PROMOTION_NOTICE : undefined}>
+                <Button
+                  variant="outlined"
+                  className={cn(ACTION_TILE_CLASS, ACTION_TILE_TONE_CLASS.violet)}
+                  icon={<TicketPercent className={ACTION_TILE_ICON_CLASS} />}
+                  aria-busy={isSeatSelectionPending}
+                  disabled={disableNonCancelActions || selectedSeats.length === 0 || isFestival}
+                  onClick={() => setOpenPaperVoucherDialog(true)}
+                >
+                  Voucher giấy
+                </Button>
+              </Tooltip>
             </Badge>
           )}
         </div>
@@ -2487,7 +2552,8 @@ const Actions = ({
           onBooking={onVipCardConfirm}
           planScreenId={planScreenId}
           selectedSeats={selectedSeats}
-          hasSeatTypeDiscount={Object.keys(selectedDiscountGroups).length > 0}
+          hasSeatTypeDiscount={!isFestival && Object.keys(selectedDiscountGroups).length > 0}
+          isFestival={isFestival}
           filmVersionCode={data.filmInfo.versionCode}
         />
       )}

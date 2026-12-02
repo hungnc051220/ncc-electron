@@ -312,7 +312,10 @@ const createdOrder = {
   createdOnUtc: new Date().toISOString()
 };
 
-const renderActions = (setSelectedSeats = vi.fn()) => {
+const renderActions = (
+  setSelectedSeats = vi.fn(),
+  data: PlanScreeningDetailProps = planScreening
+) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } }
   });
@@ -322,7 +325,7 @@ const renderActions = (setSelectedSeats = vi.fn()) => {
         <App>
           <MemoryRouter>
             <Actions
-              data={planScreening}
+              data={data}
               planScreenId={1}
               selectedSeats={seats}
               setSelectedSeats={setSelectedSeats}
@@ -713,6 +716,21 @@ describe("Actions · VNPay SmartPOS", { timeout: 20_000 }, () => {
     expect(mocks.message.warning).toHaveBeenCalledWith(
       expect.stringContaining(`Đã tìm thấy đơn #${ORDER_ID}`)
     );
+  });
+
+  it("suất Liên hoan phim: SmartPOS vẫn bán đúng giá, đơn không mang ưu đãi", async () => {
+    renderActions(vi.fn(), {
+      ...planScreening,
+      filmInfo: { ...planScreening.filmInfo, statusCode: "FESTIVAL" }
+    });
+    await startPayment("Quét mã QR");
+
+    await waitFor(() => expect(mocks.createOrderMutate).toHaveBeenCalledTimes(1));
+    const actualBody = mocks.createOrderMutate.mock.calls[0][0];
+    expect(actualBody).toMatchObject({ paymentMethodSystemName: PaymentType.VNPAY_SPOS });
+    for (const key of ["discountGroups", "voucherCode", "expectedU22Price", "pointReward"]) {
+      expect(actualBody).not.toHaveProperty(key);
+    }
   });
 
   it("đơn tổng 0đ: radio SmartPOS bị khóa", async () => {

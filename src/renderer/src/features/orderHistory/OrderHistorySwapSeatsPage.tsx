@@ -17,6 +17,7 @@ import { RotateCcw, TimerOff, X } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import Seats from "../planScreening/components/Seats";
+import { FESTIVAL_SWAP_BLOCKED_MESSAGE, isFestivalFilm } from "../planScreening/festivalPolicy";
 
 const buildSeatFieldsByFloor = (selectedSeats: ListSeat[]) => {
   const floors = [1, 2, 3] as const;
@@ -79,6 +80,19 @@ const OrderHistorySwapSeatsPage = () => {
     usePlanScreeningDetail(planScreeningId);
   const { data: screeningOrders, isFetching: isFetchingScreeningOrders } =
     useOrdersByScreening(planScreeningId);
+  const sourcePlanScreeningId = orderDetail?.order.planScreenId ?? 0;
+  // Suất gốc của đơn (cùng suất thì dùng luôn dữ liệu suất đích): để chặn đổi giữa suất thường và suất
+  // Liên hoan phim. Backend vẫn là nơi kiểm tra cuối cùng.
+  const { data: sourcePlanScreeningDetail } = usePlanScreeningDetail(
+    sourcePlanScreeningId === planScreeningId ? 0 : sourcePlanScreeningId
+  );
+  const sourceScreening =
+    sourcePlanScreeningId === planScreeningId ? planScreeningDetail : sourcePlanScreeningDetail;
+  const isFestivalSwapBlocked =
+    !!sourceScreening?.filmInfo &&
+    !!planScreeningDetail?.filmInfo &&
+    isFestivalFilm(sourceScreening.filmInfo.statusCode) !==
+      isFestivalFilm(planScreeningDetail.filmInfo.statusCode);
   const swapSeats = useSwapSeats();
   const updateOrder = useUpdateOrder();
   const [isCancelReservePending, setIsCancelReservePending] = useState(false);
@@ -111,6 +125,11 @@ const OrderHistorySwapSeatsPage = () => {
 
   const handleSwapSeats = async () => {
     if (!orderDetail || !planScreeningId) {
+      return;
+    }
+
+    if (isFestivalSwapBlocked) {
+      message.error(FESTIVAL_SWAP_BLOCKED_MESSAGE);
       return;
     }
 
@@ -265,6 +284,14 @@ const OrderHistorySwapSeatsPage = () => {
                     {formatMoney(totalPrice)}
                   </span>
                 </div>
+                {isFestivalSwapBlocked && (
+                  <p
+                    data-testid="festival-swap-blocked"
+                    className="col-span-2 text-xs font-semibold text-amber-700 dark:text-amber-300"
+                  >
+                    {FESTIVAL_SWAP_BLOCKED_MESSAGE}
+                  </p>
+                )}
               </div>
               <div className="flex shrink-0 items-center gap-1.5 rounded-md border border-slate-200/80 bg-white/80 p-1 shadow-sm backdrop-blur-sm dark:border-white/10 dark:bg-slate-950/35">
                 <Button
@@ -272,7 +299,12 @@ const OrderHistorySwapSeatsPage = () => {
                   className="h-9 min-w-26 px-3 font-semibold"
                   icon={<RotateCcw size={15} />}
                   loading={swapSeats.isPending || updateOrder.isPending}
-                  disabled={selectedSeats.length !== requiredSeatCount || isCancelReservePending}
+                  disabled={
+                    selectedSeats.length !== requiredSeatCount ||
+                    isCancelReservePending ||
+                    isFestivalSwapBlocked
+                  }
+                  title={isFestivalSwapBlocked ? FESTIVAL_SWAP_BLOCKED_MESSAGE : undefined}
                   onClick={handleSwapSeats}
                 >
                   Đổi ghế
