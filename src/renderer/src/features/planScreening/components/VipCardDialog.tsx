@@ -20,6 +20,7 @@ import {
   roundPointRedemptionLimitDown,
   roundPointRedemptionLimitUp
 } from "./vipCardPointRedemption";
+import { FESTIVAL_PROMOTION_NOTICE } from "../festivalPolicy";
 
 interface VipCardDialogProps {
   open: boolean;
@@ -36,6 +37,8 @@ interface VipCardDialogProps {
   planScreenId: number;
   selectedSeats: ListSeat[];
   hasSeatTypeDiscount: boolean;
+  /** Suất Liên hoan phim: thẻ chỉ để nhận diện khách, không voucher/U22/đổi điểm. */
+  isFestival?: boolean;
   filmVersionCode?: string;
 }
 
@@ -256,9 +259,15 @@ const VipCardDialog = ({
   planScreenId,
   selectedSeats,
   hasSeatTypeDiscount,
+  isFestival = false,
   filmVersionCode
 }: VipCardDialogProps) => {
   const { message } = useAntdApp();
+  // Đã giảm giá theo loại vé hoặc suất Liên hoan phim: chỉ áp mã khách hàng, không ưu đãi nào khác.
+  const isPromotionLocked = hasSeatTypeDiscount || isFestival;
+  const promotionLockedMessage = isFestival
+    ? FESTIVAL_PROMOTION_NOTICE
+    : "Đã áp dụng giảm giá bên ngoài, không thể đổi điểm";
   const { data: configExchangePoints, isFetching: isFetchingConfigExchangePoints } =
     useConfigExchangePoints({
       url: "/api/v1/Customer/point-config/2",
@@ -336,10 +345,10 @@ const VipCardDialog = ({
             type="primary"
             ghost
             className="h-6 rounded-full px-2.5 text-[12px] font-semibold shadow-none"
-            disabled={!isCurrentCustomerSearched || currentPointBalance <= 0 || hasSeatTypeDiscount}
+            disabled={!isCurrentCustomerSearched || currentPointBalance <= 0 || isPromotionLocked}
             onClick={() => {
-              if (hasSeatTypeDiscount) {
-                message.warning("Đã áp dụng giảm giá bên ngoài, không thể đổi điểm");
+              if (isPromotionLocked) {
+                message.warning(promotionLockedMessage);
                 return;
               }
 
@@ -371,7 +380,7 @@ const VipCardDialog = ({
       planScreenId,
       ...seatFields
     },
-    Boolean(customer?.id) && !hasSeatTypeDiscount
+    Boolean(customer?.id) && !isPromotionLocked
   );
 
   const isU22Member = customer?.currentCardId === 12;
@@ -395,7 +404,7 @@ const VipCardDialog = ({
     !u22Price;
   const isU22Disabled =
     !isCurrentCustomerSearched ||
-    hasSeatTypeDiscount ||
+    isPromotionLocked ||
     !isU22Member ||
     !is2DVersion ||
     !isSingleSeatSelected ||
@@ -412,21 +421,21 @@ const VipCardDialog = ({
   }, [isU22Disabled, voucherType]);
 
   useEffect(() => {
-    if (hasSeatTypeDiscount) {
+    if (isPromotionLocked) {
       setVoucherType("none");
       setSelectedBatchId(null);
       setExchangePoints(0);
       setDraftExchangePoints(0);
       setIsExchangePointModalOpen(false);
     }
-  }, [hasSeatTypeDiscount]);
+  }, [isPromotionLocked]);
 
   useEffect(() => {
     if (!isCustomerSearched) {
       setSelectedBatchId(null);
-      setVoucherType(hasSeatTypeDiscount ? "none" : "campaign");
+      setVoucherType(isPromotionLocked ? "none" : "campaign");
     }
-  }, [hasSeatTypeDiscount, isCustomerSearched]);
+  }, [isPromotionLocked, isCustomerSearched]);
 
   useEffect(() => {
     if (!isSingleSeatSelected) {
@@ -455,12 +464,12 @@ const VipCardDialog = ({
 
   useEffect(() => {
     if (open) {
-      setVoucherType(hasSeatTypeDiscount ? "none" : "campaign");
+      setVoucherType(isPromotionLocked ? "none" : "campaign");
       setExchangePoints(0);
       setDraftExchangePoints(0);
       setIsExchangePointModalOpen(false);
     }
-  }, [hasSeatTypeDiscount, open]);
+  }, [isPromotionLocked, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -514,6 +523,7 @@ const VipCardDialog = ({
   useEffect(() => {
     if (
       !open ||
+      isFestival ||
       !lastSearched ||
       !customer?.id ||
       customer.currentCardId !== 12 ||
@@ -571,6 +581,7 @@ const VipCardDialog = ({
   }, [
     customer?.currentCardId,
     customer?.id,
+    isFestival,
     lastSearched,
     open,
     planScreenId,
@@ -593,7 +604,7 @@ const VipCardDialog = ({
   const discountAmount = useMemo(() => {
     const baseTotal = totalPrice || 0;
 
-    if (voucherType === "none" || hasSeatTypeDiscount) {
+    if (voucherType === "none" || isPromotionLocked) {
       return 0;
     }
 
@@ -608,7 +619,7 @@ const VipCardDialog = ({
 
     return 0;
   }, [
-    hasSeatTypeDiscount,
+    isPromotionLocked,
     is2DVersion,
     selectedSeats,
     selectedVoucher,
@@ -736,12 +747,12 @@ const VipCardDialog = ({
       return;
     }
 
-    if (!hasSeatTypeDiscount && voucherType === "campaign" && !selectedVoucherCode) {
+    if (!isPromotionLocked && voucherType === "campaign" && !selectedVoucherCode) {
       message.error("Chưa chọn voucher áp dụng");
       return;
     }
 
-    const isU22Selected = !hasSeatTypeDiscount && voucherType === "u22";
+    const isU22Selected = !isPromotionLocked && voucherType === "u22";
     if (isU22Selected && !u22Price) {
       message.error("Chưa có giá U22 cho suất chiếu này. Vui lòng kiểm tra lại thẻ.");
       return;
@@ -750,7 +761,7 @@ const VipCardDialog = ({
     onBooking({
       customerId: customer?.id,
       memberCardCode: normalizedSearchText,
-      voucherCode: hasSeatTypeDiscount
+      voucherCode: isPromotionLocked
         ? undefined
         : voucherType === "none"
           ? undefined
@@ -758,7 +769,7 @@ const VipCardDialog = ({
             ? "U22Ticket"
             : selectedVoucherCode,
       pointReward:
-        !hasSeatTypeDiscount && voucherType === "none" && exchangePoints > 0
+        !isPromotionLocked && voucherType === "none" && exchangePoints > 0
           ? exchangePoints
           : undefined,
       expectedU22Price: isU22Selected && u22Price ? u22Price : undefined
@@ -804,8 +815,8 @@ const VipCardDialog = ({
       return;
     }
 
-    if (hasSeatTypeDiscount) {
-      message.error("Đã áp dụng giảm giá bên ngoài, không thể đổi điểm");
+    if (isPromotionLocked) {
+      message.error(promotionLockedMessage);
       setExchangePoints(0);
       setDraftExchangePoints(0);
       setIsExchangePointModalOpen(false);
@@ -863,7 +874,7 @@ const VipCardDialog = ({
         open={open}
         onCancel={onCancel}
         width={900}
-        title="Sử dụng CTKM cho thành viên"
+        title={isFestival ? "Thẻ thành viên (không ưu đãi)" : "Sử dụng CTKM cho thành viên"}
         centered
         onOk={onConfirm}
         mask={{ closable: false }}
@@ -927,7 +938,7 @@ const VipCardDialog = ({
             }}
             className="flex flex-row flex-wrap items-center gap-x-5 gap-y-2"
           >
-            <Radio value="campaign" disabled={!isCustomerSearched || hasSeatTypeDiscount}>
+            <Radio value="campaign" disabled={!isCustomerSearched || isPromotionLocked}>
               Áp dụng chương trình khuyến mãi
             </Radio>
             <Radio value="u22" disabled={isU22Disabled}>
@@ -938,33 +949,30 @@ const VipCardDialog = ({
             </Radio>
           </Radio.Group>
 
-          {!hasSeatTypeDiscount && selectedSeats.length > 1 && (
+          {!isPromotionLocked && selectedSeats.length > 1 && (
             <NoticeCard tone="warning" icon={<AlertTriangle size={14} strokeWidth={2.25} />}>
               Ưu đãi U22 chỉ áp dụng khi chọn đúng 1 ghế. Vui lòng bỏ bớt ghế nếu muốn dùng ưu đãi
               này.
             </NoticeCard>
           )}
 
-          {!hasSeatTypeDiscount &&
-            isCustomerSearched &&
-            isValidatingU22 &&
-            isSingleSeatSelected && (
-              <NoticeCard
-                tone="info"
-                icon={<LoaderCircle size={14} strokeWidth={2.25} className="animate-spin" />}
-              >
-                Đang kiểm tra điều kiện sử dụng ưu đãi U22 trong ngày.
-              </NoticeCard>
-            )}
+          {!isPromotionLocked && isCustomerSearched && isValidatingU22 && isSingleSeatSelected && (
+            <NoticeCard
+              tone="info"
+              icon={<LoaderCircle size={14} strokeWidth={2.25} className="animate-spin" />}
+            >
+              Đang kiểm tra điều kiện sử dụng ưu đãi U22 trong ngày.
+            </NoticeCard>
+          )}
 
-          {!hasSeatTypeDiscount && isCustomerSearched && isU22UsedToday && (
+          {!isPromotionLocked && isCustomerSearched && isU22UsedToday && (
             <NoticeCard tone="warning" icon={<AlertTriangle size={14} strokeWidth={2.25} />}>
               Thành viên U22 này đã sử dụng voucher hôm nay, nên không thể chọn ưu đãi U22 thêm lần
               nữa.
             </NoticeCard>
           )}
 
-          {!hasSeatTypeDiscount && isCustomerSearched && isU22Holiday && (
+          {!isPromotionLocked && isCustomerSearched && isU22Holiday && (
             <NoticeCard tone="warning" icon={<AlertTriangle size={14} strokeWidth={2.25} />}>
               {u22HolidayName
                 ? `Ngày suất chiếu là ngày lễ (${u22HolidayName}), không áp dụng ưu đãi U22.`
@@ -972,13 +980,13 @@ const VipCardDialog = ({
             </NoticeCard>
           )}
 
-          {!hasSeatTypeDiscount && isCustomerSearched && u22ValidationError && (
+          {!isPromotionLocked && isCustomerSearched && u22ValidationError && (
             <NoticeCard tone="warning" icon={<AlertTriangle size={14} strokeWidth={2.25} />}>
               Không áp dụng được ưu đãi U22: {u22ValidationError}
             </NoticeCard>
           )}
 
-          {!hasSeatTypeDiscount &&
+          {!isPromotionLocked &&
             isU22PriceMissing &&
             !isU22UsedToday &&
             !isU22Holiday &&
@@ -991,7 +999,7 @@ const VipCardDialog = ({
               </NoticeCard>
             )}
 
-          {!hasSeatTypeDiscount && isCustomerSearched && u22Price !== null && !isU22Disabled && (
+          {!isPromotionLocked && isCustomerSearched && u22Price !== null && !isU22Disabled && (
             <NoticeCard tone="info" icon={<Info size={14} strokeWidth={2.25} />}>
               Giá vé U22 của suất chiếu này: <strong>{formatMoney(u22Price)}</strong>
             </NoticeCard>
@@ -1003,14 +1011,20 @@ const VipCardDialog = ({
             </NoticeCard>
           )}
 
-          {isCustomerSearched && hasSeatTypeDiscount && (
+          {isFestival && (
+            <NoticeCard tone="warning" icon={<AlertTriangle size={14} strokeWidth={2.25} />}>
+              {FESTIVAL_PROMOTION_NOTICE} Thẻ thành viên chỉ dùng để nhận diện khách hàng.
+            </NoticeCard>
+          )}
+
+          {isCustomerSearched && hasSeatTypeDiscount && !isFestival && (
             <NoticeCard tone="warning" icon={<AlertTriangle size={14} strokeWidth={2.25} />}>
               Đã áp dụng giảm giá theo loại vé. Chỉ được áp mã khách hàng, không thể dùng thêm
               voucher, ưu đãi U22 hoặc đổi điểm.
             </NoticeCard>
           )}
 
-          {isCustomerSearched && !hasSeatTypeDiscount && voucherType === "campaign" && (
+          {isCustomerSearched && !isPromotionLocked && voucherType === "campaign" && (
             <Table
               rowKey={(record) => record.batchId}
               dataSource={voucherItems}
@@ -1043,7 +1057,7 @@ const VipCardDialog = ({
             />
           )}
 
-          {isCurrentCustomerSearched && !hasSeatTypeDiscount && isU22Member && !is2DVersion && (
+          {isCurrentCustomerSearched && !isPromotionLocked && isU22Member && !is2DVersion && (
             <NoticeCard tone="warning" icon={<AlertTriangle size={14} strokeWidth={2.25} />}>
               Ưu đãi U22 chỉ áp dụng cho suất chiếu 2D
               {filmVersionCode ? ` (suất này: ${filmVersionCode})` : ""}. Giá vé giữ nguyên.
