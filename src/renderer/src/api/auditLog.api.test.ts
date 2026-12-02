@@ -32,3 +32,26 @@ describe("auditLogApi", () => {
     expect(query.get("sort")).toBe("timestamp.desc");
   });
 });
+
+describe("auditLogApi model filter", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const requestFilter = async (model: string | string[]) => {
+    const getSpy = vi.spyOn(api, "get").mockResolvedValue({
+      data: { data: [], pageCount: 0, totalCount: 0 }
+    });
+    await auditLogApi.getAll({ current: 1, pageSize: 20, model });
+    const query = new URL(getSpy.mock.calls[0][0], "https://ncc.local").searchParams;
+    return JSON.parse(query.get("filter") ?? "{}");
+  };
+
+  it("uses `in` for grouped models and a plain value for a single model", async () => {
+    expect(await requestFilter(["Customer", "User"])).toEqual({
+      model: { in: ["Customer", "User"] }
+    });
+    expect(await requestFilter(["Film"])).toEqual({ model: "Film" });
+    expect(await requestFilter("Film")).toEqual({ model: "Film" });
+  });
+});

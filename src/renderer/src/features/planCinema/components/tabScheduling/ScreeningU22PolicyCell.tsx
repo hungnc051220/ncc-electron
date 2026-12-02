@@ -62,7 +62,10 @@ const ScreeningU22PolicyCell = ({
   const enabling = action === "enable";
   const screeningLabel = `${dayjs(screening.projectDate).format("DD/MM/YYYY")} ${dayjs(screening.projectTime).format("HH:mm")} · ${screening.filmInfo?.filmName ?? `#${screening.filmId}`}`;
 
-  const confirmToggle = () =>
+  const confirmToggle = () => {
+    // Thông báo hiện sau khi modal đã đóng hẳn (`afterClose`), không chồng lên modal đang đóng.
+    let notify: (() => void) | null = null;
+
     modal.confirm({
       title: enabling ? "Cho phép xét U22 cho suất này?" : "Tắt ưu đãi U22 cho suất này?",
       content: (
@@ -80,17 +83,21 @@ const ScreeningU22PolicyCell = ({
       onOk: () =>
         updatePlanScreening
           .mutateAsync({ id: screening.id, dto: { u22Enabled: enabling } })
-          .then(() =>
-            message.success(
-              enabling ? "Đã cho phép xét U22 cho suất" : "Đã tắt ưu đãi U22 cho suất"
-            )
-          )
+          .then(() => {
+            notify = () =>
+              message.success(
+                enabling ? "Đã cho phép xét U22 cho suất" : "Đã tắt ưu đãi U22 cho suất"
+              );
+          })
           .catch((error: unknown) => {
-            message.error(getU22ToggleErrorMessage(error));
+            const errorMessage = getU22ToggleErrorMessage(error);
+            notify = () => message.error(errorMessage);
             // Điều kiện của suất/ngày có thể vừa đổi: tải lại để badge và thao tác phản ánh đúng máy chủ.
             void invalidatePlanScreeningsQueries(queryClient);
-          })
+          }),
+      afterClose: () => notify?.()
     });
+  };
 
   return (
     <div className="flex flex-col justify-center gap-0.5">

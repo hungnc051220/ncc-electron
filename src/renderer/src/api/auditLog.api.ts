@@ -5,15 +5,18 @@ import queryString from "query-string";
 export interface AuditLogQuery {
   current: number;
   pageSize: number;
-  model?: string;
+  /** Một model, hoặc nhiều model cùng nghĩa (vd `Customer` + `User`) lọc bằng `in`. */
+  model?: string | string[];
   userId?: number;
+  /** Thao tác (`StaffAuditLog.Action`): CREATE / UPDATE / DELETE. */
+  action?: string;
   fromDate?: string;
   toDate?: string;
 }
 
 export const auditLogApi = {
   getAll: async (params: AuditLogQuery): Promise<ApiResponse<AuditLogProps>> => {
-    const { current, pageSize, model, userId, fromDate, toDate } = params;
+    const { current, pageSize, model, userId, action, fromDate, toDate } = params;
 
     const filter: Record<string, unknown> = {};
 
@@ -21,7 +24,14 @@ export const auditLogApi = {
       filter.userId = userId;
     }
 
-    if (model) {
+    if (action) {
+      filter.action = action;
+    }
+
+    if (Array.isArray(model)) {
+      if (model.length === 1) filter.model = model[0];
+      else if (model.length > 1) filter.model = { in: model };
+    } else if (model) {
       filter.model = model;
     }
 

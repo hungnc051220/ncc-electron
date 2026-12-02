@@ -54,6 +54,9 @@ vi.mock("@renderer/hooks/planScreenings/usePlanScreeningDetail", () => ({
 vi.mock("@renderer/hooks/orders/useOrdersByScreening", () => ({
   useOrdersByScreening: () => ({ data: [], isFetching: false, refetch: vi.fn() })
 }));
+vi.mock("@renderer/hooks/seatIconConfigs/useEffectiveSeatIcon", () => ({
+  useEffectiveSeatIcon: () => ({ imageUrl: null, refetch: vi.fn() })
+}));
 vi.mock("@renderer/hooks/seatTypes/useSeatTypes", () => ({
   useSeatTypes: () => ({ data: { data: [] } })
 }));
@@ -92,10 +95,11 @@ vi.mock("./components/Actions", () => ({
   }
 }));
 vi.mock("./components/QrCodeDialog", () => ({ default: () => null }));
+// Sơ đồ ghế giả vẫn render `footer` (thanh thao tác Actions nằm trong footer của Seats từ Bottom Action Bar).
 vi.mock("./components/Seats", () => ({
   default: (props: Record<string, unknown>) => {
     mocks.seatsProps = props;
-    return null;
+    return (props.footer as import("react").ReactNode) ?? null;
   }
 }));
 

@@ -10,6 +10,8 @@ import type { ActivitySummaryItem, ActivityViewModel, AuditAction } from "../acc
 import { Button, Empty, Space, Tag, Typography } from "antd";
 import type { TableProps } from "antd";
 import type { ReactNode } from "react";
+import { getModelDefinition, shouldShowSummaryIdentity } from "../accessHistory.registry";
+import AuditImageValue from "./AuditImageValue";
 
 const { Text } = Typography;
 
@@ -58,14 +60,17 @@ const SummaryValue = ({
   emphasized?: boolean;
   layoutClassName?: string;
 }) => (
-  <Text
-    ellipsis={{ tooltip: value }}
-    className={`min-w-0 whitespace-nowrap ${layoutClassName} ${
-      emphasized ? "font-semibold" : "font-normal"
-    }`}
-  >
-    {value}
-  </Text>
+  // Giá trị là ảnh (mọi loại dữ liệu) thì hiện ảnh thu nhỏ thay cho đường dẫn.
+  <AuditImageValue value={value} size={24} className={`self-center ${layoutClassName}`}>
+    <Text
+      ellipsis={{ tooltip: value }}
+      className={`min-w-0 whitespace-nowrap ${layoutClassName} ${
+        emphasized ? "font-semibold" : "font-normal"
+      }`}
+    >
+      {value}
+    </Text>
+  </AuditImageValue>
 );
 
 const ActivityIdentity = ({ activity }: { activity: ActivityViewModel }) => {
@@ -82,7 +87,7 @@ const ActivityIdentity = ({ activity }: { activity: ActivityViewModel }) => {
   return (
     <div className="change-line flex min-w-0 items-baseline gap-1 overflow-hidden">
       <Text type="secondary" className="change-label shrink-0 font-normal">
-        {activity.modelLabel}:
+        {getModelDefinition(activity.record.model)?.summaryIdentityLabel ?? activity.modelLabel}:
       </Text>
       <SummaryValue value={value} emphasized layoutClassName="entity-value flex-1" />
     </div>
@@ -192,7 +197,7 @@ const ActivityHistoryTable = ({
       key: "summaries",
       width: 420,
       render: (_, activity) => {
-        const showIdentity = activity.action === "UPDATE";
+        const showIdentity = shouldShowSummaryIdentity(activity.record.model, activity.action);
         const visibleSummaries = activity.summaryItems.slice(0, 2);
         const hiddenCount = Math.max(activity.summaryTotal - visibleSummaries.length, 0);
 

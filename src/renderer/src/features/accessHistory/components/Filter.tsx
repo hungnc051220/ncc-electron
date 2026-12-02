@@ -8,7 +8,11 @@ import dayjs, { type Dayjs } from "dayjs";
 import timezone from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
 import { startTransition, useEffect, useMemo, useState } from "react";
-import { MODEL_OPTIONS } from "../accessHistory.registry";
+import {
+  FILTER_ACTION_OPTIONS,
+  FILTER_MODEL_OPTIONS,
+  MODEL_OPTIONS
+} from "../accessHistory.registry";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -20,6 +24,8 @@ export const ACCESS_HISTORY_BUSINESS_TIMEZONE = "Asia/Ho_Chi_Minh";
 export interface AccessHistoryFilterValues {
   userId?: number;
   model?: string;
+  /** Thao tác: CREATE / UPDATE / DELETE. */
+  action?: string;
   dateRange?: [string, string];
 }
 
@@ -59,6 +65,10 @@ export const normalizeAccessHistoryFilterValues = (
 
   if (typeof values.model === "string" && values.model.trim()) {
     normalized.model = values.model.trim();
+  }
+
+  if (FILTER_ACTION_OPTIONS.some((option) => option.value === values.action)) {
+    normalized.action = values.action;
   }
 
   if (
@@ -107,6 +117,9 @@ const formatAppliedDateRange = (dateRange: [string, string]) => {
   return `${startDate.format("DD/MM/YYYY")} – ${endDate.format("DD/MM/YYYY")}`;
 };
 
+const getActionLabel = (action: string) =>
+  FILTER_ACTION_OPTIONS.find((option) => option.value === action)?.label ?? action;
+
 const getModelLabel = (model: string) =>
   MODEL_OPTIONS.find((option) => option.value === model)?.label ?? "Dữ liệu hệ thống";
 
@@ -151,6 +164,16 @@ export const AppliedAccessHistoryFilters = ({
           onClose={() => removeFilter("model")}
         >
           Loại dữ liệu: {getModelLabel(normalizedFilters.model)}
+        </Tag>
+      )}
+      {normalizedFilters.action && (
+        <Tag
+          className="m-0"
+          closable
+          closeIcon={<CloseOutlined aria-label="Xóa bộ lọc thao tác" />}
+          onClose={() => removeFilter("action")}
+        >
+          Thao tác: {getActionLabel(normalizedFilters.action)}
         </Tag>
       )}
       {normalizedFilters.userId !== undefined && (
@@ -248,6 +271,7 @@ const Filter = ({ onSearch, filterValues, observedActorOptions = [] }: FilterPro
     form.setFieldsValue({
       userId: normalizedFilters.userId,
       model: normalizedFilters.model,
+      action: normalizedFilters.action,
       dateRange: toFormDateRange(normalizedFilters.dateRange)
     });
   }, [form, normalizedFilters, open]);
@@ -313,6 +337,7 @@ const Filter = ({ onSearch, filterValues, observedActorOptions = [] }: FilterPro
               applyFilters({
                 userId: values.userId,
                 model: values.model,
+                action: values.action,
                 dateRange: serializeAccessHistoryDateRange(values.dateRange)
               });
             }}
@@ -329,7 +354,10 @@ const Filter = ({ onSearch, filterValues, observedActorOptions = [] }: FilterPro
         )}
       >
         <Form.Item name="model" label="Loại dữ liệu">
-          <Select options={MODEL_OPTIONS} placeholder="Chọn loại dữ liệu" allowClear />
+          <Select options={FILTER_MODEL_OPTIONS} placeholder="Chọn loại dữ liệu" allowClear />
+        </Form.Item>
+        <Form.Item name="action" label="Thao tác">
+          <Select options={FILTER_ACTION_OPTIONS} placeholder="Chọn thao tác" allowClear />
         </Form.Item>
         <Form.Item name="userId" label="Người thao tác">
           <Select

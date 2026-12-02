@@ -126,4 +126,19 @@ describe("ScreeningU22PolicyCell (cột Ưu đãi U22, Giờ chiếu)", { timeou
     expect(patches).toBe(1);
     await waitFor(() => expect(invalidate).toHaveBeenCalled());
   });
+  it("a successful toggle shows the toast only after the confirm modal has closed", async () => {
+    server.use(
+      http.patch(`${API}/api/pos/plan-screenings/:id`, () => HttpResponse.json({ id: 410099 }))
+    );
+    renderCell({ screening: screening(LIST_OFF) });
+
+    fireEvent.click(screen.getByRole("button", { name: "Bật lại" }));
+    const confirm = await screen.findByRole("dialog");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Cho phép U22" }));
+
+    const toast = await screen.findByText("Đã cho phép xét U22 cho suất");
+    expect(toast).toBeInTheDocument();
+    // Lúc toast hiện, modal xác nhận đã đóng.
+    expect(screen.queryByText("Cho phép xét U22 cho suất này?")).not.toBeInTheDocument();
+  });
 });
