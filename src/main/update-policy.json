@@ -1,11 +1,15 @@
 {
   "enabled": true,
-  "latestVersion": "1.0.124",
-  "minSupportedVersion": "1.0.124",
+  "latestVersion": "1.0.125",
+  "minSupportedVersion": "1.0.125",
   "mode": "force",
   "messages": [
-    "Ghế đã bỏ chọn được tự giải phóng khi mạng chập chờn, quầy khác không còn bị khóa ghế đến 5 phút.",
-    "Sơ đồ ghế tự làm mới các ghế đang được quầy khác chọn khi trạng thái đó đã hết hạn, kể cả sau khi mở lại màn hình."
+    "Phim Liên hoan phim bán đúng giá: không áp dụng giảm giá, voucher, U22, đổi điểm; thẻ thành viên chỉ dùng để nhận diện khách.",
+    "Thanh thao tác màn bán vé được thiết kế lại gọn và rõ hơn.",
+    "In vé online: danh sách 2 tab, lọc, sắp xếp và phân trang nhanh hơn.",
+    "Lịch sử hoạt động dễ đọc hơn, lọc được theo thao tác.",
+    "Cấu hình icon ghế đã bán theo toàn rạp, phòng chiếu, phim; hiển thị trên sơ đồ ghế và màn hình khách.",
+    "Cài đặt địa chỉ máy chủ ngay tại màn đăng nhập."
   ],
-  "releaseNotesUrl": "https://github.com/hungnc051220/ncc-electron/releases/tag/v1.0.124"
+  "releaseNotesUrl": "https://github.com/hungnc051220/ncc-electron/releases/tag/v1.0.125"
 }
