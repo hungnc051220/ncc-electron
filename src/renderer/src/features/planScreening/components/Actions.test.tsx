@@ -3411,3 +3411,140 @@ describe("Actions U22 price confirmation", () => {
     expect(mocks.createOrderMutate).not.toHaveBeenCalled();
   }, 30000);
 });
+
+describe("Actions festival screening (không ưu đãi)", () => {
+  const createFestivalScreening = (): PlanScreeningDetailProps => {
+    const screening = createPlanScreening();
+    return { ...screening, filmInfo: { ...screening.filmInfo, statusCode: "FESTIVAL" } };
+  };
+
+  const renderFestivalActions = () =>
+    renderWithProviders(
+      <Actions
+        data={createFestivalScreening()}
+        planScreenId={1}
+        selectedSeats={[createSeat()]}
+        setSelectedSeats={vi.fn()}
+        cancelMode={false}
+        setCancelMode={vi.fn()}
+      />
+    );
+
+  beforeEach(() => {
+    screeningOrdersMock = [];
+    mocks.createOrderMutate.mockReset();
+    mocks.messageError.mockReset();
+    mocks.invalidateQueries.mockReset();
+    sessionStorage.clear();
+    useSettingPosStore.setState({ posName: "POS Machine 1", posShortName: "M11" });
+    window.api = {
+      sendQrOpen: vi.fn(),
+      sendQrClose: vi.fn(),
+      printTickets: vi.fn()
+    } as unknown as typeof window.api;
+  });
+
+  afterEach(() => {
+    mocks.vipBooking.current = { ...DEFAULT_VIP_BOOKING };
+  });
+
+  it("khóa giảm giá và voucher giấy, giữ nguyên giá vé", async () => {
+    renderFestivalActions();
+
+    expect(screen.queryByText("Chọn giảm giá")).not.toBeInTheDocument();
+    expect(screen.getByTestId("festival-discount-disabled")).toHaveTextContent("Không áp dụng");
+    expect(screen.getByText("Voucher giấy").closest("button")).toBeDisabled();
+    expect(screen.getByLabelText("Quẹt thẻ VIP")).toBeEnabled();
+
+    fireEvent.click(screen.getByTestId("apply-discount"));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("order-final-amount")).toHaveTextContent(
+        formatMoney(100000).replace(/\s/g, " ")
+      )
+    );
+  });
+
+  it("thẻ thành viên chỉ nhận diện khách: không gửi giảm giá, voucher, U22 hay đổi điểm", async () => {
+    mocks.vipBooking.current = {
+      customerId: 7,
+      memberCardCode: "VIP007",
+      voucherCode: "U22Ticket",
+      expectedU22Price: 45000,
+      pointReward: 10000
+    };
+    renderFestivalActions();
+
+    fireEvent.click(screen.getByTestId("apply-discount"));
+    fireEvent.click(screen.getByLabelText("Quẹt thẻ VIP"));
+    fireEvent.click(await screen.findByTestId("vip-card-confirm"));
+
+    await waitFor(() => expect(mocks.createOrderMutate).toHaveBeenCalledTimes(1));
+    const actualBody = mocks.createOrderMutate.mock.calls[0][0] as OrderDto;
+    expect(actualBody).toMatchObject({ customerId: 7, memberCardCode: "VIP007", planScreenId: 1 });
+    for (const key of [
+      "discountGroups",
+      "discountId",
+      "voucherCode",
+      "expectedU22Price",
+      "pointReward",
+      "pointCard",
+      "paperVouchers"
+    ]) {
+      expect(actualBody).not.toHaveProperty(key);
+    }
+  });
+
+  it("hiện nguyên văn thông báo khi backend từ chối ưu đãi trên suất Liên hoan phim", async () => {
+    const expectedMessage = "Suất Liên hoan phim không áp dụng khuyến mãi.";
+    mocks.createOrderMutate.mockImplementation(
+      (_body: unknown, options: { onError: (error: unknown) => void }) =>
+        options.onError(
+          createApiError(400, {
+            statusCode: 400,
+            code: "FESTIVAL_PROMOTION_NOT_ALLOWED",
+            message: expectedMessage
+          })
+        )
+    );
+    renderFestivalActions();
+
+    fireEvent.click(screen.getByRole("button", { name: /in vé/i }));
+
+    await waitFor(() => expect(mocks.messageError).toHaveBeenCalledWith(expectedMessage));
+  });
+});
+
+describe("Actions SmartPOS (chưa hỗ trợ ở bản này)", () => {
+  beforeEach(() => {
+    useSettingPosStore.setState({ posName: "POS Machine 1", posShortName: "M11" });
+  });
+
+  it.each([
+    ["phim thường", "SHOWING"],
+    ["phim Liên hoan phim", "FESTIVAL"]
+  ])(
+    "hiển thị ô SmartPOS nhưng không chọn được (%s)",
+    async (_label, statusCode) => {
+      const screening = createPlanScreening();
+      renderWithProviders(
+        <Actions
+          data={{ ...screening, filmInfo: { ...screening.filmInfo, statusCode } }}
+          planScreenId={1}
+          selectedSeats={[createSeat()]}
+          setSelectedSeats={vi.fn()}
+          cancelMode={false}
+          setCancelMode={vi.fn()}
+        />
+      );
+
+      const actualSmartPos = screen.getByRole("radio", { name: /SmartPOS/ });
+      expect(actualSmartPos).toBeDisabled();
+      expect(actualSmartPos).not.toBeChecked();
+
+      fireEvent.mouseEnter(actualSmartPos.closest("label")!);
+      expect(await screen.findByText("SmartPOS chưa được hỗ trợ")).toBeInTheDocument();
+    },
+    15000
+  );
+});

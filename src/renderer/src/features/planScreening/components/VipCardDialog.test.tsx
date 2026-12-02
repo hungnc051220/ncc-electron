@@ -351,3 +351,48 @@ describe("VipCardDialog U22 price from the backend", { timeout: 30000 }, () => {
     );
   });
 });
+
+describe("VipCardDialog festival screening", { timeout: 30000 }, () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(ordersApi.validateVoucher).mockResolvedValue(U22_APPLIED);
+  });
+
+  it("chỉ nhận diện thẻ thành viên, không voucher/U22/đổi điểm", async () => {
+    const props = {
+      open: true,
+      onCancel: vi.fn(),
+      onBooking: vi.fn(),
+      totalPrice: 100000,
+      planScreenId: 1,
+      selectedSeats,
+      hasSeatTypeDiscount: false,
+      isFestival: true,
+      filmVersionCode: "2D"
+    };
+    render(<VipCardDialog {...props} />);
+    expect(screen.getByText("Thẻ thành viên (không ưu đãi)")).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("Nhập số thẻ"), { target: { value: "VIP123" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Tìm kiếm" }));
+    });
+
+    expect(screen.getByText(/Vé Liên hoan phim không áp dụng/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Đổi điểm" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Áp dụng chương trình khuyến mãi" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Áp dụng ưu đãi cho thành viên U22" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Không áp dụng khuyến mãi" })).toBeChecked();
+    expect(ordersApi.validateVoucher).not.toHaveBeenCalled();
+    expectTotal("Thành tiền:", formatMoney(100000));
+
+    confirmBooking();
+
+    expect(props.onBooking).toHaveBeenCalledWith({
+      customerId: 1,
+      memberCardCode: "VIP123",
+      voucherCode: undefined,
+      pointReward: undefined,
+      expectedU22Price: undefined
+    });
+  });
+});
