@@ -253,7 +253,7 @@ const SettingSmartPosLink = () => {
                   rules={[{ pattern: VNPAY_CODE_PATTERN, message: "Mã không hợp lệ" }]}
                 >
                   <Input
-                    aria-label="VNPay Merchant ID"
+                    aria-label="VNPay Merchant Code"
                     className="font-mono"
                     placeholder={`Merchant ${maskVnpayCode(mappedTerminal?.merchantId)}`}
                     autoComplete="off"
@@ -265,7 +265,7 @@ const SettingSmartPosLink = () => {
                   rules={[{ pattern: VNPAY_CODE_PATTERN, message: "Mã không hợp lệ" }]}
                 >
                   <Input
-                    aria-label="VNPay Terminal ID"
+                    aria-label="VNPay Terminal Code"
                     className="font-mono"
                     placeholder={`Terminal ${maskVnpayCode(mappedTerminal?.terminalId)}`}
                     autoComplete="off"
@@ -340,7 +340,7 @@ const SettingSmartPosLink = () => {
             <Text type="secondary">—</Text>
           )}
         </SettingRow>
-        <SettingRow title="Mã VNPay" description="Merchant / Terminal ID.">
+        <SettingRow title="Mã VNPay" description="Merchant Code / Terminal Code.">
           {mappedTerminal ? (
             <Text>
               <span className="font-mono">{maskVnpayCode(mappedTerminal.merchantId)}</span>
