@@ -129,7 +129,7 @@ const SmartPosTerminalDrawer = ({
             }
           ]}
         >
-          <Input className="font-mono" disabled={!isNew} placeholder="SPOS-Q3" autoComplete="off" />
+          <Input disabled={!isNew} placeholder="SPOS-Q3" autoComplete="off" />
         </Form.Item>
         <Form.Item<FormValues>
           name="terminalName"
@@ -152,7 +152,7 @@ const SmartPosTerminalDrawer = ({
             { pattern: VNPAY_CODE_PATTERN, message: "Mã không hợp lệ" }
           ]}
         >
-          <Input className="font-mono" autoComplete="off" />
+          <Input autoComplete="off" />
         </Form.Item>
         <Form.Item<FormValues>
           name="terminalId"
@@ -164,7 +164,7 @@ const SmartPosTerminalDrawer = ({
             { pattern: VNPAY_CODE_PATTERN, message: "Mã không hợp lệ" }
           ]}
         >
-          <Input className="font-mono" autoComplete="off" />
+          <Input autoComplete="off" />
         </Form.Item>
         <Form.Item<FormValues>
           name="supportedPaymentTypes"
@@ -186,7 +186,7 @@ const SmartPosTerminalDrawer = ({
           extra="Để trống nếu chưa gắn. Mỗi quầy tối đa một SmartPOS."
           rules={[{ pattern: POS_SHORT_NAME_PATTERN, message: "Mã quầy không hợp lệ" }]}
         >
-          <Input className="font-mono" placeholder="M3" allowClear autoComplete="off" />
+          <Input placeholder="M3" allowClear autoComplete="off" />
         </Form.Item>
         <Form.Item<FormValues>
           name="isActive"

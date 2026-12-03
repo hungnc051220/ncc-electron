@@ -7,12 +7,21 @@ import RefreshButton from "@renderer/components/RefreshButton";
 import { vnpaySposKeys } from "@renderer/features/vnpaySpos/useSmartPosPosConfig";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
 import { usePermission } from "@renderer/permissions/usePermission";
-import type { VnpaySposTerminal } from "@shared/types";
+import type { VnpaySposPaymentType, VnpaySposTerminal } from "@shared/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TableProps } from "antd";
-import { Alert, Button, Dropdown, Input, Segmented, Tag } from "antd";
+import { Alert, Button, Dropdown, Input, Segmented, Tag, Tooltip } from "antd";
 import dayjs from "dayjs";
-import { KeyRound, PlusIcon, Power, SquarePen, TriangleAlert } from "lucide-react";
+import {
+  Check,
+  CreditCard,
+  KeyRound,
+  PlusIcon,
+  Power,
+  QrCode,
+  SquarePen,
+  TriangleAlert
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import DeviceKeyModal from "./components/DeviceKeyModal";
 import SmartPosTerminalDrawer from "./components/SmartPosTerminalDrawer";
@@ -28,6 +37,19 @@ import {
 type DrawerState = { terminal: VnpaySposTerminal | null } | null;
 
 const NOWRAP = "whitespace-nowrap";
+
+const PAYMENT_TYPE_TAG: Record<VnpaySposPaymentType, { color: string; Icon: typeof QrCode }> = {
+  VNPAY_QRCODE: { color: "blue", Icon: QrCode },
+  VNPAY_SPOS_CARD: { color: "purple", Icon: CreditCard }
+};
+
+/** "hôm nay 12:22" / "hôm qua 08:05" / "03/12/2026" để đọc nhanh; giờ chính xác ở tooltip. */
+const formatIssuedAt = (value: string) => {
+  const issued = dayjs(value);
+  if (issued.isSame(dayjs(), "day")) return `hôm nay ${issued.format("HH:mm")}`;
+  if (issued.isSame(dayjs().subtract(1, "day"), "day")) return `hôm qua ${issued.format("HH:mm")}`;
+  return issued.format("DD/MM/YYYY");
+};
 
 /** Hệ thống › Quản lý SmartPOS: máy SmartPOS, gắn quầy, bật/tắt, cấp khóa thiết bị (backend: nhóm Administrator). */
 const SmartPosTerminalsPage = () => {
@@ -129,59 +151,63 @@ const SmartPosTerminalsPage = () => {
 
   // Mỗi ô một hàng (NOWRAP): màn rộng thì bảng giãn vừa, màn hẹp thì cuộn ngang (scroll.x max-content).
   const columns: TableProps<VnpaySposTerminal>["columns"] = [
-    {
-      title: "Mã NCC",
-      dataIndex: "terminalCode",
-      width: 160,
-      className: NOWRAP,
-      render: (v: string) => <span className="font-mono">{v}</span>
-    },
+    { title: "Mã NCC", dataIndex: "terminalCode", width: 160, className: NOWRAP },
     { title: "Tên máy", dataIndex: "terminalName", className: NOWRAP },
     {
       title: "Quầy",
       dataIndex: "posShortName",
       width: 100,
       className: NOWRAP,
-      render: (v: string | null) => (v ? <span className="font-mono">{v}</span> : "—")
+      render: (v: string | null) => v ?? "—"
     },
     // Mã VNPay không phải bí mật; hiện đủ để quản trị đối chiếu với bảng credential VNPay.
-    {
-      title: "Merchant Code",
-      dataIndex: "merchantId",
-      width: 140,
-      className: NOWRAP,
-      render: (v: string) => <span className="font-mono">{v}</span>
-    },
-    {
-      title: "Terminal Code",
-      dataIndex: "terminalId",
-      width: 140,
-      className: NOWRAP,
-      render: (v: string) => <span className="font-mono">{v}</span>
-    },
+    { title: "Merchant Code", dataIndex: "merchantId", width: 140, className: NOWRAP },
+    { title: "Terminal Code", dataIndex: "terminalId", width: 140, className: NOWRAP },
     {
       title: "Hình thức",
       dataIndex: "supportedPaymentTypes",
-      width: 170,
+      width: 190,
       className: NOWRAP,
       render: (types: VnpaySposTerminal["supportedPaymentTypes"]) => (
-        <div className="flex flex-nowrap gap-1">
-          {PAYMENT_TYPE_ORDER.filter((type) => types.includes(type)).map((type) => (
-            <Tag key={type} className="m-0!">
-              {PAYMENT_TYPE_LABEL[type]}
-            </Tag>
-          ))}
+        <div className="flex flex-nowrap gap-1.5">
+          {PAYMENT_TYPE_ORDER.filter((type) => types.includes(type)).map((type) => {
+            const { color, Icon: TypeIcon } = PAYMENT_TYPE_TAG[type];
+            return (
+              <Tag
+                key={type}
+                color={color}
+                variant="solid"
+                className="m-0! font-medium!"
+                icon={<TypeIcon size={12} className="mr-1 inline align-[-2px]" />}
+              >
+                {PAYMENT_TYPE_LABEL[type]}
+              </Tag>
+            );
+          })}
         </div>
       )
     },
     {
       title: "Khóa thiết bị",
       dataIndex: "deviceKeyIssuedAt",
-      width: 160,
+      width: 200,
       className: NOWRAP,
       render: (v: string | null) =>
         v ? (
-          dayjs(v).format("DD/MM/YYYY HH:mm")
+          <Tooltip
+            title={`Cấp lúc ${dayjs(v).format("HH:mm, DD/MM/YYYY")}. Khóa không xem lại được; cần thì cấp lại.`}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Tag
+                color="success"
+                className="m-0!"
+                icon={<Check size={12} className="mr-1 inline align-[-2px]" />}
+              >
+                Đã cấp
+              </Tag>
+              <span className="text-gray-500 dark:text-white/45">{formatIssuedAt(v)}</span>
+            </span>
+          </Tooltip>
         ) : (
           <Tag
             color="warning"

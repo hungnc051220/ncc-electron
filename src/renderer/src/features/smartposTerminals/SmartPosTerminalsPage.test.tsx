@@ -60,6 +60,7 @@ describe("SmartPosTerminalsPage", () => {
     renderPage();
     expect(await screen.findByText("SPOS-DEBUG-01")).toBeTruthy();
     expect(screen.getByText("Chưa cấp")).toBeTruthy();
+    expect(screen.getByText("Đã cấp")).toBeTruthy();
     expect(screen.getAllByText("NCC0145")).toHaveLength(2);
     expect(screen.getAllByText("SQ0003")).toHaveLength(2);
     const merchantHeader = screen.getAllByText("Merchant Code")[0].closest("th");
