@@ -12,16 +12,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TableProps } from "antd";
 import { Alert, Button, Dropdown, Input, Segmented, Tag, Tooltip } from "antd";
 import dayjs from "dayjs";
-import {
-  Check,
-  CreditCard,
-  KeyRound,
-  PlusIcon,
-  Power,
-  QrCode,
-  SquarePen,
-  TriangleAlert
-} from "lucide-react";
+import { KeyRound, PlusIcon, Power, SquarePen } from "lucide-react";
 import { useMemo, useState } from "react";
 import DeviceKeyModal from "./components/DeviceKeyModal";
 import SmartPosTerminalDrawer from "./components/SmartPosTerminalDrawer";
@@ -38,17 +29,9 @@ type DrawerState = { terminal: VnpaySposTerminal | null } | null;
 
 const NOWRAP = "whitespace-nowrap";
 
-const PAYMENT_TYPE_TAG: Record<VnpaySposPaymentType, { color: string; Icon: typeof QrCode }> = {
-  VNPAY_QRCODE: { color: "blue", Icon: QrCode },
-  VNPAY_SPOS_CARD: { color: "purple", Icon: CreditCard }
-};
-
-/** "hôm nay 12:22" / "hôm qua 08:05" / "03/12/2026" để đọc nhanh; giờ chính xác ở tooltip. */
-const formatIssuedAt = (value: string) => {
-  const issued = dayjs(value);
-  if (issued.isSame(dayjs(), "day")) return `hôm nay ${issued.format("HH:mm")}`;
-  if (issued.isSame(dayjs().subtract(1, "day"), "day")) return `hôm qua ${issued.format("HH:mm")}`;
-  return issued.format("DD/MM/YYYY");
+const PAYMENT_TYPE_COLOR: Record<VnpaySposPaymentType, string> = {
+  VNPAY_QRCODE: "blue",
+  VNPAY_SPOS_CARD: "purple"
 };
 
 /** Hệ thống › Quản lý SmartPOS: máy SmartPOS, gắn quầy, bật/tắt, cấp khóa thiết bị (backend: nhóm Administrator). */
@@ -170,50 +153,30 @@ const SmartPosTerminalsPage = () => {
       className: NOWRAP,
       render: (types: VnpaySposTerminal["supportedPaymentTypes"]) => (
         <div className="flex flex-nowrap gap-1.5">
-          {PAYMENT_TYPE_ORDER.filter((type) => types.includes(type)).map((type) => {
-            const { color, Icon: TypeIcon } = PAYMENT_TYPE_TAG[type];
-            return (
-              <Tag
-                key={type}
-                color={color}
-                variant="solid"
-                className="m-0! font-medium!"
-                icon={<TypeIcon size={12} className="mr-1 inline align-[-2px]" />}
-              >
-                {PAYMENT_TYPE_LABEL[type]}
-              </Tag>
-            );
-          })}
+          {PAYMENT_TYPE_ORDER.filter((type) => types.includes(type)).map((type) => (
+            <Tag key={type} color={PAYMENT_TYPE_COLOR[type]} variant="outlined" className="m-0!">
+              {PAYMENT_TYPE_LABEL[type]}
+            </Tag>
+          ))}
         </div>
       )
     },
     {
       title: "Khóa thiết bị",
       dataIndex: "deviceKeyIssuedAt",
-      width: 200,
+      width: 130,
       className: NOWRAP,
       render: (v: string | null) =>
         v ? (
           <Tooltip
             title={`Cấp lúc ${dayjs(v).format("HH:mm, DD/MM/YYYY")}. Khóa không xem lại được; cần thì cấp lại.`}
           >
-            <span className="inline-flex items-center gap-1.5">
-              <Tag
-                color="success"
-                className="m-0!"
-                icon={<Check size={12} className="mr-1 inline align-[-2px]" />}
-              >
-                Đã cấp
-              </Tag>
-              <span className="text-gray-500 dark:text-white/45">{formatIssuedAt(v)}</span>
-            </span>
+            <Tag color="success" className="m-0!">
+              Đã cấp
+            </Tag>
           </Tooltip>
         ) : (
-          <Tag
-            color="warning"
-            className="m-0!"
-            icon={<TriangleAlert size={12} className="mr-1 inline align-[-2px]" />}
-          >
+          <Tag color="warning" className="m-0!">
             Chưa cấp
           </Tag>
         )
