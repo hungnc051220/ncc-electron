@@ -196,6 +196,52 @@ describe("SmartPosTerminalsPage", () => {
     expect(await screen.findByText(/Không rõ khóa mới đã được cấp hay chưa/)).toBeTruthy();
     expect(screen.queryByLabelText("Khóa thiết bị")).toBeNull();
   });
+
+  it("keeps the reissue dialog open until the one-time device key is displayed", async () => {
+    serveList([terminal()]);
+    let finishRequest!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finishRequest = resolve;
+    });
+    let requests = 0;
+    server.use(
+      http.post(`${SPOS}/terminals/:code/device-key`, async () => {
+        requests += 1;
+        await pending;
+        return HttpResponse.json({
+          terminalCode: "SPOS-Q3",
+          deviceKey: "test-device-key",
+          issuedAt: "2026-12-03T05:00:00.000Z"
+        });
+      })
+    );
+
+    renderPage();
+    await openActions("SPOS-Q3");
+    fireEvent.click(await screen.findByText("Cấp lại khóa"));
+    const dialog = await screen.findByRole("dialog");
+    const cancel = within(dialog).getByRole("button", { name: /^(cancel|hủy)$/i });
+    expect(cancel).toBeEnabled();
+    expect(within(dialog).getByRole("button", { name: /^(close|đóng)$/i })).toBeEnabled();
+    fireEvent.change(within(dialog).getByLabelText("Xác nhận mã máy"), {
+      target: { value: "SPOS-Q3" }
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cấp lại khóa" }));
+
+    try {
+      await waitFor(() => expect(requests).toBe(1));
+      expect(cancel).toBeDisabled();
+      fireEvent.keyDown(dialog, { key: "Escape", code: "Escape", keyCode: 27 });
+      expect(screen.getByRole("dialog")).toBe(dialog);
+      expect(within(dialog).queryByRole("button", { name: /^(close|đóng)$/i })).toBeNull();
+    } finally {
+      finishRequest();
+    }
+
+    expect(await screen.findByLabelText("Khóa thiết bị")).toHaveValue("test-device-key");
+    fireEvent.click(screen.getByText("Tôi đã lưu khóa — Đóng"));
+    await waitFor(() => expect(screen.queryByLabelText("Khóa thiết bị")).toBeNull());
+  });
 });
 
 describe("filterTerminals", () => {
