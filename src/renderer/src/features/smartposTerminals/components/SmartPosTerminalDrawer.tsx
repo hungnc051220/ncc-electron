@@ -120,7 +120,7 @@ const SmartPosTerminalDrawer = ({
           name="terminalCode"
           normalize={trimCode}
           label="Mã SmartPOS (NCC)"
-          extra="Mã NCC đặt, nhập vào app trên máy SmartPOS. Không phải TerminalCode VNPay."
+          extra="Mã do rạp tự đặt, dùng khi cài đặt trên máy SmartPOS."
           rules={[
             { required: true, message: "Nhập mã SmartPOS" },
             {
@@ -134,37 +134,37 @@ const SmartPosTerminalDrawer = ({
         <Form.Item<FormValues>
           name="terminalName"
           label="Tên máy"
-          extra="Gợi ý: ghi kèm 4 số cuối SN máy."
+          extra="Gợi ý: ghi kèm 4 số cuối số seri máy."
           rules={[
             { required: true, whitespace: true, message: "Nhập tên máy" },
             { max: 100, message: "Tối đa 100 ký tự" }
           ]}
         >
-          <Input placeholder="SmartPOS Quầy 3 (SN …1234)" />
+          <Input placeholder="SmartPOS Quầy 3 (seri …1234)" />
         </Form.Item>
         <Form.Item<FormValues>
           name="merchantId"
           normalize={trimCode}
           label="Merchant Code (VNPay)"
-          extra="Lấy ở ô Merchant Code trên bảng VNPay, không phải MID."
+          extra="Mã đơn vị do VNPay cung cấp."
           rules={[
             { required: true, message: "Nhập Merchant Code" },
             { pattern: VNPAY_CODE_PATTERN, message: "Mã không hợp lệ" }
           ]}
         >
-          <Input autoComplete="off" />
+          <Input placeholder="Nhập Merchant Code do VNPay cấp" autoComplete="off" />
         </Form.Item>
         <Form.Item<FormValues>
           name="terminalId"
           normalize={trimCode}
           label="Terminal Code (VNPay)"
-          extra="Ô TerminalCode ứng với SN máy, không phải số SN."
+          extra="Mã của máy SmartPOS do VNPay cung cấp."
           rules={[
             { required: true, message: "Nhập Terminal Code" },
             { pattern: VNPAY_CODE_PATTERN, message: "Mã không hợp lệ" }
           ]}
         >
-          <Input autoComplete="off" />
+          <Input placeholder="Nhập Terminal Code do VNPay cấp" autoComplete="off" />
         </Form.Item>
         <Form.Item<FormValues>
           name="supportedPaymentTypes"
