@@ -55,13 +55,16 @@ const openActions = async (code: string) => {
 };
 
 describe("SmartPosTerminalsPage", () => {
-  it("lists terminals with masked VNPay codes and the device key state", async () => {
+  it("lists terminals with full VNPay codes, one cell per line, and the device key state", async () => {
     serveList([terminal(), debugTerminal]);
     renderPage();
     expect(await screen.findByText("SPOS-DEBUG-01")).toBeTruthy();
     expect(screen.getByText("Chưa cấp")).toBeTruthy();
-    expect(screen.getAllByText("NC***45 / SQ***03").length).toBeGreaterThan(0);
-    expect(screen.queryByText("NCC0145")).toBeNull();
+    expect(screen.getAllByText("NCC0145")).toHaveLength(2);
+    expect(screen.getAllByText("SQ0003")).toHaveLength(2);
+    const merchantHeader = screen.getAllByText("Merchant Code")[0].closest("th");
+    expect(merchantHeader?.className).toContain("whitespace-nowrap");
+    expect(screen.getAllByText("QR VNPay")).toHaveLength(2);
   });
 
   it("explains a 403 from the backend (not in the Administrator group)", async () => {

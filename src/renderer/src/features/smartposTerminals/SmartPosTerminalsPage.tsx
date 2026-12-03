@@ -4,7 +4,6 @@ import AppBreadcrumb from "@renderer/components/AppBreadcrumb";
 import AutoHeightTable from "@renderer/components/AutoHeightTable";
 import PageHeader from "@renderer/components/PageHeader";
 import RefreshButton from "@renderer/components/RefreshButton";
-import { maskVnpayCode } from "@renderer/features/settings/components/SettingSmartPosLink";
 import { vnpaySposKeys } from "@renderer/features/vnpaySpos/useSmartPosPosConfig";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
 import { usePermission } from "@renderer/permissions/usePermission";
@@ -27,6 +26,8 @@ import {
 } from "./smartPosTerminals.utils";
 
 type DrawerState = { terminal: VnpaySposTerminal | null } | null;
+
+const NOWRAP = "whitespace-nowrap";
 
 /** Hệ thống › Quản lý SmartPOS: máy SmartPOS, gắn quầy, bật/tắt, cấp khóa thiết bị (backend: nhóm Administrator). */
 const SmartPosTerminalsPage = () => {
@@ -126,36 +127,58 @@ const SmartPosTerminalsPage = () => {
     if (key === "toggle") toggleActive(terminal);
   };
 
+  // Mỗi ô một hàng (NOWRAP): màn rộng thì bảng giãn vừa, màn hẹp thì cuộn ngang (scroll.x max-content).
   const columns: TableProps<VnpaySposTerminal>["columns"] = [
     {
       title: "Mã NCC",
       dataIndex: "terminalCode",
-      width: 150,
+      width: 160,
+      className: NOWRAP,
       render: (v: string) => <span className="font-mono">{v}</span>
     },
-    { title: "Tên máy", dataIndex: "terminalName" },
-    { title: "Quầy", dataIndex: "posShortName", width: 90, render: (v: string | null) => v ?? "—" },
+    { title: "Tên máy", dataIndex: "terminalName", className: NOWRAP },
     {
-      title: "VNPay",
-      key: "vnpay",
-      width: 150,
-      render: (_, t) => (
-        <span className="font-mono">{`${maskVnpayCode(t.merchantId)} / ${maskVnpayCode(t.terminalId)}`}</span>
-      )
+      title: "Quầy",
+      dataIndex: "posShortName",
+      width: 100,
+      className: NOWRAP,
+      render: (v: string | null) => (v ? <span className="font-mono">{v}</span> : "—")
+    },
+    // Mã VNPay không phải bí mật; hiện đủ để quản trị đối chiếu với bảng credential VNPay.
+    {
+      title: "Merchant Code",
+      dataIndex: "merchantId",
+      width: 140,
+      className: NOWRAP,
+      render: (v: string) => <span className="font-mono">{v}</span>
+    },
+    {
+      title: "Terminal Code",
+      dataIndex: "terminalId",
+      width: 140,
+      className: NOWRAP,
+      render: (v: string) => <span className="font-mono">{v}</span>
     },
     {
       title: "Hình thức",
       dataIndex: "supportedPaymentTypes",
-      width: 110,
-      render: (types: VnpaySposTerminal["supportedPaymentTypes"]) =>
-        PAYMENT_TYPE_ORDER.filter((type) => types.includes(type))
-          .map((type) => PAYMENT_TYPE_LABEL[type])
-          .join(", ")
+      width: 170,
+      className: NOWRAP,
+      render: (types: VnpaySposTerminal["supportedPaymentTypes"]) => (
+        <div className="flex flex-nowrap gap-1">
+          {PAYMENT_TYPE_ORDER.filter((type) => types.includes(type)).map((type) => (
+            <Tag key={type} className="m-0!">
+              {PAYMENT_TYPE_LABEL[type]}
+            </Tag>
+          ))}
+        </div>
+      )
     },
     {
       title: "Khóa thiết bị",
       dataIndex: "deviceKeyIssuedAt",
-      width: 140,
+      width: 160,
+      className: NOWRAP,
       render: (v: string | null) =>
         v ? (
           dayjs(v).format("DD/MM/YYYY HH:mm")
@@ -172,7 +195,8 @@ const SmartPosTerminalsPage = () => {
     {
       title: "Trạng thái",
       dataIndex: "isActive",
-      width: 100,
+      width: 110,
+      className: NOWRAP,
       render: (v: boolean) => (
         <Tag color={v ? "success" : "default"} className="m-0!">
           {v ? "Bật" : "Tắt"}
@@ -182,7 +206,7 @@ const SmartPosTerminalsPage = () => {
     {
       title: "",
       key: "operation",
-      width: 50,
+      width: 56,
       align: "center",
       fixed: "right",
       render: (_, terminal) => {
