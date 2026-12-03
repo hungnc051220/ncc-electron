@@ -182,9 +182,9 @@ const SmartPosTerminalDrawer = ({
         <Form.Item<FormValues>
           name="posShortName"
           normalize={trimCode}
-          label="Quầy (mã máy POS)"
-          extra="Để trống nếu chưa gắn. Mỗi quầy tối đa một SmartPOS."
-          rules={[{ pattern: POS_SHORT_NAME_PATTERN, message: "Mã quầy không hợp lệ" }]}
+          label="Máy bán vé (Mã máy POS)"
+          extra="Mã máy POS đặt trong Cài đặt của máy bán vé. Để trống nếu chưa gắn. Mỗi máy bán vé gắn tối đa một SmartPOS."
+          rules={[{ pattern: POS_SHORT_NAME_PATTERN, message: "Mã máy POS không hợp lệ" }]}
         >
           <Input placeholder="M3" allowClear autoComplete="off" />
         </Form.Item>

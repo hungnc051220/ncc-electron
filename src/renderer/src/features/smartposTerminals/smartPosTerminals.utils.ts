@@ -18,7 +18,7 @@ export type TerminalFilter = "all" | "unassigned" | "noKey" | "inactive";
 
 export const TERMINAL_FILTER_LABEL: Record<TerminalFilter, string> = {
   all: "Tất cả",
-  unassigned: "Chưa gắn quầy",
+  unassigned: "Chưa gắn máy bán vé",
   noKey: "Chưa cấp khóa",
   inactive: "Đã tắt"
 };
@@ -53,7 +53,7 @@ export const getSmartPosAdminErrorMessage = (error: unknown, fallback: string): 
   if (status === 403) return "Bạn không có quyền quản lý SmartPOS (cần nhóm Administrator).";
   switch (getApiErrorCode(error)) {
     case "POS_ALREADY_MAPPED":
-      return "Quầy này đã gắn với một SmartPOS khác. Gỡ máy đó khỏi quầy trước.";
+      return "Máy bán vé này đã gắn với một SmartPOS khác. Gỡ SmartPOS đó trước.";
     case "TERMINAL_BUSY":
       return "Máy SmartPOS đang có yêu cầu thanh toán, chưa thể đổi. Thử lại khi giao dịch kết thúc.";
     case "TERMINAL_NOT_FOUND":

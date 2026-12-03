@@ -137,9 +137,9 @@ const SmartPosTerminalsPage = () => {
     { title: "Mã NCC", dataIndex: "terminalCode", width: 160, className: NOWRAP },
     { title: "Tên máy", dataIndex: "terminalName", className: NOWRAP },
     {
-      title: "Quầy",
+      title: "Máy bán vé",
       dataIndex: "posShortName",
-      width: 100,
+      width: 120,
       className: NOWRAP,
       render: (v: string | null) => v ?? "—"
     },
@@ -248,7 +248,7 @@ const SmartPosTerminalsPage = () => {
         <Input.Search
           allowClear
           className="max-w-xs"
-          placeholder="Tìm mã, tên máy, quầy"
+          placeholder="Tìm mã, tên máy, mã máy POS"
           aria-label="Tìm SmartPOS"
           onChange={(event) => setKeyword(event.target.value)}
         />

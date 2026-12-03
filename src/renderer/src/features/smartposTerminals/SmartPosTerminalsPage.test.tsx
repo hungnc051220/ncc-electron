@@ -141,7 +141,7 @@ describe("SmartPosTerminalsPage", () => {
     await openActions("SPOS-Q3");
     fireEvent.click(await screen.findByText("Sửa"));
     fireEvent.click(await screen.findByText("Lưu"));
-    expect(await screen.findByText(/Quầy này đã gắn với một SmartPOS khác/)).toBeTruthy();
+    expect(await screen.findByText(/Máy bán vé này đã gắn với một SmartPOS khác/)).toBeTruthy();
   });
 
   it("issues a first device key without retyping the code and shows it once", async () => {
