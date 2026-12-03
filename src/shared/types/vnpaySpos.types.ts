@@ -203,6 +203,16 @@ export interface VnpaySposTerminal {
   deviceKeyIssuedAt: string | null;
 }
 
+/**
+ * `POST /api/pos/vnpay/spos/terminals/{terminalCode}/device-key` (admin, super_admin). `deviceKey` chỉ trả MỘT lần:
+ * không lưu, không log; khóa cũ mất hiệu lực ngay.
+ */
+export interface VnpaySposDeviceKey {
+  terminalCode: string;
+  deviceKey: string;
+  issuedAt: string;
+}
+
 /** `PUT /api/pos/vnpay/spos/terminals/{terminalCode}` (admin, super_admin). */
 export interface VnpaySposUpsertTerminalDto {
   terminalName: string;

@@ -9,6 +9,7 @@ import type {
   VnpaySposCancelPaymentDto,
   VnpaySposClientUnavailableReason,
   VnpaySposCreatePaymentRequestDto,
+  VnpaySposDeviceKey,
   VnpaySposOrderPaymentStatus,
   VnpaySposPosConfig,
   VnpaySposPosConfigResult,
@@ -135,6 +136,18 @@ export const vnpaySposApi = {
     const res = await api.put<VnpaySposTerminal>(
       `${VNPAY_SPOS_BASE_PATH}/terminals/${encodeURIComponent(terminalCode)}`,
       dto
+    );
+    return res.data;
+  },
+
+  /**
+   * Quản trị: cấp (hoặc cấp lại) khóa thiết bị. Khóa chỉ có trong câu trả lời này; khóa cũ mất hiệu lực ngay.
+   * Gửi body `{}` (Fastify từ chối body rỗng khi có Content-Type JSON). Không tự thử lại khi lỗi.
+   */
+  issueDeviceKey: async (terminalCode: string): Promise<VnpaySposDeviceKey> => {
+    const res = await api.post<VnpaySposDeviceKey>(
+      `${VNPAY_SPOS_BASE_PATH}/terminals/${encodeURIComponent(terminalCode)}/device-key`,
+      {}
     );
     return res.data;
   }

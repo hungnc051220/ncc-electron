@@ -18,6 +18,7 @@ import InvitationTicketsPage from "./features/invitationTickets/InvitationTicket
 import InvoicesPage from "./features/invoices/InvoicesPage";
 import Login from "./features/Login";
 import MachineSerialsPage from "./features/machineSerials/MachineSerialsPage";
+import SmartPosTerminalsPage from "./features/smartposTerminals/SmartPosTerminalsPage";
 import ManufacturersPage from "./features/manufacturers/ManufacturersPage";
 import MonthlyReportPage from "./features/monthlyReport/MonthlyReportPage";
 import OnlineSeatBookingDetailPage from "./features/onlineSeatBooking/OnlineSeatBookingDetailPage";
@@ -99,6 +100,10 @@ export const router = createHashRouter([
           {
             path: "/machine-serials",
             element: withAccess("machine_serials", <MachineSerialsPage />)
+          },
+          {
+            path: "/smartpos-terminals",
+            element: withAccess("smartpos_terminals", <SmartPosTerminalsPage />)
           },
           {
             path: "/settings",
