@@ -1,0 +1,278 @@
+import Icon, { MoreOutlined } from "@ant-design/icons";
+import { vnpaySposApi } from "@renderer/api/vnpaySpos.api";
+import AppBreadcrumb from "@renderer/components/AppBreadcrumb";
+import AutoHeightTable from "@renderer/components/AutoHeightTable";
+import PageHeader from "@renderer/components/PageHeader";
+import RefreshButton from "@renderer/components/RefreshButton";
+import { maskVnpayCode } from "@renderer/features/settings/components/SettingSmartPosLink";
+import { vnpaySposKeys } from "@renderer/features/vnpaySpos/useSmartPosPosConfig";
+import { useAntdApp } from "@renderer/hooks/useAntdApp";
+import { usePermission } from "@renderer/permissions/usePermission";
+import type { VnpaySposTerminal } from "@shared/types";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { TableProps } from "antd";
+import { Alert, Button, Dropdown, Input, Segmented, Tag } from "antd";
+import dayjs from "dayjs";
+import { KeyRound, PlusIcon, Power, SquarePen, TriangleAlert } from "lucide-react";
+import { useMemo, useState } from "react";
+import DeviceKeyModal from "./components/DeviceKeyModal";
+import SmartPosTerminalDrawer from "./components/SmartPosTerminalDrawer";
+import {
+  filterTerminals,
+  getSmartPosAdminErrorMessage,
+  PAYMENT_TYPE_LABEL,
+  PAYMENT_TYPE_ORDER,
+  TERMINAL_FILTER_LABEL,
+  type TerminalFilter
+} from "./smartPosTerminals.utils";
+
+type DrawerState = { terminal: VnpaySposTerminal | null } | null;
+
+/** Hệ thống › Quản lý SmartPOS: máy SmartPOS, gắn quầy, bật/tắt, cấp khóa thiết bị (backend: nhóm Administrator). */
+const SmartPosTerminalsPage = () => {
+  const { message, modal } = useAntdApp();
+  const queryClient = useQueryClient();
+  const { can } = usePermission();
+  const canCreate = can("smartpos_terminals", "create");
+  const canUpdate = can("smartpos_terminals", "update");
+  const canIssueKey = can("smartpos_terminals", "configure");
+  const [filter, setFilter] = useState<TerminalFilter>("all");
+  const [keyword, setKeyword] = useState("");
+  const [drawer, setDrawer] = useState<DrawerState>(null);
+  const [keyTerminal, setKeyTerminal] = useState<VnpaySposTerminal | null>(null);
+
+  const terminals = useQuery({
+    queryKey: vnpaySposKeys.terminals(),
+    queryFn: vnpaySposApi.listTerminals,
+    retry: false
+  });
+  const rows = useMemo(
+    () => filterTerminals(terminals.data ?? [], filter, keyword),
+    [terminals.data, filter, keyword]
+  );
+  const reload = () => void queryClient.invalidateQueries({ queryKey: vnpaySposKeys.all });
+
+  const toggleActive = (terminal: VnpaySposTerminal) => {
+    const nextActive = !terminal.isActive;
+    modal.confirm({
+      title: nextActive
+        ? `Bật SmartPOS ${terminal.terminalCode}?`
+        : `Tắt SmartPOS ${terminal.terminalCode}?`,
+      content: nextActive ? undefined : "Máy sẽ không nhận yêu cầu thanh toán mới.",
+      okText: nextActive ? "Bật" : "Tắt",
+      okButtonProps: { danger: !nextActive },
+      cancelText: "Hủy",
+      onOk: async () => {
+        try {
+          const {
+            terminalCode,
+            terminalName,
+            posShortName,
+            merchantId,
+            terminalId,
+            supportedPaymentTypes
+          } = terminal;
+          await vnpaySposApi.upsertTerminal(terminalCode, {
+            terminalName,
+            posShortName,
+            merchantId,
+            terminalId,
+            supportedPaymentTypes,
+            isActive: nextActive
+          });
+          message.success(nextActive ? "Đã bật SmartPOS" : "Đã tắt SmartPOS");
+        } catch (error) {
+          message.error(getSmartPosAdminErrorMessage(error, "Đổi trạng thái SmartPOS thất bại"));
+        } finally {
+          reload();
+        }
+      }
+    });
+  };
+
+  const onSaved = (saved: VnpaySposTerminal, isNew: boolean) => {
+    setDrawer(null);
+    reload();
+    if (!isNew || !canIssueKey) return;
+    modal.confirm({
+      title: "Cấp khóa thiết bị ngay?",
+      content: `Máy ${saved.terminalCode} cần khóa thiết bị để gọi được API.`,
+      okText: "Cấp khóa",
+      cancelText: "Để sau",
+      onOk: () => setKeyTerminal(saved)
+    });
+  };
+
+  const actionsFor = (terminal: VnpaySposTerminal) => [
+    ...(canUpdate ? [{ key: "edit", icon: <SquarePen size={16} />, label: "Sửa" }] : []),
+    ...(canIssueKey
+      ? [
+          {
+            key: "key",
+            icon: <KeyRound size={16} />,
+            label: terminal.deviceKeyIssuedAt ? "Cấp lại khóa" : "Cấp khóa thiết bị",
+            danger: !!terminal.deviceKeyIssuedAt
+          }
+        ]
+      : []),
+    ...(canUpdate
+      ? [{ key: "toggle", icon: <Power size={16} />, label: terminal.isActive ? "Tắt" : "Bật" }]
+      : [])
+  ];
+
+  const onAction = (key: string, terminal: VnpaySposTerminal) => {
+    if (key === "edit") setDrawer({ terminal });
+    if (key === "key") setKeyTerminal(terminal);
+    if (key === "toggle") toggleActive(terminal);
+  };
+
+  const columns: TableProps<VnpaySposTerminal>["columns"] = [
+    {
+      title: "Mã NCC",
+      dataIndex: "terminalCode",
+      width: 150,
+      render: (v: string) => <span className="font-mono">{v}</span>
+    },
+    { title: "Tên máy", dataIndex: "terminalName" },
+    { title: "Quầy", dataIndex: "posShortName", width: 90, render: (v: string | null) => v ?? "—" },
+    {
+      title: "VNPay",
+      key: "vnpay",
+      width: 150,
+      render: (_, t) => (
+        <span className="font-mono">{`${maskVnpayCode(t.merchantId)} / ${maskVnpayCode(t.terminalId)}`}</span>
+      )
+    },
+    {
+      title: "Hình thức",
+      dataIndex: "supportedPaymentTypes",
+      width: 110,
+      render: (types: VnpaySposTerminal["supportedPaymentTypes"]) =>
+        PAYMENT_TYPE_ORDER.filter((type) => types.includes(type))
+          .map((type) => PAYMENT_TYPE_LABEL[type])
+          .join(", ")
+    },
+    {
+      title: "Khóa thiết bị",
+      dataIndex: "deviceKeyIssuedAt",
+      width: 140,
+      render: (v: string | null) =>
+        v ? (
+          dayjs(v).format("DD/MM/YYYY HH:mm")
+        ) : (
+          <Tag
+            color="warning"
+            className="m-0!"
+            icon={<TriangleAlert size={12} className="mr-1 inline align-[-2px]" />}
+          >
+            Chưa cấp
+          </Tag>
+        )
+    },
+    {
+      title: "Trạng thái",
+      dataIndex: "isActive",
+      width: 100,
+      render: (v: boolean) => (
+        <Tag color={v ? "success" : "default"} className="m-0!">
+          {v ? "Bật" : "Tắt"}
+        </Tag>
+      )
+    },
+    {
+      title: "",
+      key: "operation",
+      width: 50,
+      align: "center",
+      fixed: "right",
+      render: (_, terminal) => {
+        const items = actionsFor(terminal);
+        if (!items.length) return null;
+        return (
+          <Dropdown
+            menu={{ items, onClick: (e) => onAction(e.key, terminal) }}
+            arrow
+            trigger={["click"]}
+          >
+            <MoreOutlined aria-label={`Thao tác ${terminal.terminalCode}`} />
+          </Dropdown>
+        );
+      }
+    }
+  ];
+
+  return (
+    <div
+      className="flex h-full min-h-0 flex-col gap-3 overflow-hidden px-4 pt-4"
+      data-testid="smartpos-terminals"
+    >
+      <PageHeader
+        left={<AppBreadcrumb />}
+        right={
+          <>
+            <RefreshButton loading={terminals.isFetching} onRefresh={() => terminals.refetch()} />
+            {canCreate && (
+              <Button
+                type="primary"
+                icon={<Icon component={PlusIcon} />}
+                onClick={() => setDrawer({ terminal: null })}
+              >
+                Thêm SmartPOS
+              </Button>
+            )}
+          </>
+        }
+      />
+      <div className="flex flex-wrap items-center gap-3">
+        <Segmented<TerminalFilter>
+          value={filter}
+          onChange={setFilter}
+          options={(Object.keys(TERMINAL_FILTER_LABEL) as TerminalFilter[]).map((value) => ({
+            value,
+            label: TERMINAL_FILTER_LABEL[value]
+          }))}
+        />
+        <Input.Search
+          allowClear
+          className="max-w-xs"
+          placeholder="Tìm mã, tên máy, quầy"
+          aria-label="Tìm SmartPOS"
+          onChange={(event) => setKeyword(event.target.value)}
+        />
+      </div>
+      {terminals.isError && (
+        <Alert
+          type="error"
+          showIcon
+          title={getSmartPosAdminErrorMessage(terminals.error, "Không tải được danh sách SmartPOS")}
+        />
+      )}
+      <AutoHeightTable<VnpaySposTerminal>
+        rowKey="terminalCode"
+        dataSource={rows}
+        columns={columns}
+        bordered
+        size="small"
+        loading={terminals.isFetching}
+        pagination={false}
+      />
+      {drawer && (
+        <SmartPosTerminalDrawer
+          terminal={drawer.terminal}
+          existingCodes={(terminals.data ?? []).map((t) => t.terminalCode)}
+          onClose={() => setDrawer(null)}
+          onSaved={onSaved}
+        />
+      )}
+      {keyTerminal && (
+        <DeviceKeyModal
+          terminal={keyTerminal}
+          onClose={() => setKeyTerminal(null)}
+          onIssued={reload}
+        />
+      )}
+    </div>
+  );
+};
+
+export default SmartPosTerminalsPage;

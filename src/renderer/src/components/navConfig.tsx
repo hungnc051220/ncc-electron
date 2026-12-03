@@ -41,6 +41,12 @@ export const navConfig: NavConfigItem[] = [
         to: "/machine-serials"
       },
       {
+        label: "Quản lý SmartPOS",
+        key: "smartpos-terminals",
+        permissionKey: "smartpos_terminals",
+        to: "/smartpos-terminals"
+      },
+      {
         label: "Cài đặt",
         key: "settings",
         to: "/settings",
