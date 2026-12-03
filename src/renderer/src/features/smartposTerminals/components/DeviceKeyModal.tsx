@@ -121,9 +121,13 @@ const DeviceKeyModal = ({ terminal, onClose, onIssued }: DeviceKeyModalProps) =>
         icon: <KeyRound size={16} />
       }}
       cancelButtonProps={{ disabled: issuing }}
+      closable={!issuing}
+      keyboard={!issuing}
       maskClosable={false}
       onOk={() => void issue()}
-      onCancel={onClose}
+      onCancel={() => {
+        if (!issuing) onClose();
+      }}
     >
       <Paragraph>
         Máy <Text code>{terminal.terminalCode}</Text> · {terminal.terminalName}
