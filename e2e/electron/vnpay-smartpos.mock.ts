@@ -38,7 +38,8 @@ const seat = (row: string, rowIndex: number, column: number, overrides: Json = {
   y: rowIndex + 1,
   code: `${row}${column}`,
   type: rowIndex >= 4 && rowIndex <= 9 && column >= 5 && column <= 20 ? 1 : 0,
-  status: 0,
+  // A1–A2, B1–B2 đã có vé (B1–B2 thuộc đơn chờ thanh toán ở test sơ đồ ghế).
+  status: rowIndex <= 1 && column <= 2 ? 1 : 0,
   floor: 1,
   price: rowIndex >= 4 && rowIndex <= 9 && column >= 5 && column <= 20 ? 90000 : 75000,
   checkinStatus: 0,

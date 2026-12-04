@@ -582,6 +582,45 @@ test("tạo đơn timeout: tìm lại đơn vừa tạo, không tạo đơn th�
   );
 });
 
+test("sơ đồ ghế: ghế của đơn đang chờ thanh toán màu cam nhấp nháy, khác ghế đã bán", async ({}, testInfo) => {
+  const state = createMockState();
+  state.screeningOrders = [
+    {
+      id: 412399,
+      paymentMethodSystemName: "Payments.VNPay.SmartPOS",
+      orderStatusId: 10,
+      paymentStatusId: 10,
+      posShortName: POS,
+      items: [
+        {
+          planScreenId: SCREENING_ID,
+          listChairValueF1: "B1,B2",
+          listChairValueF2: "",
+          listChairValueF3: ""
+        }
+      ]
+    }
+  ];
+  await run(
+    testInfo,
+    async (pos) => {
+      await openScreening(pos);
+      const pending = pos.page.locator('[data-seat-code="B1"]').first();
+      const sold = pos.page.locator('[data-seat-code="A1"]').first();
+      await expect(pending).toHaveClass(/\bseat-pending-payment\b/);
+      await expect(pending).toHaveClass(/\bbg-orange-500\b/);
+      await expect(sold).toHaveClass(/\bbg-trunks\b/);
+      await expect(sold).not.toHaveClass(/\bseat-pending-payment\b/);
+      expect(await pending.evaluate((el) => getComputedStyle(el).animationName)).toBe(
+        "seat-pending-blink"
+      );
+      await expect(pos.page.getByText("Đang chờ thanh toán", { exact: true })).toBeVisible();
+      await shot(pos, "26-seat-pending-payment");
+    },
+    state
+  );
+});
+
 test("khởi động lại Electron: mở lại giao dịch đang chờ; PAID in 1 lần", async ({}, testInfo) => {
   const state = createMockState();
   state.status = buildStatus("WAITING_PAYMENT");
