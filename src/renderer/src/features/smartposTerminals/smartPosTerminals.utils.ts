@@ -14,18 +14,16 @@ export const PAYMENT_TYPE_LABEL: Record<VnpaySposPaymentType, string> = {
   VNPAY_SPOS_CARD: "Thẻ"
 };
 
-export type TerminalFilter = "all" | "unassigned" | "noKey" | "inactive";
+export type TerminalFilter = "all" | "unassigned" | "inactive";
 
 export const TERMINAL_FILTER_LABEL: Record<TerminalFilter, string> = {
   all: "Tất cả",
   unassigned: "Chưa gắn máy bán vé",
-  noKey: "Chưa cấp khóa",
   inactive: "Đã tắt"
 };
 
 const matchesFilter = (terminal: VnpaySposTerminal, filter: TerminalFilter) => {
   if (filter === "unassigned") return !terminal.posShortName;
-  if (filter === "noKey") return !terminal.deviceKeyIssuedAt;
   if (filter === "inactive") return !terminal.isActive;
   return true;
 };
@@ -61,10 +59,4 @@ export const getSmartPosAdminErrorMessage = (error: unknown, fallback: string): 
     default:
       return getApiErrorMessage(error, fallback);
   }
-};
-
-/** Cấp khóa lỗi mạng / 5xx: không biết khóa mới đã được cấp hay chưa, không tự thử lại. */
-export const isDeviceKeyOutcomeUnknown = (error: unknown): boolean => {
-  const status = getApiErrorStatus(error);
-  return status === undefined || status >= 500;
 };

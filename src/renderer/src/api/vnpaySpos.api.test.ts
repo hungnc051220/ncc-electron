@@ -93,17 +93,19 @@ describe("vnpaySposApi", () => {
     await expect(vnpaySposApi.getPosConfig("M3")).rejects.toBe(inputError);
   });
 
-  it("posts the payment request with only orderId and posShortName", async () => {
+  it("always posts the cashier's QR choice (merchantorder needs one object) and never an amount", async () => {
     const postSpy = vi.spyOn(api, "post").mockResolvedValue({ data: mockStatus });
 
     const actual = await vnpaySposApi.createPaymentRequest({
       orderId: 10206601,
-      posShortName: "M3"
+      posShortName: "M3",
+      paymentType: "VNPAY_QRCODE"
     });
 
     expect(postSpy).toHaveBeenCalledWith("/api/pos/vnpay/spos/payment-requests", {
       orderId: 10206601,
-      posShortName: "M3"
+      posShortName: "M3",
+      paymentType: "VNPAY_QRCODE"
     });
     expect(actual).toEqual(mockStatus);
   });
@@ -163,7 +165,7 @@ describe("getVnpaySposErrorInfo", () => {
     vi.spyOn(api, "post").mockRejectedValue(inputError);
 
     const actualError = await vnpaySposApi
-      .createPaymentRequest({ orderId: 1, posShortName: "M3" })
+      .createPaymentRequest({ orderId: 1, posShortName: "M3", paymentType: "VNPAY_QRCODE" })
       .catch((error: unknown) => error);
 
     expect(getVnpaySposErrorInfo(actualError)).toEqual({

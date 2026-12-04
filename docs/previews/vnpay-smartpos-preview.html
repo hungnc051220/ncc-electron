@@ -965,7 +965,7 @@ const STATES = [
     note: ['Hình thức QR/Thẻ chọn trong hộp thoại, nên thanh dưới không cao thêm.', 'Mặc định chưa chọn: nút "Gửi sang SmartPOS" khóa tới khi chọn.', 'Hủy: đóng hộp thoại, chưa tạo đơn.'] },
   { id: 'checkout-qr-selected', group: 'Màn bán vé', tone: 'neutral', label: 'Đã chọn Quét mã QR',
     bg: () => posPage(), overlay: () => chooseMethodDialog({ method: 'qr' }),
-    note: ['Mã QR hiện trên màn hình máy SmartPOS (VNPay App-to-App), không hiện trên Electron.'] },
+    note: ['Mã QR hiện trên màn hình máy SmartPOS (VNPay đẩy yêu cầu xuống máy, Server-to-Server), không hiện trên Electron.'] },
   { id: 'checkout-qr-only', group: 'Màn bán vé', tone: 'neutral', label: 'Máy chỉ hỗ trợ QR',
     bg: () => posPage(), overlay: () => chooseMethodDialog({ supported: ['qr'] }),
     note: ['Chỉ hiện hình thức mà liên kết/máy hỗ trợ.', 'Vẫn chưa chọn sẵn (câu hỏi mở cho PO: có tự chọn khi chỉ có 1 hình thức?).'] },

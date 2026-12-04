@@ -321,7 +321,7 @@ test("QR thành công: 1 đơn, 1 yêu cầu (double click), không create-qr; P
     await sendToSmartPos(pos, "Quét mã QR", { shotName: "02" });
 
     const dialog = waitingDialog(pos);
-    await expect(dialog.getByText("Đang chờ máy SmartPOS nhận yêu cầu")).toBeVisible();
+    await expect(dialog.getByText("Đang gửi yêu cầu thanh toán sang VNPay")).toBeVisible();
     expect(orderCalls(pos)).toBe(1);
     expect(requestCalls(pos)).toBe(1);
     expect(createQrCalls(pos)).toBe(0);
@@ -370,7 +370,7 @@ test("Thẻ: đang xử lý → kiểm tra lại → hủy yêu cầu → chờ 
 
       setStatus(pos, "PROCESSING", { paymentType: "VNPAY_SPOS_CARD" });
       pos.socket.emitPaymentUpdated();
-      await expect(dialog.getByText("Khách đang thanh toán trên máy")).toBeVisible();
+      await expect(dialog.getByText("VNPay đang xử lý giao dịch")).toBeVisible();
       await shot(pos, "07-processing");
 
       await dialog.getByRole("button", { name: /Hủy yêu cầu/ }).click();
@@ -637,8 +637,7 @@ test("Cài đặt: quản trị viên sửa liên kết", async ({}, testInfo) =
       supportedPaymentTypes: ["VNPAY_QRCODE", "VNPAY_SPOS_CARD"],
       isActive: true,
       createdAt: new Date().toISOString(),
-      updatedAt: null,
-      deviceKeyIssuedAt: null
+      updatedAt: null
     }
   ];
   state.posConfig = {

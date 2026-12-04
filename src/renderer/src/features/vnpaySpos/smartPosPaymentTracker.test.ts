@@ -213,17 +213,18 @@ describe("createSmartPosPaymentTracker", () => {
     mockApi.createPaymentRequest.mockResolvedValue(makeStatus());
     mockApi.getOrderStatus.mockResolvedValue(makeStatus({ paymentState: "WAITING_PAYMENT" }));
 
-    const actual = await tracker.start(ORDER_ID, "M3");
+    const actual = await tracker.start(ORDER_ID, "M3", "VNPAY_QRCODE");
 
     expect(actual.ok).toBe(true);
     expect(mockApi.createPaymentRequest).toHaveBeenCalledWith({
       orderId: ORDER_ID,
-      posShortName: "M3"
+      posShortName: "M3",
+      paymentType: "VNPAY_QRCODE"
     });
     expect(JSON.parse(localStorage.getItem(VNPAY_SPOS_PENDING_STORAGE_KEY) ?? "null")).toEqual({
       orderId: ORDER_ID,
       posShortName: "M3",
-      paymentType: null,
+      paymentType: "VNPAY_QRCODE",
       startedAt: "2026-11-27T08:00:00.000Z"
     });
     expect(tracker.getSnapshot()).toMatchObject({
@@ -397,7 +398,7 @@ describe("createSmartPosPaymentTracker", () => {
     mockApi.createPaymentRequest.mockResolvedValue(makeStatus());
     mockApi.getOrderStatus.mockResolvedValue(finalStatus);
 
-    await tracker.start(ORDER_ID, "M3");
+    await tracker.start(ORDER_ID, "M3", "VNPAY_QRCODE");
     await vi.advanceTimersByTimeAsync(3000);
 
     expect(tracker.getSnapshot().isFinal).toBe(true);
@@ -486,7 +487,7 @@ describe("createSmartPosPaymentTracker", () => {
     first.mockApi.createPaymentRequest.mockResolvedValue(makeStatus());
     first.mockApi.getOrderStatus.mockResolvedValue(PAID);
 
-    await first.tracker.start(ORDER_ID, "M3");
+    await first.tracker.start(ORDER_ID, "M3", "VNPAY_QRCODE");
     first.emitPaymentUpdated({ billStatus: "PAID" });
     await flush();
     first.emitPaymentUpdated({ billStatus: "PAID" });
@@ -505,7 +506,7 @@ describe("createSmartPosPaymentTracker", () => {
     const second = createHarness({ onPaid });
     second.mockApi.createPaymentRequest.mockResolvedValue(PAID);
     second.mockApi.getOrderStatus.mockResolvedValue(PAID);
-    await second.tracker.start(ORDER_ID, "M3");
+    await second.tracker.start(ORDER_ID, "M3", "VNPAY_QRCODE");
     await flush();
 
     expect(onPaid).toHaveBeenCalledTimes(1);
@@ -515,7 +516,7 @@ describe("createSmartPosPaymentTracker", () => {
     const onPaid = vi.fn();
     const first = createHarness();
     first.mockApi.createPaymentRequest.mockResolvedValue(makeStatus());
-    await first.tracker.start(ORDER_ID, "M3");
+    await first.tracker.start(ORDER_ID, "M3", "VNPAY_QRCODE");
     first.tracker.stop();
     // jsdom hẹn timer 0 ms cho sự kiện "storage"; sau đó không còn timer polling nào.
     await flush();
@@ -621,7 +622,7 @@ describe("createSmartPosPaymentTracker", () => {
     mockApi.cancelPayment.mockResolvedValue(makeStatus({ paymentState: "CANCEL_REQUESTED" }));
     mockApi.getOrderStatus.mockResolvedValue(makeStatus({ paymentState: "CANCEL_REQUESTED" }));
 
-    await tracker.start(ORDER_ID, "M3");
+    await tracker.start(ORDER_ID, "M3", "VNPAY_QRCODE");
     const actual = await tracker.cancel("Khách đổi phương thức");
 
     expect(actual.ok).toBe(true);
@@ -676,7 +677,7 @@ describe("createSmartPosPaymentTracker", () => {
     const { tracker, mockApi, paymentHandlers } = createHarness();
     mockApi.createPaymentRequest.mockRejectedValue(axiosError(409, "TERMINAL_BUSY"));
 
-    const actual = await tracker.start(ORDER_ID, "M3");
+    const actual = await tracker.start(ORDER_ID, "M3", "VNPAY_QRCODE");
 
     expect(actual).toMatchObject({ ok: false, code: "TERMINAL_BUSY", retryable: false });
     expect(tracker.getSnapshot()).toMatchObject({
@@ -691,12 +692,30 @@ describe("createSmartPosPaymentTracker", () => {
     expect(mockApi.getOrderStatus).not.toHaveBeenCalled();
   });
 
+  it.each(["BILL_IN_PROGRESS", "ORDER_ALREADY_PAID", "RECONCILE_REQUIRED"])(
+    "keeps following the order's existing SmartPOS transaction on %s (never offers another payment)",
+    async (code) => {
+      const { tracker, mockApi } = createHarness();
+      mockApi.createPaymentRequest.mockRejectedValue(axiosError(409, code));
+      mockApi.getOrderStatus.mockResolvedValue(makeStatus({ paymentState: "UNKNOWN" }));
+
+      const actual = await tracker.start(ORDER_ID, "M3", "VNPAY_QRCODE");
+
+      expect(actual).toMatchObject({ ok: false, code, retryable: false });
+      expect(tracker.getSnapshot()).toMatchObject({ orderId: ORDER_ID, isTracking: true });
+      expect(localStorage.getItem(VNPAY_SPOS_PENDING_STORAGE_KEY)).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(mockApi.getOrderStatus).toHaveBeenCalledTimes(1);
+      expect(tracker.getSnapshot().paymentState).toBe("UNKNOWN");
+    }
+  );
+
   it("keeps tracking after a network error on the payment request (it may have been created)", async () => {
     const { tracker, mockApi } = createHarness();
     mockApi.createPaymentRequest.mockRejectedValue(networkError());
     mockApi.getOrderStatus.mockResolvedValue(makeStatus());
 
-    const actual = await tracker.start(ORDER_ID, "M3");
+    const actual = await tracker.start(ORDER_ID, "M3", "VNPAY_QRCODE");
 
     expect(actual).toMatchObject({ ok: false, retryable: true });
     expect(tracker.getSnapshot()).toMatchObject({ isTracking: true, connectionLost: true });
@@ -715,7 +734,7 @@ describe("createSmartPosPaymentTracker", () => {
     mockApi.createPaymentRequest.mockReturnValue(request.promise);
     mockApi.getOrderStatus.mockResolvedValue(makeStatus({ paymentState: "WAITING_PAYMENT" }));
 
-    const started = tracker.start(ORDER_ID, "M3");
+    const started = tracker.start(ORDER_ID, "M3", "VNPAY_QRCODE");
     emitPaymentUpdated();
     expect(mockApi.getOrderStatus).not.toHaveBeenCalled();
     request.resolve(makeStatus());
@@ -751,7 +770,7 @@ describe("createSmartPosPaymentTracker", () => {
     const { tracker, mockApi } = createHarness();
     mockApi.createPaymentRequest.mockResolvedValue(makeStatus({ paymentState: "UNKNOWN" }));
 
-    await tracker.start(ORDER_ID, "M3");
+    await tracker.start(ORDER_ID, "M3", "VNPAY_QRCODE");
     tracker.dismiss();
     await flush();
 
@@ -784,7 +803,7 @@ describe("createSmartPosPaymentTracker", () => {
     // Đơn A được trả ở tracker khác (event phát chung room): tracker đang xem B không đổi.
     const payer = createHarness({ onPaid: vi.fn() });
     payer.mockApi.createPaymentRequest.mockResolvedValue(PAID);
-    await payer.tracker.start(ORDER_ID, "M3");
+    await payer.tracker.start(ORDER_ID, "M3", "VNPAY_QRCODE");
     viewer.emitPaymentUpdated({ orderId: ORDER_ID, billStatus: "PAID" });
     await flush();
 

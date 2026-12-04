@@ -59,9 +59,9 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
   {
     key: "smartpos_terminals",
     module: "Hệ thống",
-    label: "Quản lý SmartPOS (cấu hình = cấp khóa thiết bị)",
+    label: "Quản lý SmartPOS",
     route: "/smartpos-terminals",
-    actions: ["access", "list", "create", "update", "configure"]
+    actions: ["access", "list", "create", "update"]
   },
   {
     key: "settings_interface",

@@ -35,8 +35,7 @@ const adminTerminal = {
   supportedPaymentTypes: ["VNPAY_QRCODE", "VNPAY_SPOS_CARD"],
   isActive: true,
   createdAt: "2026-12-01T00:00:00.000Z",
-  updatedAt: null,
-  deviceKeyIssuedAt: null
+  updatedAt: null
 };
 
 const renderLink = () =>

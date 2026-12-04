@@ -28,7 +28,7 @@ env -u ELECTRON_RUN_AS_NODE node docs/previews/capture.mjs --channel=msedge   # 
 - Trạng thái UNKNOWN cho phép đóng màn hình ("Đóng, chờ quản lý xử lý"), giao dịch vẫn được theo dõi nền và báo bằng toast; không cho thử lại hay đổi phương thức khi chưa xác định.
 - Cài đặt "Cấu hình máy POS": phần trên giữ nguyên `SettingPos.tsx`; mục "Liên kết SmartPOS" bên dưới dựng bằng chính `SettingHeader` / `SettingCard` / `SettingRow` / `SettingActions` (`features/settings/components/SettingLayout.tsx`). 4 trạng thái: Đã liên kết (Tag success), Chưa cấu hình (Tag mặc định), Đã vô hiệu hóa (Tag error), Chưa sẵn sàng thanh toán (Tag warning + Alert lý do). Thu ngân chỉ xem; quản trị viên có nút "Sửa liên kết" ở extra của SettingHeader và sửa ngay trong SettingCard.
 - Toast dùng chung của repo: antd `App.useApp()` qua `useAntdApp()` (không Toast Provider/thư viện riêng). PAID trên màn bán vé: `message.success` + `message.open({ type: "loading", key: "plan-screening-print-<orderId>" })` giống VNPayQR. Ở màn khác: `notification.success` / `notification.warning` với `key` theo đơn và `duration: 0`; chống trùng vẫn do `markSmartPosPaidHandled` / `markSmartPosReconcileHandled`.
-- Không có mã QR ở bất kỳ màn nào trên Electron: QR hiện trên máy SmartPOS (VNPay App-to-App).
+- Không có mã QR ở bất kỳ màn nào trên Electron: QR hiện trên máy SmartPOS (backend NCC gọi VNPay `merchantorder`, VNPay đẩy yêu cầu xuống máy — Server-to-Server từ 04/12/2026).
 
 ## Trạng thái
 
