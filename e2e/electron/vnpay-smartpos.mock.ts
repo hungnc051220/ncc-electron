@@ -124,6 +124,7 @@ export const permissions = [
   "settings_endpoint",
   "settings_interface",
   "order_history",
+  "smartpos_terminals",
   "plan_screening"
 ].map((permissionKey) => ({
   permissionKey,

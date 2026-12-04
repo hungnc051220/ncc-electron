@@ -308,7 +308,11 @@ test("chưa gán máy: radio khóa với lý do", async ({}, testInfo) => {
       await selectSeats(pos);
       await expect(smartPosRadio(pos)).toBeDisabled();
       await smartPosRadio(pos).hover({ force: true });
-      await expect(pos.page.getByText(/Quầy này chưa được gán máy SmartPOS/)).toBeVisible();
+      await expect(
+        pos.page.getByText(
+          `Máy bán vé ${POS} chưa được gán máy SmartPOS. Báo quản trị viên gán ở Hệ thống › Quản lý SmartPOS.`
+        )
+      ).toBeVisible();
       await shot(pos, "11-not-mapped");
     },
     state
@@ -618,9 +622,11 @@ test("màn khác: notification đã thanh toán; In vé từ thông báo", async
       ).toBeVisible();
       // Thu ngân chuyển sang Cài đặt (màn chờ đóng theo màn bán vé, giao dịch vẫn đang chờ).
       await go(pos, "#/settings?section=settings-pos");
-      await expect(pos.page.getByText("Liên kết SmartPOS")).toBeVisible({ timeout: 20_000 });
+      await expect(pos.page.getByText("Cấu hình máy POS").first()).toBeVisible({ timeout: 20_000 });
+      // Liên kết SmartPOS không còn ở Cài đặt (quản lý tập trung ở Hệ thống › Quản lý SmartPOS).
+      await expect(pos.page.getByText("Liên kết SmartPOS")).toHaveCount(0);
       await expect.poll(() => pos.socket.connected, { timeout: 15_000 }).toBeGreaterThan(0);
-      await shot(pos, "21-settings-linked");
+      await shot(pos, "21-settings-pos");
 
       setStatus(pos, "PAID");
       emitTwice(pos);
@@ -639,13 +645,13 @@ test("màn khác: notification đã thanh toán; In vé từ thông báo", async
   );
 });
 
-test("Cài đặt: quản trị viên sửa liên kết", async ({}, testInfo) => {
+test("Quản lý SmartPOS: cảnh báo rạp chưa sẵn sàng; gán máy bán vé bằng mã của máy này", async ({}, testInfo) => {
   const state = createMockState();
   state.terminals = [
     {
       terminalCode: "SPOS-Q3",
-      terminalName: "SmartPOS Quầy 3",
-      posShortName: POS,
+      terminalName: "SmartPOS debug VNPay Quầy 3",
+      posShortName: null,
       merchantId: "NCC0145",
       terminalId: "SQ0003",
       supportedPaymentTypes: ["VNPAY_QRCODE", "VNPAY_SPOS_CARD"],
@@ -657,17 +663,37 @@ test("Cài đặt: quản trị viên sửa liên kết", async ({}, testInfo) =
   state.posConfig = {
     ...availableConfig(),
     available: false,
+    providerReady: false,
+    terminal: null,
     unavailableReason: "PROVIDER_NOT_CONFIGURED"
   };
   await run(
     testInfo,
     async (pos) => {
-      await go(pos, "#/settings?section=settings-pos");
-      await expect(pos.page.getByText("Chưa sẵn sàng thanh toán")).toBeVisible({ timeout: 20_000 });
-      await shot(pos, "23-settings-admin-not-ready");
-      await pos.page.getByRole("button", { name: /Sửa liên kết/ }).click();
-      await expect(pos.page.getByRole("button", { name: "Lưu liên kết" })).toBeVisible();
-      await shot(pos, "24-settings-admin-edit");
+      await go(pos, "#/smartpos-terminals");
+      await expect(pos.page.getByText("Chưa cấu hình kết nối VNPay")).toBeVisible({
+        timeout: 20_000
+      });
+      await shot(pos, "23-admin-not-ready");
+      await pos.page.getByLabel("Thao tác SPOS-Q3").click();
+      await pos.page.getByText("Sửa", { exact: true }).click();
+      await pos.page.getByRole("button", { name: `Dùng mã của máy này: ${POS}` }).click();
+      await expect(pos.page.getByLabel("Máy bán vé (Mã máy POS)")).toHaveValue(POS);
+      await shot(pos, "24-admin-assign");
+      await pos.page.getByRole("button", { name: "Lưu" }).click();
+      await expect
+        .poll(
+          () =>
+            pos.state.calls.find(
+              (call) => call.method === "PUT" && call.path.includes("/terminals/")
+            )?.body
+        )
+        .toMatchObject({
+          posShortName: POS,
+          merchantId: "NCC0145",
+          terminalId: "SQ0003",
+          isActive: true
+        });
     },
     state
   );

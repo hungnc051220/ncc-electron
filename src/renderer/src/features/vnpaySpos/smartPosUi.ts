@@ -352,7 +352,8 @@ export const getSmartPosStatusContent = ({
 /** Lý do radio SmartPOS bị khóa (tooltip), theo `unavailableReason` của `pos-config`. */
 export const getSmartPosUnavailableMessage = (
   reason: VnpaySposClientUnavailableReason | null | undefined,
-  terminalCode?: string | null
+  terminalCode?: string | null,
+  posShortName?: string | null
 ) => {
   switch (reason) {
     case "FEATURE_DISABLED":
@@ -360,9 +361,9 @@ export const getSmartPosUnavailableMessage = (
     case "PROVIDER_NOT_CONFIGURED":
       return "Rạp chưa cấu hình kết nối VNPay SmartPOS. Liên hệ quản trị.";
     case "POS_NOT_MAPPED":
-      return "Quầy này chưa được gán máy SmartPOS. Kiểm tra mã máy POS trong Cài đặt › Cấu hình máy POS.";
+      return `Máy bán vé ${posShortName?.trim() || "này"} chưa được gán máy SmartPOS. Báo quản trị viên gán ở Hệ thống › Quản lý SmartPOS.`;
     case "TERMINAL_DISABLED":
-      return `Liên kết SmartPOS${terminalCode ? ` ${terminalCode}` : ""} đang tạm tắt.`;
+      return `Máy SmartPOS${terminalCode ? ` ${terminalCode}` : ""} đang tạm tắt. Báo quản trị viên bật lại ở Hệ thống › Quản lý SmartPOS.`;
     case "BACKEND_UNSUPPORTED":
     default:
       return "SmartPOS chưa được hỗ trợ";
@@ -383,7 +384,11 @@ export interface SmartPosSendErrorContent {
 
 export const getSmartPosSendErrorContent = (
   code: string | null | undefined,
-  { terminal, details }: { terminal: string; details?: unknown }
+  {
+    terminal,
+    details,
+    posShortName
+  }: { terminal: string; details?: unknown; posShortName?: string | null }
 ): SmartPosSendErrorContent => {
   const busyOrderId = (details as { orderId?: number } | null | undefined)?.orderId;
   switch (code) {
@@ -430,7 +435,7 @@ export const getSmartPosSendErrorContent = (
     case "POS_NOT_MAPPED":
       return {
         title: "Quầy chưa được gán máy SmartPOS",
-        description: getSmartPosUnavailableMessage("POS_NOT_MAPPED"),
+        description: getSmartPosUnavailableMessage("POS_NOT_MAPPED", null, posShortName),
         canResend: false
       };
     case "SPOS_DISABLED":
