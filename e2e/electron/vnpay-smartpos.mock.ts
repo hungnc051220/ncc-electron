@@ -175,7 +175,7 @@ export const availableConfig = (
   posShortName: POS,
   terminal: {
     terminalCode: "SPOS-Q3",
-    terminalName: "SmartPOS Quầy 3",
+    terminalName: "SmartPOS debug VNPay Quầy 3",
     enabled: true,
     supportedPaymentTypes: supported
   },
@@ -215,7 +215,7 @@ export const buildStatus = (
     request: {
       requestId: "req-e2e",
       terminalCode: "SPOS-Q3",
-      terminalName: "SmartPOS Quầy 3",
+      terminalName: "SmartPOS debug VNPay Quầy 3",
       posShortName: POS,
       requestStatus,
       paymentType,

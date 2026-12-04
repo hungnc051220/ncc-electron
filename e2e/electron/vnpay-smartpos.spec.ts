@@ -338,6 +338,20 @@ test("QR thành công: 1 đơn, 1 yêu cầu (double click), không create-qr; P
     pos.socket.emitPaymentUpdated();
     await expect(dialog.getByText("Mời khách quét mã QR trên máy SmartPOS")).toBeVisible();
     await shot(pos, "04-waiting-payment-qr");
+    // Tên máy dài: dòng "Máy" cắt "…" trong khung; icon QR căn giữa theo chiều dọc với chữ.
+    const terminal = dialog.getByTestId("spos-terminal");
+    const terminalBox = await terminal.boundingBox();
+    const asideBox = await terminal.locator("xpath=ancestor::aside[1]").boundingBox();
+    expect(terminalBox!.x + terminalBox!.width).toBeLessThanOrEqual(asideBox!.x + asideBox!.width);
+    const typeTag = dialog.getByTestId("spos-payment-type");
+    const middle = (box: { y: number; height: number } | null) => box!.y + box!.height / 2;
+    const tagMiddle = middle(await typeTag.boundingBox());
+    expect(
+      Math.abs(middle(await typeTag.locator("svg").boundingBox()) - tagMiddle)
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(middle(await typeTag.locator("span").last().boundingBox()) - tagMiddle)
+    ).toBeLessThanOrEqual(1);
     expect(await printCount(pos)).toBe(0);
 
     // IPN về: backend PAID. Socket lặp 3 lần + polling 2 giây chạy song song.
