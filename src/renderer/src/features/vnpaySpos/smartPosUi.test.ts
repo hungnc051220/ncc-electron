@@ -162,6 +162,22 @@ describe("thông điệp SmartPOS", () => {
     expect(getSmartPosUnavailableMessage("TERMINAL_DISABLED", "SPOS-Q3")).toMatch(/SPOS-Q3/);
   });
 
+  it("chưa gán máy: nêu mã máy POS hiện tại và nơi gán (Quản lý SmartPOS), không còn trỏ về Cài đặt", () => {
+    const actual = getSmartPosUnavailableMessage("POS_NOT_MAPPED", null, " SPOSQA ");
+    expect(actual).toBe(
+      "Máy bán vé SPOSQA chưa được gán máy SmartPOS. Báo quản trị viên gán ở Hệ thống › Quản lý SmartPOS."
+    );
+    expect(getSmartPosUnavailableMessage("POS_NOT_MAPPED")).toMatch(
+      /^Máy bán vé này chưa được gán/
+    );
+    const sendError = getSmartPosSendErrorContent("POS_NOT_MAPPED", {
+      terminal: "-",
+      posShortName: "M3"
+    });
+    expect(sendError.description).toMatch(/Máy bán vé M3 .*Quản lý SmartPOS/);
+    expect(sendError.description).not.toMatch(/Cài đặt/);
+  });
+
   it("máy bận cho gửi lại; lỗi cấu hình thì không", () => {
     const busy = getSmartPosSendErrorContent("TERMINAL_BUSY", {
       terminal: "SPOS-Q3",

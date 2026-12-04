@@ -950,6 +950,7 @@ const Seats = ({
           {!isCustomerView && (
             <>
               <Legend color="bg-roshi" label="Đang giữ chỗ" />
+              <Legend color="bg-orange-500 seat-pending-payment" label="Đang chờ thanh toán" />
               <Legend color="bg-raditz" label="Ghế hợp đồng" />
               <Legend color="bg-red-500" label="Ghế mời" />
               <Legend color="bg-trunks/50 dark:bg-gray-500" label="Không bán online" />

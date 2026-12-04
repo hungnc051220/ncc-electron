@@ -98,8 +98,8 @@ const InfoRow = ({
 
 const KvRow = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="my-1 flex items-center justify-between gap-2">
-    <span className="text-trunks dark:text-white/60">{label}</span>
-    <span className="text-right font-semibold">{children}</span>
+    <span className="shrink-0 whitespace-nowrap text-trunks dark:text-white/60">{label}</span>
+    <span className="flex min-w-0 justify-end text-right font-semibold">{children}</span>
   </div>
 );
 
@@ -139,16 +139,15 @@ const PaymentTypeTag = ({ paymentType }: { paymentType: VnpaySposPaymentType | n
   paymentType ? (
     <Tag
       color="processing"
-      className="m-0! font-semibold!"
-      icon={
-        paymentType === "VNPAY_QRCODE" ? (
-          <Smartphone size={12} className="mr-1 inline align-[-2px]" />
-        ) : (
-          <CreditCard size={12} className="mr-1 inline align-[-2px]" />
-        )
-      }
+      className="m-0! inline-flex! items-center gap-1 font-semibold!"
+      data-testid="spos-payment-type"
     >
-      {SMART_POS_PAYMENT_TYPE_LABEL[paymentType]}
+      {paymentType === "VNPAY_QRCODE" ? (
+        <Smartphone size={12} className="mb-0! shrink-0" aria-hidden />
+      ) : (
+        <CreditCard size={12} className="mb-0! shrink-0" aria-hidden />
+      )}
+      <span className="leading-5">{SMART_POS_PAYMENT_TYPE_LABEL[paymentType]}</span>
     </Tag>
   ) : (
     <span>—</span>
@@ -523,7 +522,15 @@ const SmartPosPaymentDialog = ({
               </Tag>
             </KvRow>
             <KvRow label="Máy">
-              <span className="whitespace-nowrap">
+              <span
+                className="block min-w-0 truncate"
+                title={
+                  terminalCode
+                    ? `${terminalCode}${terminalName ? ` · ${terminalName}` : ""}`
+                    : undefined
+                }
+                data-testid="spos-terminal"
+              >
                 {terminalCode ? `${terminalCode}${terminalName ? ` · ${terminalName}` : ""}` : "—"}
               </span>
             </KvRow>

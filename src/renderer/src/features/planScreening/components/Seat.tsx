@@ -185,7 +185,16 @@ const Seat = ({
         isBlockedOnline && "bg-trunks/50 dark:bg-gray-500",
         seat.status === 1 && !isPendingPayment && "bg-trunks dark:bg-gray-700 text-white",
         seat.isContract && "bg-raditz text-white",
-        (seat.isHold || isPendingPayment) && "bg-roshi text-white",
+        seat.isHold && "bg-roshi text-white",
+        // Đơn đang chờ thanh toán: màu cam riêng + nhấp nháy (khác ghế đã bán và ghế giữ chỗ). Không nhấp nháy khi
+        // ghế đang được chọn / làm mờ / đánh dấu hủy để các trạng thái đó vẫn đọc được.
+        isPendingPayment && "bg-orange-500 text-white",
+        isPendingPayment &&
+          !isSelected &&
+          !isDimmed &&
+          !isCancelRelated &&
+          !isCancelPrimary &&
+          "seat-pending-payment",
         seat.isInvitation && "bg-red-500 text-white",
         !canSelect && "cursor-not-allowed",
         isSelected && "bg-whis text-white",
