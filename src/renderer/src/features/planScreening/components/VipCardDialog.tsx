@@ -15,7 +15,9 @@ import type { ElementRef, ReactNode } from "react";
 import type { TableProps } from "antd";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
 import {
+  getMaxPointRedemptionAmount,
   isValidPointRedemptionIncrement,
+  normalizeMaxDiscountPercent,
   POINT_REDEMPTION_STEP,
   roundPointRedemptionLimitDown,
   roundPointRedemptionLimitUp
@@ -639,14 +641,17 @@ const VipCardDialog = ({
     Boolean(pointExchangeConfig?.baseAmount) &&
     (pointExchangeConfig?.basePoint || 0) > 0 &&
     (pointExchangeConfig?.baseAmount || 0) > 0;
+  const maxDiscountPercent = normalizeMaxDiscountPercent(pointExchangeConfig?.maxDiscountPercent);
+  // Điểm chỉ được trừ tối đa `maxDiscountPercent`% giá trị đơn (point-config), mặc định 100%.
+  const maxPointRedemptionAmount = getMaxPointRedemptionAmount(totalPrice || 0, maxDiscountPercent);
   const maxRedeemablePointsByAmount = useMemo(
     () =>
       calculateMaxRedeemablePointsByAmount(
-        totalPrice || 0,
+        maxPointRedemptionAmount,
         pointExchangeConfig?.basePoint,
         pointExchangeConfig?.baseAmount
       ),
-    [totalPrice, pointExchangeConfig?.baseAmount, pointExchangeConfig?.basePoint]
+    [maxPointRedemptionAmount, pointExchangeConfig?.baseAmount, pointExchangeConfig?.basePoint]
   );
   const maxRedeemablePoints = roundPointRedemptionLimitDown(
     Math.min(currentPointBalance, maxRedeemablePointsByAmount)
@@ -661,7 +666,7 @@ const VipCardDialog = ({
       pointExchangeConfig?.basePoint,
       pointExchangeConfig?.baseAmount
     ),
-    totalPrice || 0
+    maxPointRedemptionAmount
   );
   const pointRedemptionAmount = Math.min(
     calculatePointRedemptionAmount(
@@ -851,7 +856,9 @@ const VipCardDialog = ({
 
     if (normalizedExchangePoints > maxRedeemablePoints) {
       message.error(
-        `Số điểm quy đổi tối đa theo giá trị đơn là ${formatNumber(maxRedeemablePoints)} điểm`
+        maxDiscountPercent !== null
+          ? `Số điểm quy đổi tối đa là ${formatNumber(maxRedeemablePoints)} điểm (không vượt quá ${formatNumber(maxDiscountPercent)}% giá trị đơn)`
+          : `Số điểm quy đổi tối đa theo giá trị đơn là ${formatNumber(maxRedeemablePoints)} điểm`
       );
       return;
     }
@@ -1195,7 +1202,16 @@ const VipCardDialog = ({
               Tối thiểu{" "}
               <span className="font-semibold">{formatNumber(minimumRedeemablePoints)}</span> điểm,
               tối đa <span className="font-semibold">{formatNumber(maxRedeemablePoints)}</span> điểm
-              theo giá trị đơn hiện tại; số điểm nhập phải là bội số của{" "}
+              theo giá trị đơn hiện tại
+              {maxDiscountPercent !== null && (
+                <>
+                  {" "}
+                  (đổi điểm không vượt quá{" "}
+                  <span className="font-semibold">{formatNumber(maxDiscountPercent)}%</span> giá trị
+                  đơn)
+                </>
+              )}
+              ; số điểm nhập phải là bội số của{" "}
               <span className="font-semibold">{formatNumber(POINT_REDEMPTION_STEP)}</span>.
             </p>
           </div>
