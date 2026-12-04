@@ -79,7 +79,7 @@ const SmartPosDevice = ({
           <>
             <MiniBrand large={large} />
             <LoaderCircle size={iconSize} className="animate-spin text-[#005baa]" />
-            <span>Đang nhận yêu cầu…</span>
+            <span>Đang gửi tới VNPay…</span>
           </>
         );
       case "pay":

@@ -23,6 +23,20 @@ import {
 /** Backoff khi lỗi mạng/5xx: 3 → 6 → 12 → 24 → tối đa 30 giây (§9). */
 export const VNPAY_SPOS_MAX_BACKOFF_SECONDS = 30;
 
+/**
+ * Lỗi 4xx của `payment-requests` mô tả giao dịch SmartPOS ĐÃ CÓ của đơn (không phải từ chối tạo yêu cầu): giao
+ * dịch cũ chưa xác định / chờ hủy (`BILL_IN_PROGRESS`), đã thanh toán, cần đối soát. Tracker tiếp tục theo dõi
+ * trạng thái đơn thay vì dừng, để màn hình không gợi ý thu tiền bằng hình thức khác.
+ */
+export const SMART_POS_EXISTING_TRANSACTION_CODES: ReadonlySet<string> = new Set([
+  "BILL_IN_PROGRESS",
+  "ORDER_ALREADY_PAID",
+  "RECONCILE_REQUIRED"
+]);
+
+export const isSmartPosExistingTransactionCode = (code: string | null | undefined) =>
+  !!code && SMART_POS_EXISTING_TRANSACTION_CODES.has(code);
+
 // Đơn đang được tracker theo dõi trên màn hình (đếm theo số tracker), để thông báo toàn cục bỏ qua.
 const trackedOrders = new Map<number, number>();
 
@@ -101,12 +115,15 @@ export type SmartPosActionResult =
   | { ok: false; error: unknown; code: string | null; retryable: boolean };
 
 export interface SmartPosPaymentTracker {
-  /** Giao đơn cho SmartPOS của quầy (`payment-requests`) rồi theo dõi. Gọi lại cho cùng đơn là an toàn. */
+  /**
+   * Thu đơn trên SmartPOS của quầy (`payment-requests`: backend gọi VNPay `merchantorder`) rồi theo dõi. Gọi lại
+   * cho cùng đơn là an toàn (backend trả lại cùng bill, không tạo giao dịch VNPay thứ hai).
+   */
   start: (
     orderId: number,
     posShortName: string,
-    /** QR/thẻ thu ngân chọn; bỏ trống để khách chọn trên máy. */
-    paymentType?: VnpaySposPaymentType
+    /** QR/thẻ thu ngân chọn (bắt buộc với Server-to-Server). */
+    paymentType: VnpaySposPaymentType
   ) => Promise<SmartPosActionResult>;
   /** Theo dõi lại yêu cầu đang chờ đã lưu; `false` nếu không có. */
   /** `posShortName`: quầy hiện tại; yêu cầu của quầy khác hoặc quá 24 giờ bị xóa. */
@@ -354,7 +371,7 @@ export function createSmartPosPaymentTracker(
     writeSmartPosPending(storage, {
       orderId,
       posShortName,
-      paymentType: paymentType ?? null,
+      paymentType,
       startedAt: new Date(now()).toISOString()
     });
     const gen = generation;
@@ -363,11 +380,7 @@ export function createSmartPosPaymentTracker(
     setSnapshot({ isStarting: true });
     let ok = false;
     try {
-      const status = await deps.api.createPaymentRequest({
-        orderId,
-        posShortName,
-        ...(paymentType ? { paymentType } : {})
-      });
+      const status = await deps.api.createPaymentRequest({ orderId, posShortName, paymentType });
       if (gen === generation) {
         applyStatus(status, seq);
         ok = true;
@@ -376,8 +389,12 @@ export function createSmartPosPaymentTracker(
     } catch (error) {
       if (gen === generation) {
         recordError(error);
-        // Lỗi nghiệp vụ (4xx): yêu cầu không được tạo. Lỗi mạng/5xx: có thể đã tạo → theo dõi tiếp.
-        if (!isRetryableApiError(error)) {
+        // Lỗi nghiệp vụ (4xx): yêu cầu không được tạo. Lỗi mạng/5xx: có thể đã tạo → theo dõi tiếp. Giao dịch cũ
+        // của đơn còn có thể thu tiền / đã thu: theo dõi tiếp chính giao dịch đó.
+        if (
+          !isRetryableApiError(error) &&
+          !isSmartPosExistingTransactionCode(getApiErrorCode(error))
+        ) {
           clearSmartPosPending(storage, orderId);
           halt();
           setSnapshot({ isTracking: false, isStarting: false });

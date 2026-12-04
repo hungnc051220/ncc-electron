@@ -10,11 +10,9 @@ import { usePermission } from "@renderer/permissions/usePermission";
 import type { VnpaySposPaymentType, VnpaySposTerminal } from "@shared/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TableProps } from "antd";
-import { Alert, Button, Dropdown, Input, Segmented, Tag, Tooltip } from "antd";
-import dayjs from "dayjs";
-import { KeyRound, PlusIcon, Power, SquarePen } from "lucide-react";
+import { Alert, Button, Dropdown, Input, Segmented, Tag } from "antd";
+import { PlusIcon, Power, SquarePen } from "lucide-react";
 import { useMemo, useState } from "react";
-import DeviceKeyModal from "./components/DeviceKeyModal";
 import SmartPosTerminalDrawer from "./components/SmartPosTerminalDrawer";
 import {
   filterTerminals,
@@ -34,18 +32,19 @@ const PAYMENT_TYPE_COLOR: Record<VnpaySposPaymentType, string> = {
   VNPAY_SPOS_CARD: "purple"
 };
 
-/** Hệ thống › Quản lý SmartPOS: máy SmartPOS, gắn quầy, bật/tắt, cấp khóa thiết bị (backend: nhóm Administrator). */
+/**
+ * Hệ thống › Quản lý SmartPOS: máy SmartPOS (Merchant Code / Terminal Code VNPay), gắn quầy, bật/tắt (backend:
+ * nhóm Administrator). Server-to-Server: không có app NCC trên máy, nên không có khóa thiết bị.
+ */
 const SmartPosTerminalsPage = () => {
   const { message, modal } = useAntdApp();
   const queryClient = useQueryClient();
   const { can } = usePermission();
   const canCreate = can("smartpos_terminals", "create");
   const canUpdate = can("smartpos_terminals", "update");
-  const canIssueKey = can("smartpos_terminals", "configure");
   const [filter, setFilter] = useState<TerminalFilter>("all");
   const [keyword, setKeyword] = useState("");
   const [drawer, setDrawer] = useState<DrawerState>(null);
-  const [keyTerminal, setKeyTerminal] = useState<VnpaySposTerminal | null>(null);
 
   const terminals = useQuery({
     queryKey: vnpaySposKeys.terminals(),
@@ -96,31 +95,13 @@ const SmartPosTerminalsPage = () => {
     });
   };
 
-  const onSaved = (saved: VnpaySposTerminal, isNew: boolean) => {
+  const onSaved = () => {
     setDrawer(null);
     reload();
-    if (!isNew || !canIssueKey) return;
-    modal.confirm({
-      title: "Cấp khóa thiết bị ngay?",
-      content: `Máy ${saved.terminalCode} cần khóa thiết bị để gọi được API.`,
-      okText: "Cấp khóa",
-      cancelText: "Để sau",
-      onOk: () => setKeyTerminal(saved)
-    });
   };
 
   const actionsFor = (terminal: VnpaySposTerminal) => [
     ...(canUpdate ? [{ key: "edit", icon: <SquarePen size={16} />, label: "Sửa" }] : []),
-    ...(canIssueKey
-      ? [
-          {
-            key: "key",
-            icon: <KeyRound size={16} />,
-            label: terminal.deviceKeyIssuedAt ? "Cấp lại khóa" : "Cấp khóa thiết bị",
-            danger: !!terminal.deviceKeyIssuedAt
-          }
-        ]
-      : []),
     ...(canUpdate
       ? [{ key: "toggle", icon: <Power size={16} />, label: terminal.isActive ? "Tắt" : "Bật" }]
       : [])
@@ -128,7 +109,6 @@ const SmartPosTerminalsPage = () => {
 
   const onAction = (key: string, terminal: VnpaySposTerminal) => {
     if (key === "edit") setDrawer({ terminal });
-    if (key === "key") setKeyTerminal(terminal);
     if (key === "toggle") toggleActive(terminal);
   };
 
@@ -160,26 +140,6 @@ const SmartPosTerminalsPage = () => {
           ))}
         </div>
       )
-    },
-    {
-      title: "Khóa thiết bị",
-      dataIndex: "deviceKeyIssuedAt",
-      width: 130,
-      className: NOWRAP,
-      render: (v: string | null) =>
-        v ? (
-          <Tooltip
-            title={`Cấp lúc ${dayjs(v).format("HH:mm, DD/MM/YYYY")}. Khóa không xem lại được; cần thì cấp lại.`}
-          >
-            <Tag color="success" className="m-0!">
-              Đã cấp
-            </Tag>
-          </Tooltip>
-        ) : (
-          <Tag color="warning" className="m-0!">
-            Chưa cấp
-          </Tag>
-        )
     },
     {
       title: "Trạng thái",
@@ -275,13 +235,6 @@ const SmartPosTerminalsPage = () => {
           existingCodes={(terminals.data ?? []).map((t) => t.terminalCode)}
           onClose={() => setDrawer(null)}
           onSaved={onSaved}
-        />
-      )}
-      {keyTerminal && (
-        <DeviceKeyModal
-          terminal={keyTerminal}
-          onClose={() => setKeyTerminal(null)}
-          onIssued={reload}
         />
       )}
     </div>

@@ -1,6 +1,7 @@
 /**
- * VNPay SmartPOS: kiểu dữ liệu theo contract backend v2 (01/12/2026, tích hợp chính thức VNPay App-to-App),
- * `ncc-online-be-nestjs/docs/integrations/vnpay-smartpos-mobile-api-contract.md` §5–§8.
+ * VNPay SmartPOS Server-to-Server (04/12/2026): Electron gửi yêu cầu cho backend NCC, backend gọi VNPay
+ * `merchantorder` và VNPay đẩy giao dịch xuống ứng dụng VNPAY SmartPOS trên máy (không có app NCC trên máy).
+ * Contract: `ncc-online-be-nestjs/docs/investigations/vnpay-smartpos-server-to-server.md` §5.
  * Database là nguồn sự thật; payload socket chỉ là tín hiệu "có thay đổi".
  */
 
@@ -17,7 +18,11 @@ export type VnpaySposBillStatusValue =
 
 export type VnpaySposPaymentType = "VNPAY_SPOS_CARD" | "VNPAY_QRCODE";
 
-/** `paymentState` của `OrderPaymentStatus` (§6.2), backend đã tính theo thứ tự ưu tiên. */
+/**
+ * `paymentState` của `OrderPaymentStatus`, backend đã tính theo thứ tự ưu tiên. Server-to-Server:
+ * `WAITING_DEVICE` = đang gửi yêu cầu sang VNPay (VNPay chưa xác nhận), `WAITING_PAYMENT` = VNPay đã nhận
+ * yêu cầu và đẩy xuống máy SmartPOS (chưa thanh toán).
+ */
 export type VnpaySposPaymentState =
   | "PAID"
   | "ORDER_CLOSED"
@@ -45,12 +50,8 @@ export type VnpaySposReconcileReason =
   | "TERMINAL_MISMATCH";
 
 export type VnpaySposFailureSource =
-  | "PROVIDER_IPN"
-  | "PROVIDER_QUERY"
-  | "DEVICE"
-  | "CASHIER"
-  | "MANUAL"
-  | "TIMEOUT";
+  /** Phản hồi `merchantorder` của VNPay: từ chối (FAILED) hoặc không rõ (UNKNOWN). */
+  "PROVIDER_INIT" | "PROVIDER_IPN" | "PROVIDER_QUERY" | "CASHIER" | "MANUAL" | "TIMEOUT";
 
 /** `unavailableReason` của `GET pos-config` (§5.1). */
 export type VnpaySposUnavailableReason =
@@ -80,7 +81,14 @@ export type VnpaySposErrorCode =
   | "REQUEST_OWNED_BY_OTHER_STAFF"
   | "ORDER_NOT_FOUND"
   | "ORDER_NOT_ELIGIBLE"
-  | "PROVIDER_UNAVAILABLE";
+  | "PROVIDER_UNAVAILABLE"
+  /** Đơn còn giao dịch SmartPOS trước có thể thu tiền (chưa xác định / chờ xác nhận hủy): không tạo giao dịch mới. */
+  | "BILL_IN_PROGRESS"
+  /** Yêu cầu của đơn đã chọn hình thức khác (QR/thẻ). */
+  | "PAYMENT_TYPE_MISMATCH"
+  | "ORDER_ALREADY_PAID"
+  | "ORDER_CANCELLED"
+  | "RECONCILE_REQUIRED";
 
 export interface VnpaySposTerminalSummary {
   terminalCode: string;
@@ -112,10 +120,17 @@ export interface VnpaySposPosConfigResult extends Omit<
   serverTime: string | null;
 }
 
-/** `BillStatus` (§6.1). */
+/** `BillStatus`: một giao dịch VNPay (`merchantorder`) của đơn. */
 export interface VnpaySposBillStatus {
+  /** Mã bill NCC = `orderCode` gửi VNPay. */
   billNumber: string;
+  /** `paymentRequestId` VNPay trả về; `null` khi VNPay chưa xác nhận. */
   providerBillRef: string | null;
+  /**
+   * VNPay đã nhận yêu cầu (có `paymentRequestId`) và đẩy xuống máy SmartPOS. KHÔNG có nghĩa đã thanh toán.
+   * Backend cũ không trả trường này.
+   */
+  providerAccepted?: boolean;
   orderId: number;
   paymentType: VnpaySposPaymentType;
   terminalCode: string;
@@ -139,8 +154,6 @@ export interface VnpaySposBillStatus {
   createdAt: string;
   updatedAt: string;
   serverTime: string;
-  /** Payload App-to-App cho máy SmartPOS; với API của Electron luôn `null` (Electron không mở VNPay). */
-  vnpayAppRequest?: null;
 }
 
 /** `request` của `OrderPaymentStatus`: yêu cầu thanh toán quầy đã giao cho SmartPOS. */
@@ -150,7 +163,7 @@ export interface VnpaySposPaymentRequestInfo {
   terminalName: string;
   posShortName: string;
   requestStatus: VnpaySposRequestStatus;
-  /** Phương thức thu ngân đã chọn; `null` khi để khách chọn trên máy. */
+  /** Phương thức thu ngân đã chọn (`null` chỉ ở dữ liệu cũ trước Server-to-Server). */
   paymentType: VnpaySposPaymentType | null;
   createdAt: string;
   expiresAt: string;
@@ -175,10 +188,10 @@ export interface VnpaySposCreatePaymentRequestDto {
   orderId: number;
   posShortName: string;
   /**
-   * Thu ngân chọn QR/thẻ; bỏ trống thì khách chọn trên máy. Máy không hỗ trợ → 400
-   * `PAYMENT_TYPE_NOT_SUPPORTED`.
+   * Thu ngân chọn QR/thẻ (bắt buộc: `merchantorder` nhận đúng một object `qr` hoặc `card`). Máy không hỗ trợ →
+   * 400 `PAYMENT_TYPE_NOT_SUPPORTED`.
    */
-  paymentType?: VnpaySposPaymentType;
+  paymentType: VnpaySposPaymentType;
 }
 
 export interface VnpaySposCancelPaymentDto {
@@ -186,7 +199,7 @@ export interface VnpaySposCancelPaymentDto {
   reason?: string;
 }
 
-/** `GET /api/pos/vnpay/spos/terminals` (admin, super_admin; §5.3). Không bao giờ trả khóa thiết bị. */
+/** `GET /api/pos/vnpay/spos/terminals` (admin, super_admin). Chỉ mã VNPay, không có bí mật. */
 export interface VnpaySposTerminal {
   terminalCode: string;
   terminalName: string;
@@ -200,17 +213,6 @@ export interface VnpaySposTerminal {
   isActive: boolean;
   createdAt: string;
   updatedAt: string | null;
-  deviceKeyIssuedAt: string | null;
-}
-
-/**
- * `POST /api/pos/vnpay/spos/terminals/{terminalCode}/device-key` (admin, super_admin). `deviceKey` chỉ trả MỘT lần:
- * không lưu, không log; khóa cũ mất hiệu lực ngay.
- */
-export interface VnpaySposDeviceKey {
-  terminalCode: string;
-  deviceKey: string;
-  issuedAt: string;
 }
 
 /** `PUT /api/pos/vnpay/spos/terminals/{terminalCode}` (admin, super_admin). */

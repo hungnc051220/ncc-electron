@@ -87,14 +87,13 @@ const terminalsFixture = () => [
     supportedPaymentTypes: ["VNPAY_QRCODE", "VNPAY_SPOS_CARD"],
     isActive: true,
     createdAt: new Date().toISOString(),
-    updatedAt: null,
-    deviceKeyIssuedAt: null
+    updatedAt: null
   }
 ];
 
 const statusButtons: { state: PaymentState; label: string; request?: string; tone: string }[] = [
-  { state: "WAITING_PAYMENT", label: "Máy đã nhận yêu cầu", tone: "info" },
-  { state: "PROCESSING", label: "Khách đang thanh toán", tone: "info" },
+  { state: "WAITING_PAYMENT", label: "VNPay đã nhận yêu cầu", tone: "info" },
+  { state: "PROCESSING", label: "VNPay đang xử lý", tone: "info" },
   { state: "PAID", label: "Thanh toán thành công", request: "COMPLETED", tone: "success" },
   { state: "FAILED", label: "Thất bại (ngân hàng từ chối)", tone: "error" },
   { state: "CANCELLED", label: "Khách hủy trên máy", request: "CANCELLED", tone: "error" },
@@ -530,8 +529,8 @@ test("Bảng thử SmartPOS (thử tay)", async ({}, testInfo) => {
     const chooser = page.locator(".ant-modal", { hasText: "Khách thanh toán trên máy bằng:" });
     await chooser.getByRole("radio", { name: /Quét mã QR/ }).click();
     await chooser.getByRole("button", { name: /Gửi sang SmartPOS/ }).click();
-    await page.getByText("Đang chờ máy SmartPOS nhận yêu cầu").waitFor();
-    await panel.getByRole("button", { name: "Máy đã nhận yêu cầu" }).click();
+    await page.getByText("Đang gửi yêu cầu thanh toán sang VNPay").waitFor();
+    await panel.getByRole("button", { name: "VNPay đã nhận yêu cầu" }).click();
     await page.getByText("Mời khách quét mã QR trên máy SmartPOS").waitFor();
     await panel.getByRole("button", { name: "Thanh toán thành công" }).click();
     await expect.poll(() => panel.locator("#prints").textContent(), { timeout: 15_000 }).toBe("1");

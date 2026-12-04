@@ -201,7 +201,10 @@ export const buildStatus = (
   } = {}
 ) => {
   const paid = paymentState === "PAID";
-  const withBill = !["WAITING_DEVICE", "NOT_REQUESTED"].includes(paymentState);
+  // Server-to-Server: the bill exists as soon as the backend sends merchantorder; WAITING_DEVICE = VNPay has not
+  // accepted it yet (no paymentRequestId), every later state = VNPay accepted it.
+  const withBill = paymentState !== "NOT_REQUESTED";
+  const providerAccepted = withBill && paymentState !== "WAITING_DEVICE";
   return {
     orderId,
     orderStatusId: paid ? 30 : paymentState === "ORDER_CLOSED" ? 60 : 10,
@@ -222,7 +225,8 @@ export const buildStatus = (
     bill: withBill
       ? {
           billNumber: `SP${orderId}K7Q2`,
-          providerBillRef: null,
+          providerBillRef: providerAccepted ? "SPOS1335" : null,
+          providerAccepted,
           orderId,
           paymentType,
           terminalCode: "SPOS-Q3",
