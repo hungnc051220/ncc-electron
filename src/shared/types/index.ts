@@ -18,3 +18,4 @@ export * from "./sharingRate.types";
 export * from "./paperVoucher.types";
 export * from "./seatIconConfig.types";
 export * from "./vnpaySpos.types";
+export * from "./festival.types";

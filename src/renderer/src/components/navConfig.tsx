@@ -77,6 +77,12 @@ export const navConfig: NavConfigItem[] = [
         to: "/film-categories"
       },
       {
+        label: "Quản lý Liên hoan phim",
+        key: "festivals",
+        permissionKey: "festivals",
+        to: "/festivals"
+      },
+      {
         label: "Danh sách hóa đơn điện tử",
         key: "invoices",
         permissionKey: "invoices",
