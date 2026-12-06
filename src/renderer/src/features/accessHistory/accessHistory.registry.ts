@@ -587,6 +587,8 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
     entityNamePaths: ["name"],
     allowCommonFields: false,
     summaryVisibleCount: 3,
+    // Phase 2: saving the event order ("Sắp xếp hiển thị") writes one UPDATE row with entityId "display-order".
+    entityIdLabels: { "display-order": "Thứ tự hiển thị Liên hoan phim" },
     fields: {
       operation: field("Thao tác", "status", 1, {
         afterOnly: true,
@@ -609,12 +611,13 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       removedFilms: field("Phim bị bỏ", "text", 9, { afterOnly: true }),
       shownFilms: field("Phim được hiện lại", "text", 10, { afterOnly: true }),
       hiddenFilms: field("Phim bị ẩn", "text", 11, { afterOnly: true }),
+      festivalOrder: field("Thứ tự hiển thị sự kiện", "text", 2),
       filmOrder: field("Thứ tự phim", "text", 12),
       filmCount: field("Số phim", "number", 13),
       films: field("Danh sách phim", "text", 14),
       displayOrder: field("Thứ tự hiển thị", "number", 20),
       description: field("Mô tả", "text", 30),
-      bannerUrl: field("Ảnh banner", "text", 31),
+      bannerUrl: field("Banner", "text", 31),
       impactAcknowledged: field("Xác nhận ảnh hưởng hiển thị", "boolean", 40, {
         afterOnly: true,
         booleanLabels: {

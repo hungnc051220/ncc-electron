@@ -29,3 +29,13 @@ export const useFestivalFilmOptions = (query: FestivalFilmOptionsQuery, enabled 
     placeholderData: keepPreviousData,
     enabled
   });
+
+/** Event order list for the reorder modal; read fresh on open, never refetched behind the user's drag. */
+export const useFestivalDisplayOrder = (enabled: boolean) =>
+  useQuery({
+    queryKey: festivalKeys.displayOrder(),
+    queryFn: festivalsApi.getDisplayOrder,
+    enabled,
+    staleTime: 0,
+    refetchOnWindowFocus: false
+  });

@@ -10,15 +10,19 @@ import {
   formatDay,
   formatDayRange,
   formatScreeningAt,
+  isSameIdOrder,
+  moveById,
   moveFilmRow,
-  previewDisplayStatus,
   resolveFestivalPermissions,
   resolveFormAccess,
   runWithImpactConfirmation,
   toFilmItems,
+  toDisplayOrderDto,
   toFilmRows,
   toFormField,
   toSaveFestivalDto,
+  toUploadedBannerUrl,
+  validateBannerFile,
   validateFestivalInput
 } from "./festival.utils";
 
@@ -124,7 +128,6 @@ describe("festival validation", () => {
     endDate: "2026-12-20",
     displayFrom: "2026-12-06",
     displayTo: "2026-12-22",
-    displayOrder: 0,
     filmIds: [1, 2]
   };
 
@@ -143,7 +146,6 @@ describe("festival validation", () => {
       endDate: "2026-12-10",
       displayFrom: "2026-12-22",
       displayTo: "2026-12-06",
-      displayOrder: -1,
       filmIds: [1, 1]
     });
 
@@ -152,7 +154,6 @@ describe("festival validation", () => {
       bannerUrl: "Ảnh banner phải là đường dẫn https://",
       eventDays: "Ngày kết thúc phải bằng hoặc sau ngày bắt đầu",
       displayDays: "Ngày kết thúc hiển thị phải bằng hoặc sau ngày bắt đầu hiển thị",
-      displayOrder: "Thứ tự là số nguyên từ 0 đến 1000000",
       films: "Danh sách phim có phim bị trùng"
     });
     expect(validateFestivalInput({ ...valid, name: "a".repeat(256) }).name).toBe(
@@ -165,6 +166,8 @@ describe("festival validation", () => {
     expect(toFormField("endDate")).toBe("eventDays");
     expect(toFormField("displayTo")).toBe("displayDays");
     expect(toFormField("bannerUrl")).toBe("bannerUrl");
+    // No display order input on the form any more (event order = reorder modal).
+    expect(toFormField("displayOrder")).toBeNull();
     expect(toFormField("unknown")).toBeNull();
   });
 });
@@ -211,8 +214,7 @@ describe("festival film list", () => {
         bannerUrl: " https://x.example/b.png ",
         eventDays: [dayjs("2026-12-10"), dayjs("2026-12-20")],
         displayDays: [dayjs("2026-12-06"), dayjs("2026-12-22")],
-        isPublished: true,
-        displayOrder: null
+        isPublished: true
       },
       toFilmRows([film({ filmId: 9 })])
     );
@@ -226,9 +228,9 @@ describe("festival film list", () => {
       displayFrom: "2026-12-06",
       displayTo: "2026-12-22",
       isPublished: true,
-      displayOrder: 0,
       films: [{ filmId: 9, isPublished: true, displayOrder: 1 }]
     });
+    expect("displayOrder" in dto).toBe(false);
   });
 });
 
@@ -238,19 +240,6 @@ describe("festival dates", () => {
     expect(formatDayRange("2026-12-10", "2026-12-10")).toBe("10/12/2026");
     expect(formatDayRange("2026-12-10", "2026-12-20")).toBe("10/12/2026 – 20/12/2026");
     expect(formatScreeningAt("2026-12-18T09:00:00+07:00")).toBe("09:00 18/12/2026");
-  });
-
-  it("previews the display status with an inclusive window", () => {
-    const window = { isPublished: true, displayFrom: "2026-12-06", displayTo: "2026-12-22" };
-
-    expect(previewDisplayStatus({ ...window, isPublished: false }, "2026-12-10")).toBe(
-      "UNPUBLISHED"
-    );
-    expect(previewDisplayStatus(window, "2026-12-05")).toBe("SCHEDULED");
-    expect(previewDisplayStatus(window, "2026-12-06")).toBe("VISIBLE");
-    expect(previewDisplayStatus(window, "2026-12-22")).toBe("VISIBLE");
-    expect(previewDisplayStatus(window, "2026-12-23")).toBe("EXPIRED");
-    expect(previewDisplayStatus({ isPublished: true }, "2026-12-23")).toBeNull();
   });
 });
 
@@ -325,6 +314,21 @@ describe("festival API errors", () => {
         "x"
       )
     ).toEqual({ kind: "permission", message: "Không có quyền" });
+    expect(
+      classifyFestivalError(
+        apiError(409, {
+          code: "FESTIVAL_ORDER_CHANGED",
+          message: "Danh sách đã đổi",
+          details: { reason: "VERSION_CHANGED", festivalIds: [31, "x", 32] }
+        }),
+        "x"
+      )
+    ).toEqual({
+      kind: "orderChanged",
+      reason: "VERSION_CHANGED",
+      festivalIds: [31, 32],
+      message: "Danh sách đã đổi"
+    });
   });
 
   it("hides raw 5xx messages and explains network errors", () => {
@@ -388,5 +392,54 @@ describe("runWithImpactConfirmation", () => {
     await expect(
       runWithImpactConfirmation(vi.fn().mockRejectedValue(changed), vi.fn())
     ).rejects.toBe(changed);
+  });
+});
+
+describe("festival banner upload", () => {
+  it("accepts JPG/PNG/WebP up to 5 MB only", () => {
+    expect(validateBannerFile({ type: "image/png", size: 1024 })).toBeNull();
+    expect(validateBannerFile({ type: "image/webp", size: 5 * 1024 * 1024 })).toBeNull();
+    expect(validateBannerFile({ type: "image/jpeg", size: 1 })).toBeNull();
+    expect(validateBannerFile({ type: "image/gif", size: 1 })).toBe(
+      "Ảnh banner phải là JPG, PNG hoặc WebP"
+    );
+    expect(validateBannerFile({ type: "image/png", size: 5 * 1024 * 1024 + 1 })).toBe(
+      "Ảnh banner phải nhỏ hơn hoặc bằng 5 MB"
+    );
+  });
+
+  it("only keeps an https URL returned by the upload API", () => {
+    expect(toUploadedBannerUrl(" https://res.anvui.vn/a.png ")).toBe("https://res.anvui.vn/a.png");
+    expect(toUploadedBannerUrl("blob:http://localhost/123")).toBeNull();
+    expect(toUploadedBannerUrl("data:image/png;base64,AAAA")).toBeNull();
+    expect(toUploadedBannerUrl({ url: "https://x/a.png" })).toBeNull();
+    expect(toUploadedBannerUrl(`https://x/${"a".repeat(1000)}`)).toBeNull();
+  });
+});
+
+describe("festival display order", () => {
+  const items = [
+    { id: 31, version: 4 },
+    { id: 32, version: 1 },
+    { id: 33, version: 7 }
+  ];
+
+  it("moves by id and compares orders", () => {
+    const moved = moveById(items, 33, 31);
+    expect(moved.map((item) => item.id)).toEqual([33, 31, 32]);
+    expect(moveById(items, 31, 31)).toBe(items);
+    expect(moveById(items, 99, 31)).toBe(items);
+    expect(isSameIdOrder(items, [...items])).toBe(true);
+    expect(isSameIdOrder(items, moved)).toBe(false);
+  });
+
+  it("builds the PATCH body in the target order with read versions", () => {
+    expect(toDisplayOrderDto(moveById(items, 33, 31))).toEqual({
+      items: [
+        { festivalId: 33, version: 7 },
+        { festivalId: 31, version: 4 },
+        { festivalId: 32, version: 1 }
+      ]
+    });
   });
 });

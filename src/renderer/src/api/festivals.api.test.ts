@@ -121,4 +121,62 @@ describe("festivalsApi", () => {
       acknowledgeImpact: "true"
     });
   });
+
+  it("reads and saves the event display order", async () => {
+    const list = {
+      items: [
+        {
+          id: 31,
+          name: "LHP A",
+          bannerUrl: null,
+          startDate: "2026-12-10",
+          endDate: "2026-12-20",
+          displayFrom: "2026-12-06",
+          displayTo: "2026-12-31",
+          displayOrder: 1,
+          version: 4,
+          displayStatus: "VISIBLE"
+        }
+      ],
+      today: "2026-12-06"
+    };
+    server.use(
+      http.get(`${BASE}/display-order`, () => HttpResponse.json(list)),
+      http.patch(`${BASE}/display-order`, () => HttpResponse.json(list))
+    );
+
+    expect(await festivalsApi.getDisplayOrder()).toEqual(list);
+    const body = {
+      items: [
+        { festivalId: 32, version: 1 },
+        { festivalId: 31, version: 4 }
+      ]
+    };
+    expect(await festivalsApi.updateDisplayOrder(body)).toEqual(list);
+
+    expect(requests[0]).toMatchObject({ method: "GET", auth: "Bearer staff-token" });
+    expect(requests[0].url.pathname).toBe("/api/pos/festivals/display-order");
+    expect(requests[1]).toMatchObject({ method: "PATCH", body });
+    expect(requests[1].url.pathname).toBe("/api/pos/festivals/display-order");
+  });
+
+  it("creates without displayOrder when the form omits it", async () => {
+    server.use(http.post(BASE, () => HttpResponse.json({ id: 9 }, { status: 201 })));
+    const dto = {
+      name: "LHP",
+      description: null,
+      bannerUrl: "https://res.anvui.vn/a.png",
+      startDate: "2026-12-10",
+      endDate: "2026-12-20",
+      displayFrom: "2026-12-06",
+      displayTo: "2026-12-22",
+      isPublished: false,
+      films: []
+    };
+
+    await festivalsApi.create(dto);
+
+    expect(requests[0]).toMatchObject({ method: "POST", body: dto });
+    expect(requests[0].body).not.toHaveProperty("displayOrder");
+  });
 });

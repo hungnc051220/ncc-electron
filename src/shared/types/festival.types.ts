@@ -138,7 +138,11 @@ export interface SaveFestivalDto {
   displayFrom: string;
   displayTo: string;
   isPublished: boolean;
-  displayOrder: number;
+  /**
+   * Optional since Phase 2: omitted on create = appended at the end, omitted on update = kept. The admin form no
+   * longer sends it; event order is changed with `PATCH /display-order`.
+   */
+  displayOrder?: number;
   films: FestivalFilmItemDto[];
   acknowledgeImpact?: boolean;
 }
@@ -184,4 +188,40 @@ export interface FestivalImpactWarning {
 export interface FestivalIneligibleFilm {
   filmId: number;
   reason: "NOT_FOUND" | "DELETED" | "NOT_FESTIVAL" | string;
+}
+
+/* ---------- Event display order (Phase 2) ---------- */
+
+/** `VISIBLE` = shown on the website now, `SCHEDULED` = published, display window not started yet. */
+export type FestivalDisplayOrderStatus = Extract<FestivalDisplayStatus, "VISIBLE" | "SCHEDULED">;
+
+/** One row of `GET /api/pos/festivals/display-order` (published, not expired, not deleted). */
+export interface FestivalDisplayOrderItem {
+  id: number;
+  name: string;
+  bannerUrl: string | null;
+  startDate: string;
+  endDate: string;
+  displayFrom: string;
+  displayTo: string;
+  displayOrder: number;
+  version: number;
+  displayStatus: FestivalDisplayOrderStatus;
+}
+
+export interface FestivalDisplayOrderList {
+  items: FestivalDisplayOrderItem[];
+  /** Vietnam calendar day the backend used. */
+  today: string;
+}
+
+/** `PATCH /api/pos/festivals/display-order`: array order = target order, exactly the current GET set. */
+export interface UpdateFestivalDisplayOrderDto {
+  items: { festivalId: number; version: number }[];
+}
+
+/** `details` of 409 `FESTIVAL_ORDER_CHANGED`. */
+export interface FestivalOrderChangedDetails {
+  reason: "SET_CHANGED" | "VERSION_CHANGED";
+  festivalIds: number[];
 }

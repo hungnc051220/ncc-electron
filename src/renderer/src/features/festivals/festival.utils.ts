@@ -5,6 +5,8 @@ import {
   getSafeApiErrorMessage
 } from "@renderer/lib/apiError";
 import type {
+  FestivalDisplayOrderItem,
+  FestivalDisplayOrderStatus,
   FestivalDisplayStatus,
   FestivalEventStatus,
   FestivalFilm,
@@ -15,7 +17,8 @@ import type {
   FestivalImpactWarning,
   FestivalIneligibleFilm,
   PermissionAction,
-  SaveFestivalDto
+  SaveFestivalDto,
+  UpdateFestivalDisplayOrderDto
 } from "@shared/types";
 import axios from "axios";
 import dayjs from "dayjs";
@@ -28,7 +31,7 @@ export interface FestivalPermissions {
   /** Backend: đọc danh sách/chi tiết/phim chọn được = `access` | `list` | `view`. */
   canRead: boolean;
   canCreate: boolean;
-  /** Tên, mô tả, banner, ngày diễn ra, ngày hiển thị, thứ tự. */
+  /** Name, description, banner, event/display dates and the event display order (reorder modal). */
   canUpdate: boolean;
   /** "Duyệt": công khai/ẩn trên website. */
   canApprove: boolean;
@@ -144,30 +147,37 @@ export const formatScreeningAt = (value: string | null | undefined) => {
   return match ? `${match[4]}:${match[5]} ${match[3]}/${match[2]}/${match[1]}` : value;
 };
 
-/** Ngày hôm nay theo giờ Việt Nam (dayjs đã đặt múi giờ mặc định Asia/Ho_Chi_Minh). */
-export const vietnamToday = () => dayjs.tz().format(DAY_FORMAT);
-
-/** Trạng thái hiển thị website sẽ có với dữ liệu trên form (cùng công thức với backend). */
-export const previewDisplayStatus = (
-  input: { isPublished: boolean; displayFrom?: string; displayTo?: string },
-  today: string
-): FestivalDisplayStatus | null => {
-  if (!input.isPublished) return "UNPUBLISHED";
-  if (!input.displayFrom || !input.displayTo) return null;
-  if (today < input.displayFrom) return "SCHEDULED";
-  if (today > input.displayTo) return "EXPIRED";
-  return "VISIBLE";
-};
-
 /* ---------- Kiểm tra dữ liệu (giống backend) ---------- */
 
 export const FESTIVAL_NAME_MAX_LENGTH = 255;
 export const FESTIVAL_DESCRIPTION_MAX_LENGTH = 20000;
 export const FESTIVAL_BANNER_URL_MAX_LENGTH = 1000;
-export const FESTIVAL_DISPLAY_ORDER_MAX = 1000000;
 export const FESTIVAL_FILMS_MAX = 500;
 
 export const isHttpsUrl = (value: string) => /^https:\/\/\S+$/.test(value.trim());
+
+/* ---------- Banner upload ---------- */
+
+export const FESTIVAL_BANNER_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+/** Same limit as the other admin image uploaders (films, discount settings). */
+export const FESTIVAL_BANNER_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Error message for a picked banner file, `null` = may be uploaded. */
+export const validateBannerFile = (file: Pick<File, "type" | "size">): string | null => {
+  if (!(FESTIVAL_BANNER_MIME_TYPES as readonly string[]).includes(file.type))
+    return "Ảnh banner phải là JPG, PNG hoặc WebP";
+  if (file.size > FESTIVAL_BANNER_MAX_BYTES) return "Ảnh banner phải nhỏ hơn hoặc bằng 5 MB";
+  return null;
+};
+
+/**
+ * The upload API answers with the stored URL (string). Only an `https://` URL within the backend limit may be
+ * saved: never a local `blob:`/`data:` preview.
+ */
+export const toUploadedBannerUrl = (data: unknown): string | null => {
+  const url = typeof data === "string" ? data.trim() : "";
+  return url && isHttpsUrl(url) && url.length <= FESTIVAL_BANNER_URL_MAX_LENGTH ? url : null;
+};
 
 export interface FestivalFormInput {
   name?: string;
@@ -177,7 +187,6 @@ export interface FestivalFormInput {
   endDate?: string;
   displayFrom?: string;
   displayTo?: string;
-  displayOrder?: number | null;
   filmIds?: number[];
 }
 
@@ -188,7 +197,6 @@ export type FestivalFormField =
   | "bannerUrl"
   | "eventDays"
   | "displayDays"
-  | "displayOrder"
   | "films";
 
 /** Trường lỗi của backend (`details.field`) → trường trên form. */
@@ -197,7 +205,6 @@ export const toFormField = (field: unknown): FestivalFormField | null => {
     case "name":
     case "description":
     case "bannerUrl":
-    case "displayOrder":
     case "films":
       return field;
     case "startDate":
@@ -237,10 +244,6 @@ export const validateFestivalInput = (
     errors.displayDays = "Chọn ngày bắt đầu và kết thúc hiển thị";
   else if (input.displayTo < input.displayFrom)
     errors.displayDays = "Ngày kết thúc hiển thị phải bằng hoặc sau ngày bắt đầu hiển thị";
-
-  const order = input.displayOrder ?? 0;
-  if (!Number.isInteger(order) || order < 0 || order > FESTIVAL_DISPLAY_ORDER_MAX)
-    errors.displayOrder = `Thứ tự là số nguyên từ 0 đến ${FESTIVAL_DISPLAY_ORDER_MAX}`;
 
   const filmIds = input.filmIds ?? [];
   if (new Set(filmIds).size !== filmIds.length) errors.films = "Danh sách phim có phim bị trùng";
@@ -299,7 +302,7 @@ export const moveFilmRow = (rows: FestivalFilmRow[], from: number, to: number) =
   return next;
 };
 
-/** Thứ tự gửi backend = vị trí trên bảng (1, 2, 3…). */
+/** Order sent to the backend = position in the table (1, 2, 3...). */
 export const toFilmItems = (rows: FestivalFilmRow[]): FestivalFilmItemDto[] =>
   rows.map((row, index) => ({
     filmId: row.filmId,
@@ -314,7 +317,6 @@ export interface FestivalFormValues {
   eventDays?: [dayjs.Dayjs, dayjs.Dayjs] | null;
   displayDays?: [dayjs.Dayjs, dayjs.Dayjs] | null;
   isPublished: boolean;
-  displayOrder?: number | null;
 }
 
 const blankToNull = (value?: string | null) => {
@@ -334,7 +336,7 @@ export const toSaveFestivalDto = (
   displayFrom: values.displayDays![0].format(DAY_FORMAT),
   displayTo: values.displayDays![1].format(DAY_FORMAT),
   isPublished: values.isPublished,
-  displayOrder: values.displayOrder ?? 0,
+  // No `displayOrder`: the backend appends a new event at the end and keeps the order on update.
   films: toFilmItems(rows)
 });
 
@@ -348,6 +350,7 @@ export const FESTIVAL_ERROR_CODES = {
   changed: "FESTIVAL_CHANGED",
   notEligible: "FESTIVAL_FILM_NOT_ELIGIBLE",
   impact: "FESTIVAL_VISIBILITY_IMPACT",
+  orderChanged: "FESTIVAL_ORDER_CHANGED",
   unavailable: "FESTIVAL_UNAVAILABLE"
 } as const;
 
@@ -372,6 +375,12 @@ export const getFestivalErrorMessage = (error: unknown, fallback: string): strin
 export type FestivalError =
   | { kind: "impact"; warnings: FestivalImpactWarning[]; message: string }
   | { kind: "changed"; currentVersion: number | null; message: string }
+  | {
+      kind: "orderChanged";
+      reason: "SET_CHANGED" | "VERSION_CHANGED" | null;
+      festivalIds: number[];
+      message: string;
+    }
   | { kind: "duplicate"; existingId: number | null; message: string }
   | { kind: "invalid"; field: FestivalFormField | null; message: string }
   | { kind: "notEligible"; films: FestivalIneligibleFilm[]; message: string }
@@ -407,6 +416,18 @@ export const classifyFestivalError = (error: unknown, fallback: string): Festiva
       };
     case FESTIVAL_ERROR_CODES.changed:
       return { kind: "changed", currentVersion: toPositiveInt(details.currentVersion), message };
+    case FESTIVAL_ERROR_CODES.orderChanged:
+      return {
+        kind: "orderChanged",
+        reason:
+          details.reason === "SET_CHANGED" || details.reason === "VERSION_CHANGED"
+            ? details.reason
+            : null,
+        festivalIds: Array.isArray(details.festivalIds)
+          ? details.festivalIds.filter((id): id is number => typeof id === "number")
+          : [],
+        message
+      };
     case FESTIVAL_ERROR_CODES.duplicate:
       return { kind: "duplicate", existingId: toPositiveInt(details.existingId), message };
     case FESTIVAL_ERROR_CODES.invalid:
@@ -477,3 +498,41 @@ export const describeImpactWarning = (warning: FestivalImpactWarning) => {
 
 export const filmDisplayName = (film: { filmId: number; filmName: string | null }) =>
   `${film.filmName?.trim() || "Phim"} (#${film.filmId})`;
+
+/* ---------- Event display order (reorder modal) ---------- */
+
+export const DISPLAY_ORDER_STATUS_LABEL: Record<FestivalDisplayOrderStatus, string> = {
+  VISIBLE: "Đang hiển thị",
+  SCHEDULED: "Chờ hiển thị"
+};
+
+export const DISPLAY_ORDER_STATUS_COLOR: Record<FestivalDisplayOrderStatus, string> = {
+  VISIBLE: "success",
+  SCHEDULED: "gold"
+};
+
+/** Same ids in the same order. */
+export const isSameIdOrder = (left: { id: number }[], right: { id: number }[]) =>
+  left.length === right.length && left.every((item, index) => item.id === right[index].id);
+
+/** PATCH body: array order = target order, each event with the version read from GET. */
+export const toDisplayOrderDto = (
+  items: Pick<FestivalDisplayOrderItem, "id" | "version">[]
+): UpdateFestivalDisplayOrderDto => ({
+  items: items.map((item) => ({ festivalId: item.id, version: item.version }))
+});
+
+/** Moves one item of an id-keyed list (drag end); unchanged list when ids are unknown or equal. */
+export const moveById = <T extends { id: number }>(
+  items: T[],
+  activeId: number,
+  overId: number
+) => {
+  const from = items.findIndex((item) => item.id === activeId);
+  const to = items.findIndex((item) => item.id === overId);
+  if (from < 0 || to < 0 || from === to) return items;
+  const next = [...items];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
+};
