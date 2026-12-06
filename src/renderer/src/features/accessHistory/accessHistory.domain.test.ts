@@ -195,6 +195,7 @@ describe("access history registry", () => {
       "PlanScreeningPricing",
       "PlanScreeningPolicy",
       "SeatIconConfig",
+      "Festival",
       "Customer",
       "User"
     ]);
@@ -1178,5 +1179,83 @@ describe("PlanScreeningPricing activity (price source row written with every new
       "Giá vé hạng ghế T"
     ]);
     expect(result.changes[0]).toMatchObject({ beforeText: "Giá bảng", afterText: "Giá nhập tay" });
+  });
+});
+
+describe("Festival activity (StaffAuditLog rows written by utils/festival-audit.ts)", () => {
+  const base = {
+    id: 9701,
+    userId: 990000001,
+    username: "qa:festival-e2e",
+    model: "Festival",
+    entityId: "12",
+    timestamp: "2026-12-06T10:00:00+07:00"
+  };
+
+  it("labels a hide with impact confirmation and film list changes", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      action: "UPDATE",
+      oldValues: JSON.stringify({ isPublished: true, name: "LHP Châu Âu 2026" }),
+      newValues: JSON.stringify({
+        isPublished: false,
+        hiddenFilms: "BOSS (#11504)",
+        operation: "UNPUBLISH",
+        impactAcknowledged: true,
+        name: "LHP Châu Âu 2026"
+      }),
+      changedFields: JSON.stringify(["isPublished", "hiddenFilms"])
+    });
+
+    expect(result.modelLabel).toBe("Liên hoan phim");
+    expect(result.entityLabel).toBe("LHP Châu Âu 2026");
+    expect(result.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_MODEL");
+    expect(result.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_FIELDS");
+    const byLabel = Object.fromEntries(result.changes.map((change) => [change.label, change]));
+    expect(byLabel["Công khai trên website"]).toMatchObject({
+      beforeText: "Công khai",
+      afterText: "Chưa công khai"
+    });
+    expect(byLabel["Thao tác"]).toMatchObject({ afterText: "Ẩn khỏi website" });
+    expect(byLabel["Phim bị ẩn"]).toMatchObject({ afterText: "BOSS (#11504)" });
+    expect(byLabel["Xác nhận ảnh hưởng hiển thị"]).toBeDefined();
+  });
+
+  it("shows the snapshot of a created festival", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      action: "CREATE",
+      oldValues: null,
+      newValues: JSON.stringify({
+        name: "LHP Châu Âu 2026",
+        description: null,
+        bannerUrl: null,
+        startDate: "2026-12-10",
+        endDate: "2026-12-20",
+        displayFrom: "2026-12-06",
+        displayTo: "2026-12-22",
+        isPublished: true,
+        displayOrder: 0,
+        filmCount: 2,
+        films: "1. BOSS (#11504); 2. Panorama 3 (#11502) [ẩn]"
+      })
+    });
+
+    expect(result.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_FIELDS");
+    expect(result.snapshotItems.map((item) => item.label)).toEqual(
+      expect.arrayContaining([
+        "Tên Liên hoan phim",
+        "Công khai trên website",
+        "Hiển thị từ ngày",
+        "Hiển thị đến hết ngày",
+        "Ngày bắt đầu sự kiện",
+        "Danh sách phim",
+        "Số phim"
+      ])
+    );
+  });
+
+  it("labels the FESTIVAL film status", () => {
+    expect(getFieldDefinition("Film", "statusCode")?.valueLabels?.FESTIVAL).toBe("Liên hoan phim");
   });
 });
