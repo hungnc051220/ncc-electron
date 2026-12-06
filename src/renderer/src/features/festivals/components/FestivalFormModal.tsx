@@ -58,8 +58,9 @@ const toFormValues = (festival: FestivalDetail): FestivalFormValues => ({
 
 /**
  * Fixed-height modal: header and footer stay put, the body is a flex column where the film table takes the
- * remaining height and scrolls inside (`min-height: 0` all the way down). The body itself only scrolls as a
- * fallback when error banners leave the table less than its minimum height.
+ * remaining height and scrolls inside (`min-height: 0` all the way down), so only the table scrolls. The two date
+ * pickers sit side by side whenever the info column is wide enough (container query, not viewport). The body
+ * itself only scrolls as a fallback when error banners leave the table less than its minimum height.
  */
 const MODAL_CLASS_NAMES = {
   wrapper: "py-4",
@@ -403,7 +404,7 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
 
             <Section title="Thông tin sự kiện" className="shrink-0">
               <div className="grid gap-x-4 md:grid-cols-[minmax(0,1fr)_minmax(220px,300px)]">
-                <div className="min-w-0">
+                <div className="@container min-w-0">
                   <Form.Item<FestivalFormValues>
                     name="name"
                     label="Tên Liên hoan phim"
@@ -427,7 +428,7 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
                       disabled={infoDisabled}
                     />
                   </Form.Item>
-                  <div className="grid gap-x-3 lg:grid-cols-2">
+                  <div className="grid gap-x-3 @lg:grid-cols-2">
                     <Form.Item<FestivalFormValues>
                       name="eventDays"
                       label="Ngày diễn ra"
@@ -536,7 +537,7 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
 
             <Section
               title={`Danh sách phim (${rows.length})`}
-              className={`${FLEX_FILL} min-h-[240px]`}
+              className={`${FLEX_FILL} min-h-[180px]`}
               hint={
                 <>
                   {access.films
