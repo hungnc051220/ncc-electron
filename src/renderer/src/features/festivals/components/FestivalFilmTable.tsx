@@ -5,7 +5,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import AutoHeightTable from "@renderer/components/AutoHeightTable";
 import type { FestivalIneligibleFilm } from "@shared/types";
-import { Button, Switch, Tag, Tooltip, type TableProps } from "antd";
+import { Button, Switch, Table, Tag, Tooltip, type TableProps } from "antd";
 import { Trash2 } from "lucide-react";
 import { createContext, useContext, useMemo, type CSSProperties, type HTMLAttributes } from "react";
 import {
@@ -86,9 +86,16 @@ interface FestivalFilmTableProps {
   onChange: (rows: FestivalFilmRow[]) => void;
 }
 
+const EMPTY_TEXT = "Chưa có phim nào. Bấm “Thêm phim” để chọn phim Liên hoan phim.";
+
+/** One full frame around the table (antd `bordered` only draws the left edge below the last row). */
+const TABLE_FRAME =
+  "min-w-0 overflow-hidden rounded-md border border-slate-200 dark:border-app-border";
+
 /**
- * Films of the festival form. Fills the height its parent gives it (flex child) and scrolls inside the table
- * body; order changes only by dragging the handle (mouse or keyboard) and are sent when the form is saved.
+ * Films of the festival form. With films it fills the height its parent gives it (flex child) and scrolls inside
+ * the table body; with no film it keeps its natural height (header + empty message, not stretched). Order changes
+ * only by dragging the handle (mouse or keyboard) and is sent when the form is saved.
  */
 const FestivalFilmTable = ({ rows, editable, ineligible, onChange }: FestivalFilmTableProps) => {
   const sensors = useFestivalSortSensors();
@@ -226,20 +233,35 @@ const FestivalFilmTable = ({ rows, editable, ineligible, onChange }: FestivalFil
       onDragEnd={onDragEnd}
     >
       <SortableContext items={rows.map((row) => row.filmId)} strategy={verticalListSortingStrategy}>
-        <div data-testid="festival-film-table" className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <AutoHeightTable<FestivalFilmRow>
-            rowKey="filmId"
-            size="small"
-            bordered
-            columns={columns}
-            dataSource={rows}
-            pagination={false}
-            minBodyHeight={120}
-            scroll={{ x: 600 }}
-            components={{ body: { row: SortableRow } }}
-            locale={{ emptyText: "Chưa có phim nào. Bấm “Thêm phim” để chọn phim Liên hoan phim." }}
-          />
-        </div>
+        {rows.length === 0 ? (
+          <div data-testid="festival-film-table" className={TABLE_FRAME}>
+            <Table<FestivalFilmRow>
+              rowKey="filmId"
+              size="small"
+              columns={columns}
+              dataSource={rows}
+              pagination={false}
+              locale={{ emptyText: EMPTY_TEXT }}
+            />
+          </div>
+        ) : (
+          <div
+            data-testid="festival-film-table"
+            className={`flex min-h-0 flex-1 flex-col ${TABLE_FRAME}`}
+          >
+            <AutoHeightTable<FestivalFilmRow>
+              rowKey="filmId"
+              size="small"
+              columns={columns}
+              dataSource={rows}
+              pagination={false}
+              minBodyHeight={72}
+              scroll={{ x: 600 }}
+              components={{ body: { row: SortableRow } }}
+              locale={{ emptyText: EMPTY_TEXT }}
+            />
+          </div>
+        )}
       </SortableContext>
     </DndContext>
   );
