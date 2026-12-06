@@ -30,8 +30,9 @@ import {
   type MenuProps,
   type TableProps
 } from "antd";
-import { Eye, PlusIcon, SquarePen, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowDownUp, Eye, PlusIcon, SquarePen, Trash2, TriangleAlert } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
+import FestivalDisplayOrderModal from "./components/FestivalDisplayOrderModal";
 import FestivalFormModal from "./components/FestivalFormModal";
 import {
   canEditAnything,
@@ -81,6 +82,7 @@ const FestivalsPage = () => {
     festivalId: null
   });
   const [pendingPublishId, setPendingPublishId] = useState<number | null>(null);
+  const [isOrderOpen, setIsOrderOpen] = useState(false);
 
   const query = useMemo<FestivalListQuery>(
     () => ({
@@ -346,6 +348,9 @@ const FestivalsPage = () => {
           permissions.canRead ? (
             <>
               <RefreshButton loading={page.isFetching} onRefresh={() => page.refetch()} />
+              <Button onClick={() => setIsOrderOpen(true)} icon={<Icon component={ArrowDownUp} />}>
+                Sắp xếp hiển thị
+              </Button>
               {permissions.canCreate && (
                 <Button type="primary" onClick={openCreate} icon={<Icon component={PlusIcon} />}>
                   Thêm Liên hoan phim
@@ -437,6 +442,13 @@ const FestivalsPage = () => {
           festivalId={dialog.festivalId}
           permissions={permissions}
           onClose={closeDialog}
+        />
+      )}
+      {isOrderOpen && (
+        <FestivalDisplayOrderModal
+          open={isOrderOpen}
+          canUpdate={permissions.canUpdate}
+          onClose={() => setIsOrderOpen(false)}
         />
       )}
     </div>

@@ -1,109 +1,97 @@
-import type { UploadRequestOption } from "@rc-component/upload/lib/interface";
 import {
   useCreateFestival,
   useUpdateFestival
 } from "@renderer/hooks/festivals/useFestivalMutations";
 import { useFestivalDetail } from "@renderer/hooks/festivals/useFestivals";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
-import { useUploadImage } from "@renderer/hooks/useUploadImage";
-import { getApiErrorMessage } from "@renderer/lib/apiError";
 import type { FestivalDetail, FestivalFilmOption, FestivalIneligibleFilm } from "@shared/types";
-import {
-  Alert,
-  Button,
-  DatePicker,
-  Form,
-  Image,
-  Input,
-  InputNumber,
-  Modal,
-  Spin,
-  Switch,
-  Tag,
-  Upload
-} from "antd";
-import { CalendarRange, ImageUp, Plus } from "lucide-react";
+import { Alert, Button, DatePicker, Form, Input, Modal, Spin, Switch, Tooltip } from "antd";
+import { CalendarRange, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   appendFilmRows,
   classifyFestivalError,
-  DAY_FORMAT,
   DISPLAY_DAY_FORMAT,
-  DISPLAY_STATUS_COLOR,
-  DISPLAY_STATUS_LABEL,
   FESTIVAL_BANNER_URL_MAX_LENGTH,
-  FESTIVAL_DISPLAY_ORDER_MAX,
   FESTIVAL_NAME_MAX_LENGTH,
   filmDisplayName,
   getFestivalErrorMessage,
   getIneligibleReasonLabel,
   isHttpsUrl,
   parseDay,
-  previewDisplayStatus,
   resolveFormAccess,
   runWithImpactConfirmation,
   toFilmRows,
   toSaveFestivalDto,
   validateFestivalInput,
-  vietnamToday,
   type FestivalError,
   type FestivalFilmRow,
   type FestivalFormValues,
   type FestivalPermissions
 } from "../festival.utils";
 import { useFestivalImpactConfirm } from "../useFestivalImpactConfirm";
+import FestivalBannerUpload from "./FestivalBannerUpload";
 import FestivalFilmPickerModal from "./FestivalFilmPickerModal";
 import FestivalFilmTable from "./FestivalFilmTable";
 
 const { RangePicker } = DatePicker;
 
+const PUBLISH_SWITCH_ID = "festival-form-is-published";
+
 const EMPTY_VALUES: FestivalFormValues = {
   name: "",
   description: "",
-  bannerUrl: "",
+  bannerUrl: null,
   eventDays: null,
   displayDays: null,
-  isPublished: false,
-  displayOrder: 0
+  isPublished: false
 };
 
 const toFormValues = (festival: FestivalDetail): FestivalFormValues => ({
   name: festival.name,
   description: festival.description ?? "",
-  bannerUrl: festival.bannerUrl ?? "",
+  bannerUrl: festival.bannerUrl,
   eventDays: [parseDay(festival.startDate), parseDay(festival.endDate)],
   displayDays: [parseDay(festival.displayFrom), parseDay(festival.displayTo)],
-  isPublished: festival.isPublished,
-  displayOrder: festival.displayOrder
+  isPublished: festival.isPublished
 });
 
+/**
+ * Fixed-height modal: header and footer stay put, the body is a flex column where the film table takes the
+ * remaining height and scrolls inside (`min-height: 0` all the way down). The body itself only scrolls as a
+ * fallback when error banners leave the table less than its minimum height.
+ */
 const MODAL_CLASS_NAMES = {
   wrapper: "py-4",
-  container: "overflow-hidden p-0!",
+  container: "flex h-[min(calc(100vh-32px),960px)] flex-col overflow-hidden p-0!",
   header:
-    "mb-0! border-b border-slate-200 px-5 py-3 dark:border-app-border dark:bg-app-bg-container",
-  body: "max-h-[calc(100vh-144px)] overflow-y-auto px-5! py-4! dark:bg-app-bg-container",
+    "mb-0! shrink-0 border-b border-slate-200 px-5 py-3 dark:border-app-border dark:bg-app-bg-container",
+  body: "flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-5! py-3! dark:bg-app-bg-container",
   footer:
-    "mt-0! border-t border-slate-200 px-5 py-2.5 dark:border-app-border dark:bg-app-bg-container"
+    "mt-0! shrink-0 border-t border-slate-200 px-5 py-2.5 dark:border-app-border dark:bg-app-bg-container"
 };
+
+const FLEX_FILL = "flex min-h-0 flex-1 flex-col";
 
 const Section = ({
   title,
   hint,
   extra,
+  className = "",
   children
 }: {
   title: string;
   hint?: ReactNode;
   extra?: ReactNode;
+  className?: string;
   children: ReactNode;
 }) => (
   <section
     aria-label={title}
-    className="min-w-0 rounded-lg border border-slate-200 px-4 pt-3 pb-1 dark:border-app-border"
+    className={`min-w-0 rounded-lg border border-slate-200 px-4 pt-2.5 pb-3 dark:border-app-border ${className}`}
   >
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <div>
+    <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
+      <div className="min-w-0">
         <h3 className="m-0 text-sm font-semibold">{title}</h3>
         {hint && <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{hint}</div>}
       </div>
@@ -113,12 +101,9 @@ const Section = ({
   </section>
 );
 
-const ACCEPTED_BANNER_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_BANNER_SIZE = 5 * 1024 * 1024;
-
 interface FestivalFormModalProps {
   open: boolean;
-  /** `null` = tạo mới. */
+  /** `null` = create. */
   festivalId: number | null;
   permissions: FestivalPermissions;
   onClose: () => void;
@@ -134,7 +119,6 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
   const detail = useFestivalDetail(open ? festivalId : null);
   const createFestival = useCreateFestival();
   const updateFestival = useUpdateFestival();
-  const uploadImage = useUploadImage();
   const [rows, setRows] = useState<FestivalFilmRow[]>([]);
   const [version, setVersion] = useState<number | null>(null);
   const [ineligible, setIneligible] = useState<FestivalIneligibleFilm[]>([]);
@@ -142,12 +126,12 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const [isReloading, setIsReloading] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const loadedRef = useRef(false);
+  /** Blocks a second submit while the first one (incl. the impact confirmation) is still running. */
+  const submittingRef = useRef(false);
   const isSaving = createFestival.isPending || updateFestival.isPending;
 
-  const bannerUrl = Form.useWatch("bannerUrl", form) as string | undefined;
-  const isPublished = Form.useWatch("isPublished", form) as boolean | undefined;
-  const displayDays = Form.useWatch("displayDays", form) as FestivalFormValues["displayDays"];
   const eventDays = Form.useWatch("eventDays", form) as FestivalFormValues["eventDays"];
 
   const loadFestival = (festival: FestivalDetail) => {
@@ -160,7 +144,7 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
     setIsDirty(false);
   };
 
-  // Chỉ nạp dữ liệu một lần mỗi lần mở: lần tải lại sau 409 do người dùng chủ động bấm, không ghi đè thay đổi.
+  // Load once per opening: the reload after a 409 is user-triggered so it never overwrites edits silently.
   useEffect(() => {
     if (!open) {
       loadedRef.current = false;
@@ -216,38 +200,12 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
     }
     modal.confirm({
       title: "Bỏ các thay đổi chưa lưu?",
-      content: "Các thay đổi trên form và danh sách phim sẽ không được lưu.",
+      content: "Các thay đổi trên form và danh sách phim (kể cả thứ tự) sẽ không được lưu.",
       okText: "Bỏ thay đổi",
       okButtonProps: { danger: true },
       cancelText: "Tiếp tục sửa",
       onOk: onClose
     });
-  };
-
-  const handleUpload = async ({ file, onSuccess, onError }: UploadRequestOption) => {
-    try {
-      if (!(file instanceof File)) throw new Error("File không hợp lệ");
-      const url = await uploadImage.mutateAsync(file);
-      onSuccess?.(url);
-      form.setFieldValue("bannerUrl", url);
-      void form.validateFields(["bannerUrl"]);
-      setIsDirty(true);
-    } catch (error) {
-      message.error(getApiErrorMessage(error, "Tải ảnh banner thất bại"));
-      onError?.(error as Error);
-    }
-  };
-
-  const beforeUpload = (file: File) => {
-    if (!ACCEPTED_BANNER_TYPES.includes(file.type)) {
-      message.error("Ảnh banner phải là JPG, PNG hoặc WebP");
-      return Upload.LIST_IGNORE;
-    }
-    if (file.size > MAX_BANNER_SIZE) {
-      message.error("Ảnh banner phải nhỏ hơn 5 MB");
-      return Upload.LIST_IGNORE;
-    }
-    return true;
   };
 
   const applyError = (error: FestivalError) => {
@@ -268,7 +226,7 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
     setSaveError(error);
   };
 
-  const handleFinish = async (values: FestivalFormValues) => {
+  const submit = async (values: FestivalFormValues) => {
     setSaveError(null);
     setIneligible([]);
     const dto = toSaveFestivalDto(values, rows);
@@ -304,21 +262,22 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
     }
   };
 
+  const handleFinish = async (values: FestivalFormValues) => {
+    if (isUploading || submittingRef.current) return;
+    submittingRef.current = true;
+    try {
+      await submit(values);
+    } finally {
+      submittingRef.current = false;
+    }
+  };
+
   const copyEventDays = () => {
     if (!eventDays) return;
     form.setFieldValue("displayDays", eventDays);
     void form.validateFields(["displayDays"]);
     setIsDirty(true);
   };
-
-  const statusPreview = previewDisplayStatus(
-    {
-      isPublished: !!isPublished,
-      displayFrom: displayDays?.[0]?.format(DAY_FORMAT),
-      displayTo: displayDays?.[1]?.format(DAY_FORMAT)
-    },
-    vietnamToday()
-  );
 
   const title = isCreate
     ? "Thêm Liên hoan phim"
@@ -327,6 +286,7 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
       : `Sửa Liên hoan phim #${festivalId}`;
   const isLoading = !isCreate && !loadedRef.current && detail.isFetching;
   const loadError = !isCreate && !loadedRef.current && detail.isError;
+  const infoDisabled = !access.info || isSaving;
 
   const hiddenFilmCount = rows.filter((row) => !row.isPublished).length;
   const invalidFilmCount = rows.filter((row) => row.warnings.length > 0).length;
@@ -342,7 +302,12 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
       mask={{ closable: false }}
       classNames={MODAL_CLASS_NAMES}
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="flex items-center justify-end gap-2">
+          {isUploading && (
+            <span className="mr-auto text-xs text-slate-500 dark:text-slate-400">
+              Đang tải ảnh banner, vui lòng chờ…
+            </span>
+          )}
           <Button onClick={requestClose} disabled={isSaving}>
             {isReadOnly ? "Đóng" : "Hủy"}
           </Button>
@@ -350,7 +315,7 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
             <Button
               type="primary"
               loading={isSaving}
-              disabled={uploadImage.isPending || isLoading || !!loadError || isReloading}
+              disabled={isUploading || isLoading || !!loadError || isReloading}
               onClick={() => form.submit()}
             >
               {isCreate ? "Tạo Liên hoan phim" : "Lưu thay đổi"}
@@ -371,7 +336,10 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
           }
         />
       ) : (
-        <Spin spinning={isLoading || isReloading}>
+        <Spin
+          spinning={isLoading || isReloading}
+          classNames={{ root: FLEX_FILL, container: FLEX_FILL }}
+        >
           <Form<FestivalFormValues>
             form={form}
             layout="vertical"
@@ -381,10 +349,11 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
             onFinish={handleFinish}
             onValuesChange={() => setIsDirty(true)}
             scrollToFirstError
+            className={`${FLEX_FILL} gap-3`}
           >
             {isReadOnly && (
               <Alert
-                className="mb-3!"
+                className="shrink-0"
                 type="info"
                 showIcon
                 title="Bạn chỉ có quyền xem Liên hoan phim này."
@@ -392,7 +361,7 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
             )}
             {saveError?.kind === "changed" && (
               <Alert
-                className="mb-3!"
+                className="shrink-0"
                 type="warning"
                 showIcon
                 title="Có người khác vừa lưu Liên hoan phim này"
@@ -406,12 +375,12 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
             )}
             {saveError?.kind === "notEligible" && (
               <Alert
-                className="mb-3!"
+                className="shrink-0"
                 type="error"
                 showIcon
                 title={saveError.message}
                 description={
-                  <ul className="m-0 pl-5">
+                  <ul className="m-0 max-h-24 overflow-y-auto pl-5">
                     {saveError.films.map((film) => {
                       const row = rows.find((item) => item.filmId === film.filmId);
                       return (
@@ -429,230 +398,170 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
               />
             )}
             {saveError && !["changed", "notEligible"].includes(saveError.kind) && (
-              <Alert className="mb-3!" type="error" showIcon title={saveError.message} />
+              <Alert className="shrink-0" type="error" showIcon title={saveError.message} />
             )}
 
-            <div className="grid gap-4 xl:grid-cols-2">
-              <Section title="Thông tin sự kiện">
-                <Form.Item<FestivalFormValues>
-                  name="name"
-                  label="Tên Liên hoan phim"
-                  className="mb-3!"
-                  rules={[
-                    {
-                      required: true,
-                      whitespace: true,
-                      message: "Vui lòng nhập tên Liên hoan phim"
-                    },
-                    {
-                      max: FESTIVAL_NAME_MAX_LENGTH,
-                      message: `Tên tối đa ${FESTIVAL_NAME_MAX_LENGTH} ký tự`
-                    }
-                  ]}
-                >
-                  <Input
-                    placeholder="Ví dụ: Liên hoan phim Châu Âu 2026"
-                    maxLength={FESTIVAL_NAME_MAX_LENGTH}
-                    showCount
-                    disabled={!access.info || isSaving}
-                  />
-                </Form.Item>
-                <Form.Item<FestivalFormValues> name="description" label="Mô tả" className="mb-3!">
-                  <Input.TextArea
-                    placeholder="Giới thiệu ngắn về Liên hoan phim"
-                    autoSize={{ minRows: 2, maxRows: 5 }}
-                    disabled={!access.info || isSaving}
-                  />
-                </Form.Item>
-                <Form.Item<FestivalFormValues>
-                  label="Ảnh banner"
-                  className="mb-3!"
-                  extra="Tải ảnh lên hoặc dán đường dẫn ảnh bắt đầu bằng https://"
-                >
-                  <div className="flex flex-col gap-2">
-                    <div className="flex gap-2">
-                      <Form.Item<FestivalFormValues>
-                        name="bannerUrl"
-                        noStyle
-                        rules={[
-                          {
-                            validator: async (_, value?: string | null) => {
-                              const url = value?.trim();
-                              if (!url) return;
-                              if (!isHttpsUrl(url))
-                                throw new Error("Ảnh banner phải là đường dẫn https://");
-                              if (url.length > FESTIVAL_BANNER_URL_MAX_LENGTH)
-                                throw new Error(
-                                  `Đường dẫn tối đa ${FESTIVAL_BANNER_URL_MAX_LENGTH} ký tự`
-                                );
-                            }
-                          }
-                        ]}
-                      >
-                        <Input
-                          aria-label="Đường dẫn ảnh banner"
-                          placeholder="https://..."
-                          allowClear
-                          disabled={!access.info || isSaving}
-                        />
-                      </Form.Item>
-                      {access.info && (
-                        <Upload
-                          showUploadList={false}
-                          accept={ACCEPTED_BANNER_TYPES.join(",")}
-                          customRequest={handleUpload}
-                          beforeUpload={beforeUpload}
-                        >
-                          <Button icon={<ImageUp size={14} />} loading={uploadImage.isPending}>
-                            Tải ảnh
-                          </Button>
-                        </Upload>
-                      )}
-                    </div>
-                    {bannerUrl && isHttpsUrl(bannerUrl) && (
-                      <div className="flex h-24 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-50 dark:border-app-border dark:bg-slate-900">
-                        <Image
-                          src={bannerUrl}
-                          alt="Ảnh banner Liên hoan phim"
-                          rootClassName="h-full"
-                          className="h-full! w-auto! max-w-full object-contain"
-                        />
-                      </div>
-                    )}
-                  </div>
-                </Form.Item>
-                <Form.Item<FestivalFormValues>
-                  name="eventDays"
-                  label="Ngày diễn ra (bắt đầu – kết thúc)"
-                  className="mb-3!"
-                  rules={[{ required: true, message: "Chọn ngày bắt đầu và kết thúc" }]}
-                  extra="Thời gian tổ chức sự kiện; không quyết định việc hiện trên website."
-                >
-                  <RangePicker
-                    className="w-full"
-                    format={DISPLAY_DAY_FORMAT}
-                    placeholder={["Ngày bắt đầu", "Ngày kết thúc"]}
-                    disabled={!access.info || isSaving}
-                  />
-                </Form.Item>
-              </Section>
-
-              <Section title="Hiển thị trên website">
-                <Alert
-                  className="mb-3!"
-                  type="info"
-                  showIcon
-                  title="Website tự hiện/ẩn theo ngày hiển thị (giờ Việt Nam)"
-                  description="Khi đã bật Công khai, Liên hoan phim hiện trên trang /festivals từ 00:00 ngày bắt đầu đến hết 23:59:59 ngày kết thúc hiển thị, không cần bật/tắt thủ công. Phim trong Liên hoan phim vẫn hiện trên /festivals kể cả khi chưa có lịch chiếu (hiện nhãn “Chưa có lịch”)."
-                />
-                <Form.Item<FestivalFormValues>
-                  label="Ngày hiển thị (bắt đầu – kết thúc)"
-                  required
-                  className="mb-3!"
-                >
-                  <div className="flex flex-wrap gap-2">
+            <Section title="Thông tin sự kiện" className="shrink-0">
+              <div className="grid gap-x-4 md:grid-cols-[minmax(0,1fr)_minmax(220px,300px)]">
+                <div className="min-w-0">
+                  <Form.Item<FestivalFormValues>
+                    name="name"
+                    label="Tên Liên hoan phim"
+                    className="mb-2!"
+                    rules={[
+                      {
+                        required: true,
+                        whitespace: true,
+                        message: "Vui lòng nhập tên Liên hoan phim"
+                      },
+                      {
+                        max: FESTIVAL_NAME_MAX_LENGTH,
+                        message: `Tên tối đa ${FESTIVAL_NAME_MAX_LENGTH} ký tự`
+                      }
+                    ]}
+                  >
+                    <Input
+                      placeholder="Ví dụ: Liên hoan phim Châu Âu 2026"
+                      maxLength={FESTIVAL_NAME_MAX_LENGTH}
+                      showCount
+                      disabled={infoDisabled}
+                    />
+                  </Form.Item>
+                  <div className="grid gap-x-3 lg:grid-cols-2">
                     <Form.Item<FestivalFormValues>
-                      name="displayDays"
-                      noStyle
-                      rules={[
-                        { required: true, message: "Chọn ngày bắt đầu và kết thúc hiển thị" }
-                      ]}
+                      name="eventDays"
+                      label="Ngày diễn ra"
+                      tooltip="Thời gian tổ chức sự kiện; không quyết định việc hiện trên website."
+                      className="mb-2! min-w-0"
+                      rules={[{ required: true, message: "Chọn ngày bắt đầu và kết thúc" }]}
                     >
                       <RangePicker
-                        className="min-w-0 flex-1"
+                        className="w-full"
                         format={DISPLAY_DAY_FORMAT}
-                        placeholder={["Hiển thị từ", "Hiển thị đến"]}
-                        disabled={!access.info || isSaving}
-                        aria-label="Ngày hiển thị"
+                        placeholder={["Bắt đầu", "Kết thúc"]}
+                        disabled={infoDisabled}
                       />
                     </Form.Item>
-                    {access.info && (
-                      <Button
-                        icon={<CalendarRange size={14} />}
-                        disabled={!eventDays || isSaving}
-                        onClick={copyEventDays}
-                      >
-                        Theo ngày diễn ra
-                      </Button>
+                    <Form.Item<FestivalFormValues>
+                      label="Ngày hiển thị trên website"
+                      tooltip="Khi đã Công khai, website tự hiện từ 00:00 ngày bắt đầu đến hết 23:59:59 ngày kết thúc (giờ Việt Nam)."
+                      required
+                      className="mb-2! min-w-0"
+                    >
+                      <div className="flex min-w-0 gap-1.5">
+                        <Form.Item<FestivalFormValues>
+                          name="displayDays"
+                          noStyle
+                          rules={[
+                            { required: true, message: "Chọn ngày bắt đầu và kết thúc hiển thị" }
+                          ]}
+                        >
+                          <RangePicker
+                            className="min-w-0 flex-1"
+                            format={DISPLAY_DAY_FORMAT}
+                            placeholder={["Hiển thị từ", "Hiển thị đến"]}
+                            disabled={infoDisabled}
+                            aria-label="Ngày hiển thị"
+                          />
+                        </Form.Item>
+                        {access.info && (
+                          <Tooltip title="Theo ngày diễn ra">
+                            <Button
+                              aria-label="Theo ngày diễn ra"
+                              icon={<CalendarRange size={14} />}
+                              disabled={!eventDays || isSaving}
+                              onClick={copyEventDays}
+                            />
+                          </Tooltip>
+                        )}
+                      </div>
+                    </Form.Item>
+                  </div>
+                  <Form.Item<FestivalFormValues> name="description" label="Mô tả" className="mb-0!">
+                    <Input.TextArea
+                      placeholder="Giới thiệu ngắn về Liên hoan phim"
+                      autoSize={{ minRows: 2, maxRows: 4 }}
+                      disabled={infoDisabled}
+                    />
+                  </Form.Item>
+                </div>
+                <div className="min-w-0">
+                  <Form.Item<FestivalFormValues>
+                    name="bannerUrl"
+                    label="Ảnh banner"
+                    className="mb-2!"
+                    rules={[
+                      {
+                        validator: async (_, value?: string | null) => {
+                          const url = value?.trim();
+                          if (!url) return;
+                          if (!isHttpsUrl(url))
+                            throw new Error("Ảnh banner phải là đường dẫn https://");
+                          if (url.length > FESTIVAL_BANNER_URL_MAX_LENGTH)
+                            throw new Error(
+                              `Đường dẫn tối đa ${FESTIVAL_BANNER_URL_MAX_LENGTH} ký tự`
+                            );
+                        }
+                      }
+                    ]}
+                  >
+                    <FestivalBannerUpload
+                      disabled={!access.info}
+                      onUploadingChange={setIsUploading}
+                    />
+                  </Form.Item>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <Form.Item<FestivalFormValues>
+                      name="isPublished"
+                      valuePropName="checked"
+                      noStyle
+                    >
+                      <Switch id={PUBLISH_SWITCH_ID} disabled={!access.publish || isSaving} />
+                    </Form.Item>
+                    <label
+                      htmlFor={PUBLISH_SWITCH_ID}
+                      className={access.publish ? "cursor-pointer select-none" : "select-none"}
+                    >
+                      Công khai
+                    </label>
+                    {!access.publish && (
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        Cần quyền “Duyệt” để đổi.
+                      </span>
                     )}
                   </div>
-                </Form.Item>
-                <div className="grid grid-cols-2 gap-x-4">
-                  <Form.Item<FestivalFormValues>
-                    name="isPublished"
-                    label="Công khai"
-                    valuePropName="checked"
-                    className="mb-3!"
-                    extra={access.publish ? undefined : "Cần quyền “Duyệt” để đổi."}
-                  >
-                    <Switch
-                      checkedChildren="Công khai"
-                      unCheckedChildren="Chưa công khai"
-                      disabled={!access.publish || isSaving}
-                    />
-                  </Form.Item>
-                  <Form.Item<FestivalFormValues>
-                    name="displayOrder"
-                    label="Thứ tự hiển thị"
-                    className="mb-3!"
-                    extra="Số nhỏ hiện trước."
-                    rules={[{ required: true, message: "Nhập thứ tự hiển thị" }]}
-                  >
-                    <InputNumber
-                      className="w-full!"
-                      min={0}
-                      max={FESTIVAL_DISPLAY_ORDER_MAX}
-                      precision={0}
-                      disabled={!access.info || isSaving}
-                    />
-                  </Form.Item>
                 </div>
-                <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-                  <span className="text-slate-500 dark:text-slate-400">
-                    Trạng thái sau khi lưu:
-                  </span>
-                  {statusPreview ? (
-                    <Tag color={DISPLAY_STATUS_COLOR[statusPreview]}>
-                      {DISPLAY_STATUS_LABEL[statusPreview]}
-                    </Tag>
-                  ) : (
-                    <span>—</span>
-                  )}
-                </div>
-              </Section>
-            </div>
+              </div>
+            </Section>
 
-            <div className="mt-4">
-              <Section
-                title={`Danh sách phim (${rows.length})`}
-                hint={
-                  <>
-                    Kéo biểu tượng ⠿ hoặc dùng nút mũi tên để đổi thứ tự.
-                    {hiddenFilmCount > 0 &&
-                      ` ${hiddenFilmCount} phim đang ẩn trong Liên hoan phim.`}
-                    {invalidFilmCount > 0 &&
-                      ` ${invalidFilmCount} phim có cảnh báo: phim không bị gỡ tự động, chỉ không hiện trên website.`}
-                    {!access.films && " Cần quyền “Cấu hình” để sửa danh sách phim."}
-                  </>
-                }
-                extra={
-                  access.films && (
-                    <Button icon={<Plus size={14} />} onClick={() => setIsPickerOpen(true)}>
-                      Thêm phim
-                    </Button>
-                  )
-                }
-              >
-                <div className="pb-3">
-                  <FestivalFilmTable
-                    rows={rows}
-                    editable={access.films && !isSaving}
-                    ineligible={ineligible}
-                    onChange={changeRows}
-                  />
-                </div>
-              </Section>
-            </div>
+            <Section
+              title={`Danh sách phim (${rows.length})`}
+              className={`${FLEX_FILL} min-h-[240px]`}
+              hint={
+                <>
+                  {access.films
+                    ? "Kéo biểu tượng ⠿ (hoặc Space + phím mũi tên) để đổi thứ tự; thứ tự chỉ lưu khi bấm Lưu."
+                    : "Cần quyền “Cấu hình” để sửa danh sách phim."}
+                  {hiddenFilmCount > 0 && ` ${hiddenFilmCount} phim đang ẩn trong Liên hoan phim.`}
+                  {invalidFilmCount > 0 &&
+                    ` ${invalidFilmCount} phim có cảnh báo: phim không bị gỡ tự động, chỉ không hiện trên website.`}
+                </>
+              }
+              extra={
+                access.films && (
+                  <Button icon={<Plus size={14} />} onClick={() => setIsPickerOpen(true)}>
+                    Thêm phim
+                  </Button>
+                )
+              }
+            >
+              <FestivalFilmTable
+                rows={rows}
+                editable={access.films && !isSaving}
+                ineligible={ineligible}
+                onChange={changeRows}
+              />
+            </Section>
           </Form>
         </Spin>
       )}

@@ -2,12 +2,14 @@ import type {
   DeleteFestivalParams,
   FestivalDeleteResponse,
   FestivalDetail,
+  FestivalDisplayOrderList,
   FestivalFilmOptionsPage,
   FestivalFilmOptionsQuery,
   FestivalListPage,
   FestivalListQuery,
   PublishFestivalDto,
   SaveFestivalDto,
+  UpdateFestivalDisplayOrderDto,
   UpdateFestivalDto
 } from "@shared/types";
 import { api } from "./client";
@@ -32,6 +34,18 @@ export const festivalsApi = {
     const res = await api.get<FestivalFilmOptionsPage>(`${FESTIVALS_URL}/film-options`, {
       params: toParams(query)
     });
+    return res.data;
+  },
+  /** Published, not expired festivals in website order (no pagination). */
+  getDisplayOrder: async (): Promise<FestivalDisplayOrderList> => {
+    const res = await api.get<FestivalDisplayOrderList>(`${FESTIVALS_URL}/display-order`);
+    return res.data;
+  },
+  /** Saves the whole event order; returns the fresh list (moved events get `version + 1`). */
+  updateDisplayOrder: async (
+    dto: UpdateFestivalDisplayOrderDto
+  ): Promise<FestivalDisplayOrderList> => {
+    const res = await api.patch<FestivalDisplayOrderList>(`${FESTIVALS_URL}/display-order`, dto);
     return res.data;
   },
   getById: async (id: number): Promise<FestivalDetail> => {

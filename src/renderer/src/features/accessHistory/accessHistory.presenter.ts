@@ -258,6 +258,8 @@ const getEntityLabel = (
     return { label: definition.fixedEntityLabel, source: undefined };
 
   const entityCode = record.entityId === null ? null : String(record.entityId);
+  const entityIdLabel = entityCode ? definition?.entityIdLabels?.[entityCode.trim()] : undefined;
+  if (entityIdLabel) return { label: entityIdLabel, source: undefined };
   return {
     label: entityCode ? `${modelLabel} #${entityCode}` : modelLabel,
     source: undefined

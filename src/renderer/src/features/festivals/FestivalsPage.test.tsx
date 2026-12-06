@@ -12,6 +12,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import FestivalsPage from "./FestivalsPage";
 import { FESTIVAL_PERMISSION_KEY } from "./festival.utils";
+import { keyboardDrag, mockSortableLayout } from "./sortableTestUtils";
 
 vi.mock("@renderer/socket/socket", () => ({
   connectSocket: vi.fn(),
@@ -199,7 +200,8 @@ afterEach(() => {
   server.events.removeAllListeners();
 });
 
-describe("FestivalsPage", { timeout: 30_000 }, () => {
+// Form tests mount the full modal (antd + dnd-kit); a loaded full-suite run needs more than 30 s.
+describe("FestivalsPage", { timeout: 60_000 }, () => {
   it("lists festivals with event/display statuses and film counts", async () => {
     renderPage();
 
@@ -247,6 +249,7 @@ describe("FestivalsPage", { timeout: 30_000 }, () => {
     await screen.findByText("LHP Châu Âu 2026");
 
     expect(screen.queryByText("Thêm Liên hoan phim")).not.toBeInTheDocument();
+    expect(screen.getByText("Sắp xếp hiển thị")).toBeInTheDocument();
     expect(screen.getByLabelText("Công khai LHP Châu Âu 2026")).toBeDisabled();
     const menu = await openRowMenu("LHP Châu Âu 2026");
     expect(within(menu).getByText("Xem chi tiết")).toBeInTheDocument();
@@ -344,13 +347,17 @@ describe("FestivalsPage", { timeout: 30_000 }, () => {
     expect(
       await within(dialog).findByText("Không còn trạng thái Liên hoan phim", {}, slow)
     ).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByLabelText("Đưa Panorama 3 (#11502) lên"));
+    // Order only changes by dragging (keyboard here): move "Phim cũ" below "Panorama 3".
+    mockSortableLayout();
+    await keyboardDrag(within(dialog).getByLabelText("Kéo để đổi thứ tự Phim cũ (#11404)"), 1);
     clickButton(dialog, "Lưu thay đổi");
 
     expect(
       await within(dialog).findByText("Có người khác vừa lưu Liên hoan phim này", {}, slow)
     ).toBeInTheDocument();
-    expect(requests.find((request) => request.method === "PUT")?.body).toMatchObject({
+    const putBody = requests.find((request) => request.method === "PUT")?.body as object;
+    expect(putBody).not.toHaveProperty("displayOrder");
+    expect(putBody).toMatchObject({
       name: "LHP Châu Âu 2026",
       startDate: "2026-12-10",
       endDate: "2026-12-20",
@@ -395,5 +402,42 @@ describe("FestivalsPage", { timeout: 30_000 }, () => {
     expect(within(dialog).getByText("Chọn ngày bắt đầu và kết thúc")).toBeInTheDocument();
     expect(within(dialog).getByText("Chọn ngày bắt đầu và kết thúc hiển thị")).toBeInTheDocument();
     expect(requests.some((request) => request.method === "POST")).toBe(false);
+  });
+
+  it("opens the display order modal read-only without update permission", async () => {
+    server.use(
+      http.get(`${BASE}/display-order`, () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 7,
+              name: "LHP Châu Âu 2026",
+              bannerUrl: null,
+              startDate: "2026-12-10",
+              endDate: "2026-12-20",
+              displayFrom: "2026-12-06",
+              displayTo: "2026-12-22",
+              displayOrder: 1,
+              version: 3,
+              displayStatus: "VISIBLE"
+            }
+          ],
+          today: "2026-12-06"
+        })
+      )
+    );
+    renderPage(["access", "list", "view"]);
+    await screen.findByText("LHP Châu Âu 2026");
+
+    clickButton(document.body, "Sắp xếp hiển thị");
+    const dialog = await findModal("Sắp xếp hiển thị Liên hoan phim");
+    expect(
+      await within(dialog).findByText("Diễn ra 10/12/2026 – 20/12/2026", {}, slow)
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("Bạn chỉ có quyền xem thứ tự.", { exact: false })
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText("Lưu thứ tự")).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Kéo để đổi thứ tự LHP Châu Âu 2026")).toBeDisabled();
   });
 });

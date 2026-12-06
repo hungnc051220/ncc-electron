@@ -1255,6 +1255,50 @@ describe("Festival activity (StaffAuditLog rows written by utils/festival-audit.
     );
   });
 
+  it("names the event display order row and labels banner / order fields (Phase 2)", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      entityId: "display-order",
+      action: "UPDATE",
+      oldValues: JSON.stringify({ festivalOrder: "1. LHP A (#31); 2. LHP B (#32)" }),
+      newValues: JSON.stringify({ festivalOrder: "1. LHP B (#32); 2. LHP A (#31)" }),
+      changedFields: JSON.stringify(["festivalOrder"])
+    });
+
+    expect(result.entityLabel).toBe("Thứ tự hiển thị Liên hoan phim");
+    expect(result.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_FIELDS");
+    expect(result.changes).toEqual([
+      expect.objectContaining({
+        label: "Thứ tự hiển thị sự kiện",
+        beforeText: "1. LHP A (#31); 2. LHP B (#32)",
+        afterText: "1. LHP B (#32); 2. LHP A (#31)"
+      })
+    ]);
+
+    const edit = buildActivityViewModel({
+      ...base,
+      action: "UPDATE",
+      oldValues: JSON.stringify({
+        name: "LHP Châu Âu 2026",
+        bannerUrl: null,
+        filmOrder: "1. BOSS (#11504); 2. Panorama 3 (#11502)"
+      }),
+      newValues: JSON.stringify({
+        name: "LHP Châu Âu 2026",
+        bannerUrl: "https://res.anvui.vn/dwi5f2bje/image/upload/v1/attachments_ncc/admin/b.png",
+        filmOrder: "1. Panorama 3 (#11502); 2. BOSS (#11504)",
+        hiddenFilms: "BOSS (#11504)"
+      }),
+      changedFields: JSON.stringify(["bannerUrl", "filmOrder", "hiddenFilms"])
+    });
+    expect(edit.entityLabel).toBe("LHP Châu Âu 2026");
+    expect(edit.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_FIELDS");
+    expect(edit.changes.map((change) => change.label)).toEqual(
+      expect.arrayContaining(["Banner", "Thứ tự phim", "Phim bị ẩn"])
+    );
+    expect(getFieldDefinition("Festival", "bannerUrl")?.label).toBe("Banner");
+  });
+
   it("labels the FESTIVAL film status", () => {
     expect(getFieldDefinition("Film", "statusCode")?.valueLabels?.FESTIVAL).toBe("Liên hoan phim");
   });

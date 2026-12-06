@@ -41,3 +41,15 @@ export const useDeleteFestival = () => {
   const handlers = useInvalidateFestivals();
   return useMutation({ mutationFn: festivalsApi.delete, ...handlers });
 };
+
+/**
+ * Saves the event order. Success invalidates every festival query (list order + versions changed); a 409
+ * `FESTIVAL_ORDER_CHANGED` is left to the modal, which keeps the local order until the user reloads.
+ */
+export const useUpdateFestivalDisplayOrder = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: festivalsApi.updateDisplayOrder,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: festivalKeys.all })
+  });
+};
