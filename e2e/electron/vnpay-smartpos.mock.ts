@@ -38,7 +38,8 @@ const seat = (row: string, rowIndex: number, column: number, overrides: Json = {
   y: rowIndex + 1,
   code: `${row}${column}`,
   type: rowIndex >= 4 && rowIndex <= 9 && column >= 5 && column <= 20 ? 1 : 0,
-  status: 0,
+  // A1–A2, B1–B2 đã có vé (B1–B2 thuộc đơn chờ thanh toán ở test sơ đồ ghế).
+  status: rowIndex <= 1 && column <= 2 ? 1 : 0,
   floor: 1,
   price: rowIndex >= 4 && rowIndex <= 9 && column >= 5 && column <= 20 ? 90000 : 75000,
   checkinStatus: 0,
@@ -124,6 +125,7 @@ export const permissions = [
   "settings_endpoint",
   "settings_interface",
   "order_history",
+  "smartpos_terminals",
   "plan_screening"
 ].map((permissionKey) => ({
   permissionKey,
@@ -175,7 +177,7 @@ export const availableConfig = (
   posShortName: POS,
   terminal: {
     terminalCode: "SPOS-Q3",
-    terminalName: "SmartPOS Quầy 3",
+    terminalName: "SmartPOS debug VNPay Quầy 3",
     enabled: true,
     supportedPaymentTypes: supported
   },
@@ -215,7 +217,7 @@ export const buildStatus = (
     request: {
       requestId: "req-e2e",
       terminalCode: "SPOS-Q3",
-      terminalName: "SmartPOS Quầy 3",
+      terminalName: "SmartPOS debug VNPay Quầy 3",
       posShortName: POS,
       requestStatus,
       paymentType,

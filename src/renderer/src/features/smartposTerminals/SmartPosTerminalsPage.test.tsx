@@ -1,11 +1,12 @@
 import { usePermissionStore } from "@renderer/store/permission.store";
+import { useSettingPosStore } from "@renderer/store/settingPos.store";
 import { server } from "@renderer/test/msw/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App, ConfigProvider } from "antd";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import SmartPosTerminalsPage from "./SmartPosTerminalsPage";
 import { filterTerminals } from "./smartPosTerminals.utils";
 
@@ -48,11 +49,76 @@ const renderPage = (actions: Record<string, boolean> = FULL) => {
 const serveList = (rows: Record<string, unknown>[]) =>
   server.use(http.get(`${SPOS}/terminals`, () => HttpResponse.json(rows)));
 
+const siteConfig = (patch: Record<string, unknown> = {}) => ({
+  featureEnabled: true,
+  providerReady: true,
+  available: false,
+  posShortName: "SPOSQA",
+  terminal: null,
+  unavailableReason: "POS_NOT_MAPPED",
+  pollIntervalSeconds: 3,
+  serverTime: "2026-12-04T08:00:00.000Z",
+  ...patch
+});
+const servePosConfig = (config: Record<string, unknown>) =>
+  server.use(http.get(`${SPOS}/pos-config`, () => HttpResponse.json(config)));
+
 const openActions = async (code: string) => {
   fireEvent.click(await screen.findByLabelText(`Thao tác ${code}`));
 };
 
 describe("SmartPosTerminalsPage", () => {
+  beforeEach(() => {
+    useSettingPosStore.setState({ posName: "Quầy QA", posShortName: "SPOSQA" });
+    servePosConfig(siteConfig());
+  });
+
+  it("warns at the top when the whole cinema cannot pay by SmartPOS, silent when ready", async () => {
+    serveList([terminal()]);
+    servePosConfig(
+      siteConfig({ providerReady: false, unavailableReason: "PROVIDER_NOT_CONFIGURED" })
+    );
+    const { unmount } = renderPage();
+    expect(await screen.findByText("Chưa cấu hình kết nối VNPay")).toBeTruthy();
+    unmount();
+
+    servePosConfig(siteConfig({ featureEnabled: false, unavailableReason: "FEATURE_DISABLED" }));
+    const second = renderPage();
+    expect(await screen.findByText("Thanh toán VNPay SmartPOS đang tắt")).toBeTruthy();
+    second.unmount();
+
+    servePosConfig(siteConfig());
+    renderPage();
+    expect(await screen.findByText("SPOS-Q3")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId("smartpos-site-warning")).toBeNull());
+  });
+
+  it("offers the counter code of this computer in the edit drawer (one click, then saved)", async () => {
+    serveList([debugTerminal]);
+    let body: Record<string, unknown> = {};
+    server.use(
+      http.put(`${SPOS}/terminals/:code`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...debugTerminal, posShortName: "SPOSQA" });
+      })
+    );
+    renderPage();
+    await openActions("SPOS-DEBUG-01");
+    fireEvent.click(await screen.findByText("Sửa"));
+    expect(
+      await screen.findByText(/Nhập đúng Mã máy POS trong Cài đặt của máy bán vé/)
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Dùng mã của máy này: SPOSQA" }));
+    expect((screen.getByLabelText("Máy bán vé (Mã máy POS)") as HTMLInputElement).value).toBe(
+      "SPOSQA"
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: /Dùng mã của máy này/ })).toBeNull()
+    );
+    fireEvent.click(screen.getByText("Lưu"));
+    await waitFor(() => expect(body.posShortName).toBe("SPOSQA"));
+  }, 15_000);
+
   it("lists terminals with full VNPay codes, one cell per line", async () => {
     serveList([terminal(), debugTerminal]);
     renderPage();

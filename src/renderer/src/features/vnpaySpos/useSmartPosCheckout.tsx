@@ -324,7 +324,8 @@ export function useSmartPosCheckout<TParams>(options: UseSmartPosCheckoutOptions
         paymentType: type,
         content: getSmartPosSendErrorContent(result.code, {
           terminal: terminal ? `${terminal.code} · ${terminal.name}` : "máy SmartPOS",
-          details: info.details
+          details: info.details,
+          posShortName
         })
       });
       return false;
@@ -484,7 +485,11 @@ export function useSmartPosCheckout<TParams>(options: UseSmartPosCheckoutOptions
         ? "Đang kiểm tra SmartPOS của quầy…"
         : config.isError
           ? "Không kiểm tra được SmartPOS của quầy. Thử lại sau."
-          : getSmartPosUnavailableMessage(config.data?.unavailableReason, terminal?.code);
+          : getSmartPosUnavailableMessage(
+              config.data?.unavailableReason,
+              terminal?.code,
+              posShortName
+            );
 
   /** Đơn SmartPOS còn theo dõi nền (đã đóng màn chờ UNKNOWN): bấm SmartPOS / In vé để mở lại. */
   const backgroundOrderId = active && !dialogOpen && !sendError ? active.orderId : null;
