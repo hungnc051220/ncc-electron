@@ -30,6 +30,7 @@ import {
   isTechnicalAuditField
 } from "./accessHistory.registry";
 import { buildActivityViewModel } from "./accessHistory.presenter";
+import { extractAuditImageUrls } from "./accessHistory.images";
 
 describe("access history parser", () => {
   it("parses JSON strings and accepts JSON-compatible runtime values", () => {
@@ -809,6 +810,67 @@ describe("paper voucher batch activity (StaffAuditLog rows written by the backen
     expect(result.title).toBe("Xóa lô voucher giấy");
     expect(result.detailTitle).toBe("Thông tin đã xóa");
     expect(result.entityLabel).toBe("LÔ-003");
+  });
+
+  // BE #126: `images` của bản ghi mới là mảng URL theo thứ tự hiển thị; bản ghi cũ là chuỗi tên file.
+  it("shows the ordered image URLs of new rows as pictures and keeps old file-name rows as text", () => {
+    const urls = [
+      "https://res.anvui.vn/dwi5f2bje/image/upload/v1/attachments_ncc/admin/front.jpg",
+      "https://res.anvui.vn/dwi5f2bje/image/upload/v1/attachments_ncc/admin/back.png"
+    ];
+    const reordered = buildActivityViewModel({
+      ...baseRecord,
+      id: 104,
+      action: "UPDATE",
+      oldValues: JSON.stringify({ batchCode: "LÔ-003", name: "Voucher 100k", images: urls }),
+      newValues: JSON.stringify({
+        batchCode: "LÔ-003",
+        name: "Voucher 100k",
+        images: [...urls].reverse()
+      }),
+      changedFields: JSON.stringify(["images"])
+    });
+
+    expect(reordered.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_FIELDS");
+    expect(reordered.changes.map((change) => change.path)).toEqual(["images"]);
+    const [change] = reordered.changes;
+    expect(change.label).toBe("Ảnh voucher");
+    expect(extractAuditImageUrls(change.beforeText)).toEqual(urls);
+    expect(extractAuditImageUrls(change.afterText)).toEqual([...urls].reverse());
+
+    const legacy = buildActivityViewModel({
+      ...baseRecord,
+      id: 105,
+      action: "UPDATE",
+      oldValues: JSON.stringify({ batchCode: "LÔ-003", name: "Voucher 100k", images: "a.jpg" }),
+      newValues: JSON.stringify({
+        batchCode: "LÔ-003",
+        name: "Voucher 100k",
+        images: "front.jpg, back.jpg"
+      }),
+      changedFields: JSON.stringify(["images"])
+    });
+
+    expect(legacy.changes[0]).toMatchObject({
+      label: "Ảnh voucher",
+      beforeText: "a.jpg",
+      afterText: "front.jpg, back.jpg"
+    });
+    expect(extractAuditImageUrls(legacy.changes[0].afterText)).toEqual([]);
+  });
+
+  it("shows the image URLs of a created batch in the snapshot", () => {
+    const url = "https://res.anvui.vn/dwi5f2bje/image/upload/v1/attachments_ncc/admin/front.webp";
+    const result = buildActivityViewModel({
+      ...baseRecord,
+      id: 106,
+      action: "CREATE",
+      newValues: JSON.stringify({ batchCode: "LÔ-004", name: "Voucher 50k", images: [url] })
+    });
+
+    const images = result.snapshotItems.find((item) => item.path === "images");
+    expect(images?.label).toBe("Ảnh voucher");
+    expect(extractAuditImageUrls(images?.valueText)).toEqual([url]);
   });
 });
 
