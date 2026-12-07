@@ -1,5 +1,4 @@
 import Legend from "@renderer/components/Legend";
-import { useSeatIconImage } from "@renderer/hooks/seatIconConfigs/useSeatIconImage";
 import { useSeatTypes } from "@renderer/hooks/seatTypes/useSeatTypes";
 import { cn, resolveOrderPaymentStatus } from "@renderer/lib/utils";
 import {
@@ -68,8 +67,6 @@ interface SeatsProps {
   cancelOrderSelection?: CancelOrderSelection | null;
   onCancelOrderSelectionChange?: (selection: CancelOrderSelection | null) => void;
   onIncompleteCancelOrder?: () => void;
-  /** Ảnh icon hiệu lực của ghế đã bán (`GET /seat-icon-configs/effective`); không truyền = giao diện mặc định. */
-  soldIconUrl?: string | null;
   /** Nội dung dưới sơ đồ ghế (vd. Bottom Action Bar), dùng chung lớp nền với header và sơ đồ ghế. */
   footer?: ReactNode;
 }
@@ -103,7 +100,6 @@ const Seats = ({
   cancelOrderSelection,
   onCancelOrderSelectionChange,
   onIncompleteCancelOrder,
-  soldIconUrl,
   footer
 }: SeatsProps) => {
   const navigate = useNavigate();
@@ -121,11 +117,6 @@ const Seats = ({
 
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const returnTo = searchParams.get("returnTo");
-  // Nạp trước ảnh một lần cho cả sơ đồ (kể cả khi đang hủy vé để quay lại không phải chờ). Chỉ bật icon khi
-  // ảnh đã tải xong; ảnh lỗi ⇒ toàn bộ sơ đồ giữ giao diện mặc định. Chế độ hủy vé luôn dùng giao diện cũ.
-  const soldIconStatus = useSeatIconImage(soldIconUrl);
-  const activeSoldIconUrl =
-    !cancelMode && soldIconUrl && soldIconStatus === "loaded" ? soldIconUrl : null;
 
   const seats = data?.listSeats;
   const resolvedSeatTypes = useMemo(
@@ -744,7 +735,6 @@ const Seats = ({
               isCancelPrimary={cancelMode && cancelOrderSelection?.directSeatKey === seatUniqueKey}
               onHover={handleHover}
               onLeave={handleLeave}
-              soldIconUrl={activeSoldIconUrl}
             />
           );
         })}
@@ -778,8 +768,7 @@ const Seats = ({
     selectingSeatKeysByOther,
     pendingSelectedSeatKeySet,
     conflictedSelectedSeatKeySet,
-    spotlightSeatKeySet,
-    activeSoldIconUrl
+    spotlightSeatKeySet
   ]);
 
   if (!data) return null;
@@ -920,22 +909,7 @@ const Seats = ({
 
         <div className="flex flex-wrap justify-center gap-3 shrink-0">
           <Legend color="bg-whis" label="Đang chọn" />
-          {activeSoldIconUrl ? (
-            <div className="flex items-center gap-2">
-              <img
-                src={activeSoldIconUrl}
-                alt=""
-                aria-hidden="true"
-                draggable={false}
-                className="size-3 xl:size-4 rounded-sm object-cover bg-trunks dark:bg-gray-700"
-              />
-              <span className="font-bold text-zeno dark:text-gray-200 text-[11px] xl:text-xs">
-                Ghế đã bán
-              </span>
-            </div>
-          ) : (
-            <Legend color="bg-trunks dark:bg-gray-800" label="Ghế đã bán" />
-          )}
+          <Legend color="bg-trunks dark:bg-gray-800" label="Ghế đã bán" />
           {seatTypeLegends.map((item) => (
             <div key={item.id} className="flex items-center gap-2">
               <div

@@ -1,5 +1,4 @@
 import { usePlanScreeningDetail } from "@renderer/hooks/planScreenings/usePlanScreeningDetail";
-import { useEffectiveSeatIcon } from "@renderer/hooks/seatIconConfigs/useEffectiveSeatIcon";
 import { useSeatTypes } from "@renderer/hooks/seatTypes/useSeatTypes";
 import { useThemeStore } from "@renderer/store/theme.store";
 import {
@@ -140,7 +139,6 @@ const PlanScreeningPage = () => {
   const [customerData, setCustomerData] = useState<PlanScreeningDetailProps | undefined>(undefined);
   const [customerSeatTypes, setCustomerSeatTypes] = useState<SeatTypeProps[]>([]);
   const [customerOrders, setCustomerOrders] = useState<OrderResponseProps[]>([]);
-  const [customerSoldIconUrl, setCustomerSoldIconUrl] = useState<string | null>(null);
   const isCustomerMode = window.location.hash.includes("view=customer");
   const [qrState, setQrState] = useState<QrState>({ isOpen: false });
   const { posName } = useSettingPosStore();
@@ -183,12 +181,6 @@ const PlanScreeningPage = () => {
     refetch: refetchOrdersByScreening
   } = useOrdersByScreening(Number(id));
   const { data: seatTypesRes } = useSeatTypes({ current: 1, pageSize: 1000 });
-  // Icon ghế đã bán của suất: một request theo phim + phòng, backend chọn cấu hình ưu tiên. Màn hình khách không
-  // tự gọi API mà nhận đúng icon này qua IPC `sendCustomerData`, nên hai màn luôn hiện giống nhau.
-  const { imageUrl: soldIconUrl, refetch: refetchEffectiveSeatIcon } = useEffectiveSeatIcon(
-    { filmId: data?.filmId, roomId: data?.roomId },
-    !isCustomerMode
-  );
   const { mutateAsync: mutateSelectingChairsAsync } = useSelectingChairs();
   const mutateSelectingChairsRef = useRef(mutateSelectingChairsAsync);
   const seatTypes = useMemo(() => seatTypesRes?.data || [], [seatTypesRes]);
@@ -730,11 +722,10 @@ const PlanScreeningPage = () => {
       window.api?.sendCustomerData({
         data,
         seatTypes,
-        orders: orders || [],
-        soldIconUrl: soldIconUrl ?? null
+        orders: orders || []
       });
     }
-  }, [data, isCustomerMode, orders, seatTypes, soldIconUrl]);
+  }, [data, isCustomerMode, orders, seatTypes]);
 
   useEffect(() => {
     if (id && !isCustomerMode) window.api?.openCustomerScreen(Number(id));
@@ -751,7 +742,6 @@ const PlanScreeningPage = () => {
       setCustomerData(payload?.data || undefined);
       setCustomerSeatTypes(payload?.seatTypes || []);
       setCustomerOrders(payload?.orders || []);
-      setCustomerSoldIconUrl(payload?.soldIconUrl ?? null);
     });
 
     return () => unsubscribe?.();
@@ -764,7 +754,6 @@ const PlanScreeningPage = () => {
       setCustomerData(payload?.data || undefined);
       setCustomerSeatTypes(payload?.seatTypes || []);
       setCustomerOrders(payload?.orders || []);
-      setCustomerSoldIconUrl(payload?.soldIconUrl ?? null);
     });
 
     const unsubSeat = window.api?.onSeatSync((seatState) => {
@@ -1464,12 +1453,10 @@ const PlanScreeningPage = () => {
                   await Promise.allSettled([
                     refetchPlanScreeningDetail(),
                     refetchOrdersByScreening(),
-                    refreshSelectingChairs,
-                    ...(data?.filmId || data?.roomId ? [refetchEffectiveSeatIcon()] : [])
+                    refreshSelectingChairs
                   ]);
                 }
           }
-          soldIconUrl={isCustomerMode ? customerSoldIconUrl : soldIconUrl}
           footer={
             !isCustomerMode && data ? (
               <Actions
