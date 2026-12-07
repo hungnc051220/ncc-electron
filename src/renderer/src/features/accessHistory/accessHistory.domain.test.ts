@@ -196,6 +196,7 @@ describe("access history registry", () => {
       "PlanScreeningPolicy",
       "SeatIconConfig",
       "RevenueSplitConfig",
+      "Festival",
       "Customer",
       "User"
     ]);
@@ -1180,5 +1181,127 @@ describe("PlanScreeningPricing activity (price source row written with every new
       "Giá vé hạng ghế T"
     ]);
     expect(result.changes[0]).toMatchObject({ beforeText: "Giá bảng", afterText: "Giá nhập tay" });
+  });
+});
+
+describe("Festival activity (StaffAuditLog rows written by utils/festival-audit.ts)", () => {
+  const base = {
+    id: 9701,
+    userId: 990000001,
+    username: "qa:festival-e2e",
+    model: "Festival",
+    entityId: "12",
+    timestamp: "2026-12-06T10:00:00+07:00"
+  };
+
+  it("labels a hide with impact confirmation and film list changes", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      action: "UPDATE",
+      oldValues: JSON.stringify({ isPublished: true, name: "LHP Châu Âu 2026" }),
+      newValues: JSON.stringify({
+        isPublished: false,
+        hiddenFilms: "BOSS (#11504)",
+        operation: "UNPUBLISH",
+        impactAcknowledged: true,
+        name: "LHP Châu Âu 2026"
+      }),
+      changedFields: JSON.stringify(["isPublished", "hiddenFilms"])
+    });
+
+    expect(result.modelLabel).toBe("Liên hoan phim");
+    expect(result.entityLabel).toBe("LHP Châu Âu 2026");
+    expect(result.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_MODEL");
+    expect(result.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_FIELDS");
+    const byLabel = Object.fromEntries(result.changes.map((change) => [change.label, change]));
+    expect(byLabel["Công khai trên website"]).toMatchObject({
+      beforeText: "Công khai",
+      afterText: "Chưa công khai"
+    });
+    expect(byLabel["Thao tác"]).toMatchObject({ afterText: "Ẩn khỏi website" });
+    expect(byLabel["Phim bị ẩn"]).toMatchObject({ afterText: "BOSS (#11504)" });
+    expect(byLabel["Xác nhận ảnh hưởng hiển thị"]).toBeDefined();
+  });
+
+  it("shows the snapshot of a created festival", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      action: "CREATE",
+      oldValues: null,
+      newValues: JSON.stringify({
+        name: "LHP Châu Âu 2026",
+        description: null,
+        bannerUrl: null,
+        startDate: "2026-12-10",
+        endDate: "2026-12-20",
+        displayFrom: "2026-12-06",
+        displayTo: "2026-12-22",
+        isPublished: true,
+        displayOrder: 0,
+        filmCount: 2,
+        films: "1. BOSS (#11504); 2. Panorama 3 (#11502) [ẩn]"
+      })
+    });
+
+    expect(result.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_FIELDS");
+    expect(result.snapshotItems.map((item) => item.label)).toEqual(
+      expect.arrayContaining([
+        "Tên Liên hoan phim",
+        "Công khai trên website",
+        "Hiển thị từ ngày",
+        "Hiển thị đến hết ngày",
+        "Ngày bắt đầu sự kiện",
+        "Danh sách phim",
+        "Số phim"
+      ])
+    );
+  });
+
+  it("names the event display order row and labels banner / order fields (Phase 2)", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      entityId: "display-order",
+      action: "UPDATE",
+      oldValues: JSON.stringify({ festivalOrder: "1. LHP A (#31); 2. LHP B (#32)" }),
+      newValues: JSON.stringify({ festivalOrder: "1. LHP B (#32); 2. LHP A (#31)" }),
+      changedFields: JSON.stringify(["festivalOrder"])
+    });
+
+    expect(result.entityLabel).toBe("Thứ tự hiển thị Liên hoan phim");
+    expect(result.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_FIELDS");
+    expect(result.changes).toEqual([
+      expect.objectContaining({
+        label: "Thứ tự hiển thị sự kiện",
+        beforeText: "1. LHP A (#31); 2. LHP B (#32)",
+        afterText: "1. LHP B (#32); 2. LHP A (#31)"
+      })
+    ]);
+
+    const edit = buildActivityViewModel({
+      ...base,
+      action: "UPDATE",
+      oldValues: JSON.stringify({
+        name: "LHP Châu Âu 2026",
+        bannerUrl: null,
+        filmOrder: "1. BOSS (#11504); 2. Panorama 3 (#11502)"
+      }),
+      newValues: JSON.stringify({
+        name: "LHP Châu Âu 2026",
+        bannerUrl: "https://res.anvui.vn/dwi5f2bje/image/upload/v1/attachments_ncc/admin/b.png",
+        filmOrder: "1. Panorama 3 (#11502); 2. BOSS (#11504)",
+        hiddenFilms: "BOSS (#11504)"
+      }),
+      changedFields: JSON.stringify(["bannerUrl", "filmOrder", "hiddenFilms"])
+    });
+    expect(edit.entityLabel).toBe("LHP Châu Âu 2026");
+    expect(edit.diagnostics.map((item) => item.code)).not.toContain("UNKNOWN_FIELDS");
+    expect(edit.changes.map((change) => change.label)).toEqual(
+      expect.arrayContaining(["Banner", "Thứ tự phim", "Phim bị ẩn"])
+    );
+    expect(getFieldDefinition("Festival", "bannerUrl")?.label).toBe("Banner");
+  });
+
+  it("labels the FESTIVAL film status", () => {
+    expect(getFieldDefinition("Film", "statusCode")?.valueLabels?.FESTIVAL).toBe("Liên hoan phim");
   });
 });

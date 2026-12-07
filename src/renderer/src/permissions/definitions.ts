@@ -91,6 +91,15 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     actions: ["access", "list", "view", "create", "update", "delete"]
   },
   {
+    key: "festivals",
+    module: "Quản lý danh sách",
+    label: "Quản lý Liên hoan phim",
+    route: "/festivals",
+    description:
+      "Liên hoan phim trên trang /festivals của website. Duyệt = công khai/ẩn; Cấu hình = thêm, bỏ, ẩn, sắp xếp phim",
+    actions: ["access", "list", "view", "create", "update", "delete", "approve", "configure"]
+  },
+  {
     key: "invoices",
     module: "Quản lý danh sách",
     label: "Hóa đơn điện tử",

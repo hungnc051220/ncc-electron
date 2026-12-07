@@ -9,6 +9,7 @@ import Dashboard from "./features/Dashboard";
 import DiscountSettingsPage from "./features/discountSettings/DiscountSettingsPage";
 import FilmCategoriesPage from "./features/filmCategories/FilmCategoriesPage";
 import FilmTicketDetailReportPage from "./features/filmTicketDetailReport/FilmTicketDetailReportPage";
+import FestivalsPage from "./features/festivals/FestivalsPage";
 import FilmsPage from "./features/films/FilmsPage";
 import FindOnlineTicketsPage from "./features/findOnlineTickets/FindOnlineTicketsPage";
 import ForbiddenPage from "./features/ForbiddenPage";
@@ -120,6 +121,10 @@ export const router = createHashRouter([
           {
             path: "/film-categories",
             element: withAccess("films", <FilmCategoriesPage />)
+          },
+          {
+            path: "/festivals",
+            element: withAccess("festivals", <FestivalsPage />)
           },
           {
             path: "/invoices",
