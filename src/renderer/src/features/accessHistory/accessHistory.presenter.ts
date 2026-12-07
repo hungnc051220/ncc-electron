@@ -258,6 +258,8 @@ const getEntityLabel = (
     return { label: definition.fixedEntityLabel, source: undefined };
 
   const entityCode = record.entityId === null ? null : String(record.entityId);
+  const entityIdLabel = entityCode ? definition?.entityIdLabels?.[entityCode.trim()] : undefined;
+  if (entityIdLabel) return { label: entityIdLabel, source: undefined };
   return {
     label: entityCode ? `${modelLabel} #${entityCode}` : modelLabel,
     source: undefined
@@ -343,7 +345,7 @@ const buildChanges = (
           ? buildTicketPriceChange(diff, formatValue)
           : {
               label: definition?.label || diff.path,
-              beforeText: formatValue(diff.before).text,
+              beforeText: definition?.afterOnly ? "—" : formatValue(diff.before).text,
               afterText: formatValue(diff.after).text
             };
 
@@ -531,13 +533,17 @@ export const buildActivityViewModel = (
     });
   }
 
-  let summaryItems: ActivitySummaryItem[] = changes.map((change) => ({
-    type: "update",
-    path: change.path,
-    label: change.label,
-    before: change.beforeText,
-    after: change.afterText
-  }));
+  let summaryItems: ActivitySummaryItem[] = changes.map((change) =>
+    change.definition?.afterOnly
+      ? { type: "snapshot", path: change.path, label: change.label, value: change.afterText }
+      : {
+          type: "update",
+          path: change.path,
+          label: change.label,
+          before: change.beforeText,
+          after: change.afterText
+        }
+  );
   if (!summaryItems.length) {
     summaryItems = snapshotResult.items.map((item) => ({
       type: "snapshot",
@@ -590,7 +596,8 @@ export const buildActivityViewModel = (
     title,
     fullSentence,
     detailTitle,
-    summaryItems: summaryItems.slice(0, 3),
+    // Mặc định giữ 3 mục; model khai báo `summaryVisibleCount` lớn hơn giữ đủ số mục đó.
+    summaryItems: summaryItems.slice(0, Math.max(3, modelDefinition?.summaryVisibleCount ?? 0)),
     summaryTotal: summaryItems.length,
     changes,
     snapshotItems: snapshotResult.items,

@@ -232,7 +232,7 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       manufacturerId: relationField("Hãng phim", "manufacturer", 5),
       countryId: field("Quốc gia", "relation", 25),
       statusCode: field("Trạng thái phim", "status", 4, {
-        valueLabels: { SHOWING: "Đang chiếu" }
+        valueLabels: { SHOWING: "Đang chiếu", FESTIVAL: "Liên hoan phim" }
       }),
       languageCode: field("Ngôn ngữ", "text", 20),
       ageAbove: field("Độ tuổi tối thiểu", "number", 18),
@@ -543,6 +543,56 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       scopeTargetMissing: field("Đối tượng áp dụng", "boolean", 7, {
         visibleIn: DETAIL_CONTEXTS,
         booleanLabels: { true: "Đã bị xóa", false: "Còn tồn tại" }
+      }),
+      deleted: COMMON_FIELDS.deleted
+    }
+  },
+  // Quản lý Liên hoan phim: BE ghi StaffAuditLog model `Festival` (`utils/festival-audit.ts`). CREATE/DELETE là ảnh
+  // chụp (kèm `films` một dòng "1. Tên (#id); 2. ..." và `filmCount`); UPDATE chỉ các trường đổi, phim thay đổi là
+  // dòng chữ (`addedFilms`...), kèm `operation` (công khai/ẩn/kéo dài/rút ngắn hiển thị) và `impactAcknowledged`.
+  Festival: {
+    label: "Liên hoan phim",
+    sentenceLabel: "Liên hoan phim",
+    entityNamePaths: ["name"],
+    allowCommonFields: false,
+    summaryVisibleCount: 3,
+    // Phase 2: saving the event order ("Sắp xếp hiển thị") writes one UPDATE row with entityId "display-order".
+    entityIdLabels: { "display-order": "Thứ tự hiển thị Liên hoan phim" },
+    fields: {
+      operation: field("Thao tác", "status", 1, {
+        afterOnly: true,
+        valueLabels: {
+          PUBLISH: "Công khai trên website",
+          UNPUBLISH: "Ẩn khỏi website",
+          EXTEND_DISPLAY: "Kéo dài thời gian hiển thị",
+          SHORTEN_DISPLAY: "Rút ngắn thời gian hiển thị"
+        }
+      }),
+      name: field("Tên Liên hoan phim", "text", 2),
+      isPublished: field("Công khai trên website", "boolean", 3, {
+        booleanLabels: { true: "Công khai", false: "Chưa công khai" }
+      }),
+      displayFrom: field("Hiển thị từ ngày", "date", 4),
+      displayTo: field("Hiển thị đến hết ngày", "date", 5),
+      startDate: field("Ngày bắt đầu sự kiện", "date", 6),
+      endDate: field("Ngày kết thúc sự kiện", "date", 7),
+      addedFilms: field("Phim được thêm", "text", 8, { afterOnly: true }),
+      removedFilms: field("Phim bị bỏ", "text", 9, { afterOnly: true }),
+      shownFilms: field("Phim được hiện lại", "text", 10, { afterOnly: true }),
+      hiddenFilms: field("Phim bị ẩn", "text", 11, { afterOnly: true }),
+      festivalOrder: field("Thứ tự hiển thị sự kiện", "text", 2),
+      filmOrder: field("Thứ tự phim", "text", 12),
+      filmCount: field("Số phim", "number", 13),
+      films: field("Danh sách phim", "text", 14),
+      displayOrder: field("Thứ tự hiển thị", "number", 20),
+      description: field("Mô tả", "text", 30),
+      bannerUrl: field("Banner", "text", 31),
+      impactAcknowledged: field("Xác nhận ảnh hưởng hiển thị", "boolean", 40, {
+        afterOnly: true,
+        booleanLabels: {
+          true: "Đã xác nhận phim rời trang Liên hoan phim khi còn suất chiếu",
+          false: "Không"
+        }
       }),
       deleted: COMMON_FIELDS.deleted
     }

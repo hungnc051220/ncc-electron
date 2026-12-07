@@ -51,8 +51,6 @@ let scheduleDisplayService: ScheduleDisplayService | null = null;
 let currentScreeningData: PlanScreeningDetailProps | null = null;
 let currentSeatTypes: SeatTypeProps[] = [];
 let currentScreeningOrders: OrderResponseProps[] = [];
-/** Icon ghế đã bán hiệu lực của suất đang mở, chuyển cho màn hình khách (null ⇒ giao diện mặc định). */
-let currentSoldIconUrl: string | null = null;
 
 let currentSeatState: CurrentSeatState = {
   selectedSeats: [],
@@ -538,8 +536,7 @@ if (!gotTheLock) {
       event.sender.send("customer:update-data", {
         data: currentScreeningData,
         seatTypes: currentSeatTypes,
-        orders: currentScreeningOrders,
-        soldIconUrl: currentSoldIconUrl
+        orders: currentScreeningOrders
       });
       event.sender.send("customer:seat-sync", currentSeatState);
     });
@@ -552,13 +549,11 @@ if (!gotTheLock) {
           data: PlanScreeningDetailProps | null;
           seatTypes: SeatTypeProps[];
           orders: OrderResponseProps[];
-          soldIconUrl?: string | null;
         }
       ) => {
         currentScreeningData = payload?.data ?? null;
         currentSeatTypes = payload?.seatTypes ?? [];
         currentScreeningOrders = payload?.orders ?? [];
-        currentSoldIconUrl = payload?.soldIconUrl ?? null;
 
         if (customerWindow && !customerWindow.isDestroyed()) {
           customerWindow.webContents.send("customer:update-data", payload);
