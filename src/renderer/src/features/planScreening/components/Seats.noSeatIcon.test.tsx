@@ -1,4 +1,3 @@
-import { resetSeatIconImageCache } from "@renderer/hooks/seatIconConfigs/useSeatIconImage";
 import type { ListSeat, PlanScreeningDetailProps } from "@shared/types";
 import { render, screen, waitFor } from "@testing-library/react";
 import type { ComponentProps } from "react";
@@ -12,18 +11,14 @@ vi.mock("@renderer/hooks/seatTypes/useSeatTypes", () => ({
 vi.mock("react-selecto", () => ({ default: () => null }));
 vi.mock("./TooltipFloating", () => ({ default: () => null }));
 
-const ICON = "https://res.anvui.vn/demo/image/upload/v1/attachments_ncc/admin/seat-icons/sold.png";
-const BROKEN_ICON =
-  "https://res.anvui.vn/demo/image/upload/v1/attachments_ncc/admin/seat-icons/broken.png";
-
-/** `new Image()` giả: ghi nhận URL được nạp, URL chứa "broken" thì lỗi. */
+/** `new Image()` giả: ghi nhận mọi ảnh được nạp trước (sơ đồ ghế POS không được nạp ảnh icon nào). */
 const requestedImages: string[] = [];
 class FakeImage {
   onload: (() => void) | null = null;
   onerror: (() => void) | null = null;
   set src(value: string) {
     requestedImages.push(value);
-    setTimeout(() => (value.includes("broken") ? this.onerror?.() : this.onload?.()), 0);
+    setTimeout(() => this.onload?.(), 0);
   }
 }
 
@@ -60,7 +55,6 @@ afterAll(() => {
 
 beforeEach(() => {
   requestedImages.length = 0;
-  resetSeatIconImageCache();
 });
 
 const seat = (code: string, column: number, overrides: Partial<ListSeat> = {}): ListSeat => ({
@@ -82,6 +76,7 @@ const seat = (code: string, column: number, overrides: Partial<ListSeat> = {}): 
   ...overrides
 });
 
+// Ghế đã bán thường/VIP/đôi, ghế trống, giữ chỗ, hợp đồng, vé mời.
 const SEATS: ListSeat[] = [
   seat("A1", 1, { status: 1 }),
   seat("A2", 2, { status: 1, type: 1, positionId: 2 }),
@@ -106,85 +101,48 @@ const data = {
   listSeats: [SEATS]
 } as unknown as PlanScreeningDetailProps;
 
-const renderSeats = (props: Partial<ComponentProps<typeof Seats>> = {}) => {
-  const allProps: ComponentProps<typeof Seats> = {
-    data,
-    orders: [],
-    currentPlanScreeningId: 1,
-    seatTypes: [],
-    selectedSeats: [],
-    setSelectedSeats: vi.fn(),
-    soldIconUrl: ICON,
-    ...props
-  };
-  const view = render(
+const renderSeats = (props: Partial<ComponentProps<typeof Seats>> = {}) =>
+  render(
     <MemoryRouter>
-      <Seats {...allProps} />
+      <Seats
+        data={data}
+        orders={[]}
+        currentPlanScreeningId={1}
+        seatTypes={[]}
+        selectedSeats={[]}
+        setSelectedSeats={vi.fn()}
+        {...props}
+      />
     </MemoryRouter>
   );
-  return {
-    ...view,
-    rerenderSeats: (next: Partial<ComponentProps<typeof Seats>>) =>
-      view.rerender(
-        <MemoryRouter>
-          <Seats {...allProps} {...next} />
-        </MemoryRouter>
-      )
-  };
-};
 
 const cell = (code: string) =>
   document.querySelector<HTMLDivElement>(`[data-seat-code='${code}']`)!;
-const seatIcon = (code: string) => cell(code).querySelector("img");
 
-describe("Seats with the effective sold icon", () => {
-  it("shows the icon on sold normal/VIP/couple seats only, after one image load", async () => {
+// Nghiệp vụ 07/12/2026: icon ghế tùy chỉnh chỉ hiển thị cho khách trên Website và Mobile App NCC. Màn bán vé POS
+// (nhân viên và màn hình khách) luôn dùng màu + mã ghế mặc định; Preview trong Cấu hình icon ghế vẫn dùng `Seat`.
+describe("Seats on the POS ticket sale screen", () => {
+  it("shows color + seat code on every seat, sold or not, and never an image", async () => {
     renderSeats();
 
-    await waitFor(() => expect(seatIcon("A1")).not.toBeNull());
-    expect(seatIcon("A2")).toHaveAttribute("src", ICON);
-    expect(seatIcon("A3")).toHaveAttribute("src", ICON);
-    ["A4", "A5", "A6", "A7"].forEach((code) => {
-      expect(seatIcon(code)).toBeNull();
-      expect(cell(code)).toHaveTextContent(code);
-    });
-    // Một lần nạp ảnh cho cả sơ đồ, không theo từng ghế.
-    expect(requestedImages).toEqual([ICON]);
-    // Chú thích "Ghế đã bán" dùng ảnh.
-    expect(screen.getByText("Ghế đã bán").previousElementSibling?.tagName).toBe("IMG");
+    await waitFor(() => expect(cell("A1")).not.toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    SEATS.forEach(({ code }) => expect(cell(code)).toHaveTextContent(code));
+    expect(document.querySelectorAll("[data-seat-code] img")).toHaveLength(0);
+    expect(requestedImages).toEqual([]);
   });
 
-  it("does not show icons before the image has loaded (no empty cells)", () => {
+  it("keeps the default sold seat legend", () => {
     renderSeats();
 
-    expect(seatIcon("A1")).toBeNull();
-    expect(cell("A1")).toHaveTextContent("A1");
+    expect(screen.getByText("Ghế đã bán").previousElementSibling?.tagName).not.toBe("IMG");
   });
 
   it("keeps the default UI in cancel mode", async () => {
     renderSeats({ cancelMode: true });
 
-    await waitFor(() => expect(requestedImages).toEqual([ICON]));
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(seatIcon("A1")).toBeNull();
-    expect(cell("A1")).toHaveTextContent("A1");
-  });
-
-  it("falls back to color + code on every seat when the image cannot load", async () => {
-    renderSeats({ soldIconUrl: BROKEN_ICON });
-
-    await waitFor(() => expect(requestedImages).toEqual([BROKEN_ICON]));
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(document.querySelectorAll("[data-seat-code] img")).toHaveLength(0);
     expect(cell("A1")).toHaveTextContent("A1");
-  });
-
-  it("removes icons immediately when the next screening has no icon", async () => {
-    const { rerenderSeats } = renderSeats();
-    await waitFor(() => expect(seatIcon("A1")).not.toBeNull());
-
-    rerenderSeats({ soldIconUrl: null });
-
-    expect(document.querySelectorAll("[data-seat-code] img")).toHaveLength(0);
   });
 });
