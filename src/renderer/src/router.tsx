@@ -11,6 +11,9 @@ import FilmCategoriesPage from "./features/filmCategories/FilmCategoriesPage";
 import FilmTicketDetailReportPage from "./features/filmTicketDetailReport/FilmTicketDetailReportPage";
 import FestivalsPage from "./features/festivals/FestivalsPage";
 import FilmsPage from "./features/films/FilmsPage";
+import NewsDetailPage from "./features/news/NewsDetailPage";
+import NewsEditorPage from "./features/news/NewsEditorPage";
+import NewsListPage from "./features/news/NewsListPage";
 import FindOnlineTicketsPage from "./features/findOnlineTickets/FindOnlineTicketsPage";
 import ForbiddenPage from "./features/ForbiddenPage";
 import HolidaysPage from "./features/holidays/HolidaysPage";
@@ -125,6 +128,22 @@ export const router = createHashRouter([
           {
             path: "/festivals",
             element: withAccess("festivals", <FestivalsPage />)
+          },
+          {
+            path: "/news",
+            element: withAccess("news", <NewsListPage />)
+          },
+          {
+            path: "/news/new",
+            element: withAccess("news", <NewsEditorPage />)
+          },
+          {
+            path: "/news/:id",
+            element: withAccess("news", <NewsDetailPage />)
+          },
+          {
+            path: "/news/:id/edit",
+            element: withAccess("news", <NewsEditorPage />)
           },
           {
             path: "/invoices",
