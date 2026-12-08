@@ -1,0 +1,331 @@
+/*
+ * Trình soạn bài viết (Tiptap). Vùng nội dung mô phỏng cách website hiển thị bài (CSS Quill 1 `.ql-editor` +
+ * Tailwind preflight): đoạn không có lề, căn đều mặc định, tiêu đề cũ không phóng to (chỉ tiêu đề mới có style
+ * inline), ảnh là khối. Chỉ thêm trợ giúp soạn thảo (khung bảng, vùng chọn), không đổi hiển thị.
+ */
+
+.news-editor {
+  --news-paper: #ffffff;
+  --news-ink: #1f2328;
+}
+
+/* ---------- Thanh công cụ ---------- */
+.news-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+  background: var(--ant-color-bg-container);
+}
+
+.news-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding-right: 4px;
+  margin-right: 2px;
+  border-right: 1px solid var(--ant-color-border-secondary);
+}
+
+.news-toolbar-group:last-child {
+  border-right: 0;
+}
+
+.news-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ant-color-text);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.news-tool-btn:hover:not(:disabled) {
+  background: var(--ant-color-fill-secondary);
+}
+
+.news-tool-btn.is-active {
+  background: var(--ant-color-primary-bg);
+  color: var(--ant-color-primary);
+}
+
+.news-tool-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.news-color-swatch {
+  display: block;
+  width: 16px;
+  height: 3px;
+  margin-top: 1px;
+  border-radius: 1px;
+  outline: 1px solid var(--ant-color-border);
+}
+
+.news-table-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+  background: var(--ant-color-primary-bg);
+  font-size: 12px;
+}
+
+.news-floating-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  max-width: 620px;
+  padding: 4px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+  background: var(--ant-color-bg-elevated);
+  box-shadow: var(--ant-box-shadow-secondary);
+}
+
+/* ---------- Giấy soạn thảo ---------- */
+.news-paper {
+  background: var(--news-paper);
+  color: var(--news-ink);
+}
+
+.news-editor-content .tiptap {
+  min-height: 420px;
+  padding: 20px 28px 48px;
+  outline: none;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: justify;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+.news-editor-content .tiptap p,
+.news-editor-content .tiptap h1,
+.news-editor-content .tiptap h2,
+.news-editor-content .tiptap h3,
+.news-editor-content .tiptap h4,
+.news-editor-content .tiptap h5,
+.news-editor-content .tiptap h6,
+.news-editor-content .tiptap blockquote,
+.news-editor-content .tiptap figure {
+  margin: 0;
+}
+
+.news-editor-content .tiptap h1,
+.news-editor-content .tiptap h2,
+.news-editor-content .tiptap h3,
+.news-editor-content .tiptap h4,
+.news-editor-content .tiptap h5,
+.news-editor-content .tiptap h6 {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.news-editor-content .tiptap ul,
+.news-editor-content .tiptap ol {
+  margin: 0;
+  padding-left: 1.5em;
+}
+
+.news-editor-content .tiptap ul {
+  list-style: disc;
+}
+
+.news-editor-content .tiptap ol {
+  list-style: decimal;
+}
+
+.news-editor-content .tiptap li > p {
+  margin: 0;
+}
+
+.news-editor-content .tiptap a {
+  color: #1677ff;
+  text-decoration: underline;
+  cursor: text;
+}
+
+.news-editor-content .tiptap hr {
+  margin: 12px 0;
+  border: 0;
+  border-top: 1px solid #c9ced6;
+}
+
+.news-editor-content .tiptap hr.ProseMirror-selectednode {
+  border-top-color: #1677ff;
+}
+
+.news-editor-content .tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: #9aa3af;
+  pointer-events: none;
+}
+
+/* Bảng: website chỉ có viền khi ô có style viền; trong trình soạn thêm đường kẻ mờ để dễ thao tác. */
+.news-editor-content .tiptap table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 8px 0;
+  overflow: hidden;
+}
+
+.news-editor-content .tiptap td,
+.news-editor-content .tiptap th {
+  position: relative;
+  min-width: 40px;
+  box-sizing: border-box;
+  outline: 1px dashed #d5d9e0;
+  vertical-align: top;
+}
+
+.news-editor-content .tiptap .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(22 119 255 / 14%);
+  pointer-events: none;
+}
+
+.news-editor-content .tiptap .column-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  bottom: -2px;
+  width: 4px;
+  background: #1677ff;
+  pointer-events: none;
+}
+
+.news-editor-content .tiptap.resize-cursor {
+  cursor: col-resize;
+}
+
+.news-editor-content .tiptap .tableWrapper {
+  overflow-x: auto;
+}
+
+/* Ảnh */
+.news-editor-content .tiptap img {
+  max-width: 100%;
+  height: auto;
+}
+
+.news-editor-content .news-image-node {
+  max-width: 100%;
+  line-height: normal;
+  white-space: normal;
+}
+
+.news-editor-content .news-image-node.ProseMirror-selectednode {
+  outline: none;
+}
+
+.news-editor-content .news-embed-placeholder {
+  display: block;
+  margin: 8px auto;
+  padding: 24px 12px;
+  border: 1px dashed #9aa3af;
+  border-radius: 6px;
+  background: #f5f6f8;
+  color: #5b6472;
+  font-size: 13px;
+  text-align: center;
+}
+
+.news-editor-content .ProseMirror-gapcursor::after {
+  border-top-color: #1677ff;
+}
+
+/* Tìm kiếm */
+.news-editor-content .search-match {
+  background: #fde68a;
+  border-radius: 2px;
+}
+
+.news-editor-content .search-match-current {
+  background: #f59e0b;
+}
+
+/* Class của bài cũ soạn bằng Quill (website có CSS tương ứng trong quill.css). */
+.news-editor-content .ql-align-center {
+  text-align: center;
+}
+
+.news-editor-content .ql-align-right {
+  text-align: right;
+}
+
+.news-editor-content .ql-align-justify {
+  text-align: justify;
+}
+
+.news-editor-content .ql-size-small {
+  font-size: 0.75em;
+}
+
+.news-editor-content .ql-size-large {
+  font-size: 1.5em;
+}
+
+.news-editor-content .ql-size-huge {
+  font-size: 2.5em;
+}
+
+.news-editor-content .ql-font-serif {
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.news-editor-content .ql-font-monospace {
+  font-family: Monaco, "Courier New", monospace;
+}
+
+.news-editor-content .ql-indent-1 {
+  padding-left: 3em;
+}
+.news-editor-content .ql-indent-2 {
+  padding-left: 6em;
+}
+.news-editor-content .ql-indent-3 {
+  padding-left: 9em;
+}
+.news-editor-content .ql-indent-4 {
+  padding-left: 12em;
+}
+.news-editor-content .ql-indent-5 {
+  padding-left: 15em;
+}
+.news-editor-content .ql-indent-6 {
+  padding-left: 18em;
+}
+.news-editor-content .ql-indent-7 {
+  padding-left: 21em;
+}
+.news-editor-content .ql-indent-8 {
+  padding-left: 24em;
+}
+
+/* Toàn màn hình */
+.news-editor.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: var(--ant-color-bg-layout);
+}

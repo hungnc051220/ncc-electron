@@ -5,11 +5,9 @@ import { describe, expect, it } from "vitest";
 import {
   checkNewsPayloadSize,
   classifyNewsError,
-  detectLegacyHtml,
   formatNewsDateTime,
   hasUpdateChanges,
   hasVisibleContent,
-  normalizeEditorSpaces,
   resolveNewsPermissions,
   toCreateNewsDto,
   toFormValues,
@@ -78,37 +76,6 @@ describe("formatNewsDateTime", () => {
   it("formats the Vietnam wall clock without shifting the zone", () => {
     expect(formatNewsDateTime("2026-12-10T09:30:00.1234567")).toBe("09:30 10/12/2026");
     expect(formatNewsDateTime(null)).toBe("—");
-  });
-});
-
-describe("detectLegacyHtml", () => {
-  it("accepts what the visual editor produces", () => {
-    const inputHtml =
-      '<h2>Tiêu đề</h2><p style="text-align: center">Chữ <strong>đậm</strong> <span style="color: rgb(230, 0, 0);">đỏ</span></p><ol><li data-list="bullet">a</li></ol><p><img src="https://res.anvui.vn/a.png" alt=""><a href="https://ncc.vn" target="_blank" rel="noopener noreferrer">link</a></p>';
-    expect(detectLegacyHtml(inputHtml)).toEqual([]);
-  });
-
-  it("lists the formatting the visual editor would drop", () => {
-    const actual = detectLegacyHtml(DETAIL.full);
-    expect(actual).toEqual(expect.arrayContaining(["thẻ <table>", "thẻ <td>"]));
-    expect(detectLegacyHtml('<p style="font-family: Arial">a</p><div>b</div>')).toEqual([
-      "thuộc tính style",
-      "thẻ <div>"
-    ]);
-  });
-
-  it("opens very large articles in HTML mode", () => {
-    expect(detectLegacyHtml(`<p>${"a".repeat(1_000_001)}</p>`)).toContain(
-      "nội dung lớn hơn 1 triệu ký tự"
-    );
-  });
-});
-
-describe("normalizeEditorSpaces", () => {
-  it("turns the &nbsp; of Quill back into breakable spaces", () => {
-    expect(normalizeEditorSpaces("<p>Rạp&nbsp;chiếu&nbsp;&nbsp;&nbsp;phim</p>")).toBe(
-      "<p>Rạp chiếu&nbsp;&nbsp; phim</p>"
-    );
   });
 });
 
