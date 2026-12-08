@@ -34,4 +34,5 @@ export const usePublishNews = () => {
 };
 
 /** Tải ảnh lên (không ghi gì vào bài cho tới khi bấm Lưu). */
-export const useUploadNewsImage = () => useMutation({ mutationFn: newsApi.uploadImage });
+export const useUploadNewsImage = () =>
+  useMutation({ mutationFn: (file: File) => newsApi.uploadImage(file) });

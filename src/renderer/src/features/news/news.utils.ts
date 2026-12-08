@@ -120,97 +120,7 @@ export const validateNewsImageFile = (
   return null;
 };
 
-/* ---------- HTML bài cũ ---------- */
-
-/** Nội dung lớn hơn mức này mở ở chế độ HTML (trình soạn trực quan rất chậm với ảnh base64 nhúng). */
-export const VISUAL_EDITOR_MAX_CHARS = 1_000_000;
-
-/** Thẻ và thuộc tính mà trình soạn trực quan (Quill 2) giữ nguyên khi lưu. */
-const QUILL_TAGS = new Set([
-  "P",
-  "BR",
-  "STRONG",
-  "B",
-  "EM",
-  "I",
-  "U",
-  "S",
-  "A",
-  "IMG",
-  "H1",
-  "H2",
-  "H3",
-  "H4",
-  "H5",
-  "H6",
-  "OL",
-  "UL",
-  "LI",
-  "BLOCKQUOTE",
-  "PRE",
-  "SPAN",
-  "SUB",
-  "SUP",
-  "CODE"
-]);
-
-const QUILL_ATTRIBUTES: Record<string, string[]> = {
-  A: ["href", "target", "rel"],
-  IMG: ["src", "alt", "width", "height"],
-  LI: ["data-list"],
-  PRE: ["data-language", "spellcheck"]
-};
-
-const isQuillClass = (value: string) =>
-  value
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((name) => name.startsWith("ql-"));
-
-/** Kiểu inline mà trình soạn tạo ra (màu chữ, màu nền, căn lề): giữ nguyên khi mở lại. */
-const isQuillStyle = (value: string) =>
-  value
-    .split(";")
-    .map((declaration) => declaration.trim())
-    .filter(Boolean)
-    .every((declaration) => {
-      const [property, ...rest] = declaration.split(":");
-      const name = property.trim().toLowerCase();
-      const styleValue = rest.join(":").trim().toLowerCase();
-      if (name === "color" || name === "background-color") return true;
-      return name === "text-align" && ["center", "right", "justify"].includes(styleValue);
-    });
-
-/**
- * Lý do bài viết nên mở ở chế độ HTML: nội dung có định dạng mà trình soạn trực quan sẽ bỏ hoặc đổi khi lưu
- * (bảng, div, style, font…), hoặc quá lớn. Rỗng = mở bằng trình soạn trực quan an toàn.
- */
-export const detectLegacyHtml = (html: string): string[] => {
-  if (!html.trim()) return [];
-  const reasons = new Set<string>();
-  if (html.length > VISUAL_EDITOR_MAX_CHARS) reasons.add("nội dung lớn hơn 1 triệu ký tự");
-  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
-  for (const element of Array.from(doc.body.querySelectorAll("*"))) {
-    if (!QUILL_TAGS.has(element.tagName)) {
-      reasons.add(`thẻ <${element.tagName.toLowerCase()}>`);
-      continue;
-    }
-    for (const attribute of Array.from(element.attributes)) {
-      if (attribute.name === "class" && isQuillClass(attribute.value)) continue;
-      if (attribute.name === "style" && isQuillStyle(attribute.value)) continue;
-      if (QUILL_ATTRIBUTES[element.tagName]?.includes(attribute.name)) continue;
-      reasons.add(`thuộc tính ${attribute.name}`);
-    }
-  }
-  return [...reasons];
-};
-
-/**
- * `getSemanticHTML()` của Quill 2 đổi MỌI dấu cách thành `&nbsp;` (trình duyệt không xuống dòng được). Một chuỗi
- * n dấu cách liền nhau → (n − 1) `&nbsp;` + 1 dấu cách: giữ khoảng trắng người dùng gõ, câu vẫn xuống dòng.
- */
-export const normalizeEditorSpaces = (html: string) =>
-  html.replace(/(?:&nbsp;)+/g, (run) => `${"&nbsp;".repeat(run.length / 6 - 1)} `);
+/* ---------- Nội dung ---------- */
 
 /** Nội dung có chữ hoặc ảnh (backend báo lỗi nếu rỗng). */
 export const hasVisibleContent = (html: string) => {
@@ -461,8 +371,54 @@ export const classifyNewsError = (error: unknown, fallback: string): NewsError =
  * Tài liệu cho iframe xem trước (sandbox không script): HTML đã được backend làm sạch khi lưu, bài cũ có thể chưa;
  * iframe `sandbox=""` chặn script, form và điều hướng nên vẫn an toàn.
  */
-export const toPreviewDocument = (title: string, html: string) =>
-  `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>body{font-family:Arial,Helvetica,sans-serif;line-height:1.6;margin:16px;color:#1f2937;word-wrap:break-word}img{max-width:100%;height:auto}table{border-collapse:collapse;max-width:100%}td,th{border:1px solid #d1d5db;padding:4px}</style></head><body><h1 style="font-size:22px">${escapeHtml(title)}</h1>${html}</body></html>`;
+/**
+ * CSS mô phỏng trang chi tiết bài trên website NCC: nền tối, chữ trắng, Tailwind preflight (tiêu đề không phóng to,
+ * ảnh là khối, bảng không viền nếu ô không có style viền, liên kết cùng màu chữ) và `.ql-editor` của Quill 1
+ * (căn đều, `white-space: pre-wrap`, ảnh căn giữa, dấu đầu dòng vẽ bằng `li:before`).
+ */
+const WEBSITE_PREVIEW_CSS = `
+*,::before,::after{box-sizing:border-box;border-width:0;border-style:solid;border-color:#2b3240}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#10141b;color:#fff;font-family:Roboto,Arial,Helvetica,sans-serif;line-height:1.5}
+h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}
+blockquote,dl,dd,h1,h2,h3,h4,h5,h6,hr,figure,p,pre{margin:0}
+ol,ul,menu{list-style:none;margin:0;padding:0}
+a{color:inherit;text-decoration:inherit}
+b,strong{font-weight:bolder}
+table{text-indent:0;border-color:inherit;border-collapse:collapse}
+hr{height:0;color:inherit;border-top-width:1px}
+img,svg,video,canvas,audio,iframe,embed,object{display:block;vertical-align:middle}
+img,video{max-width:100%;height:auto}
+.page{max-width:1000px;margin:0 auto;padding:24px 16px 48px}
+.page-title{font-size:26px;font-weight:700;line-height:1.3;margin-bottom:8px}
+.page-short{color:#c8ccd4;margin-bottom:16px}
+.ql-editor{line-height:1.42;white-space:pre-wrap;word-wrap:break-word;text-align:justify;padding:0}
+.ql-editor ol,.ql-editor ul{padding-left:1.5em;counter-reset:list-1}
+.ql-editor ol>li,.ql-editor ul>li{list-style-type:none}
+.ql-editor li{padding-left:1.5em}
+.ql-editor li:before{display:inline-block;white-space:nowrap;width:1.2em;margin-left:-1.5em;margin-right:.3em;text-align:right}
+.ql-editor ul>li:before{content:"\\2022"}
+.ql-editor ol li{counter-increment:list-0}
+.ql-editor ol li:before{content:counter(list-0,decimal) ". "}
+.ql-editor ol{counter-reset:list-0}
+.ql-editor .ql-align-center{text-align:center}
+.ql-editor .ql-align-right{text-align:right}
+.ql-editor .ql-align-justify{text-align:justify}
+.ql-editor .ql-size-small{font-size:.75em}
+.ql-editor .ql-size-large{font-size:1.5em}
+.ql-editor .ql-size-huge{font-size:2.5em}
+.ql-editor .ql-indent-1{padding-left:3em}
+.ql-editor .ql-indent-2{padding-left:6em}
+.ql-editor .ql-indent-3{padding-left:9em}
+.ql-editor img{margin:0 auto}
+`;
+
+/**
+ * Trang xem trước giống trang chi tiết bài trên website (dùng trong iframe `sandbox=""`, không chạy script).
+ * Lưu ý: trang Giới thiệu/Chính sách/U22 của website bỏ toàn bộ style inline khi hiển thị.
+ */
+export const toPreviewDocument = (title: string, html: string, short?: string | null) =>
+  `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"><style>${WEBSITE_PREVIEW_CSS}</style></head><body><div class="page"><h1 class="page-title">${escapeHtml(title)}</h1>${short ? `<p class="page-short">${escapeHtml(short)}</p>` : ""}<div class="ql-editor">${html}</div></div></body></html>`;
 
 export const escapeHtml = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

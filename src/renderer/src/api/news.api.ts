@@ -53,10 +53,20 @@ export const newsApi = {
     return res.data;
   },
   /** Ảnh của trình soạn bài (ảnh đại diện, ảnh Giới thiệu, ảnh trong nội dung): JPG/PNG/WebP/GIF ≤ 5 MB. */
-  uploadImage: async (file: File): Promise<string> => {
+  uploadImage: async (
+    file: File,
+    options: { onProgress?: (percent: number) => void; signal?: AbortSignal } = {}
+  ): Promise<string> => {
     const formData = new FormData();
     formData.append("file", file);
-    const res = await api.post<NewsImageUploadResponse>(`${NEWS_URL}/images`, formData);
+    const res = await api.post<NewsImageUploadResponse>(`${NEWS_URL}/images`, formData, {
+      signal: options.signal,
+      onUploadProgress: (event) => {
+        if (options.onProgress && event.total) {
+          options.onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+        }
+      }
+    });
     return res.data.url;
   }
 };
