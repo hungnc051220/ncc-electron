@@ -23,6 +23,12 @@ const mocks = vi.hoisted(() => ({
         vouchers: [{ code: "PROMO" }]
       }
     ]
+  },
+  pointConfig: {
+    basePoint: 1000,
+    baseAmount: 10000,
+    minPointsForRedemption: 1000,
+    maxDiscountPercent: null as number | null
   }
 }));
 
@@ -42,7 +48,7 @@ vi.mock("@renderer/hooks/vouchers/useAvailableVouchersForPos", () => ({
 }));
 vi.mock("@renderer/hooks/vouchers/useConfigExchangePoints", () => ({
   useConfigExchangePoints: () => ({
-    data: { data: { basePoint: 1000, baseAmount: 10000, minPointsForRedemption: 1000 } },
+    data: { data: mocks.pointConfig },
     isFetching: false
   })
 }));
@@ -114,7 +120,29 @@ const expectTotal = (label: string, amount: string) => {
 describe("VipCardDialog exclusive discounts", { timeout: 30000 }, () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.pointConfig.maxDiscountPercent = null;
     vi.mocked(ordersApi.validateVoucher).mockResolvedValue(U22_APPLIED);
+  });
+
+  it("blocks redeeming points beyond maxDiscountPercent of the order total", async () => {
+    mocks.pointConfig.maxDiscountPercent = 50;
+    const { props } = await setup();
+    fireEvent.click(screen.getByRole("button", { name: "Đổi điểm" }));
+    expect(screen.getByRole("spinbutton")).toHaveAttribute("aria-valuemax", "5000");
+    // Nhập 10.000 điểm (= 100.000đ, toàn bộ đơn) vượt 50% giá trị đơn: không được nhận.
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "10000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
+    expect(screen.getByText("Tiền đổi điểm:").parentElement).not.toHaveTextContent(
+      formatMoney(100000).replace(/\s/g, " ")
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Đổi điểm" }));
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "5000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
+    expectTotal("Tiền đổi điểm:", `-${formatMoney(50000)}`);
+    expectTotal("Thành tiền:", formatMoney(50000));
+    confirmBooking();
+    expect(props.onBooking).toHaveBeenCalledWith(expect.objectContaining({ pointReward: 5000 }));
   });
 
   it("replaces even a full voucher discount with points based on the original total", async () => {
