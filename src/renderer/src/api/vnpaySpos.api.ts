@@ -9,7 +9,6 @@ import type {
   VnpaySposCancelPaymentDto,
   VnpaySposClientUnavailableReason,
   VnpaySposCreatePaymentRequestDto,
-  VnpaySposDeviceKey,
   VnpaySposOrderPaymentStatus,
   VnpaySposPosConfig,
   VnpaySposPosConfigResult,
@@ -81,8 +80,9 @@ export const vnpaySposApi = {
   },
 
   /**
-   * E2. Giao đơn cho SmartPOS của quầy; gọi lại cho cùng đơn trả lại cùng yêu cầu. `paymentType`
-   * chỉ gửi khi thu ngân đã chọn QR/thẻ.
+   * E2. Thu đơn trên SmartPOS của quầy: backend lưu bill rồi gọi VNPay `merchantorder` (QR hoặc thẻ), VNPay đẩy
+   * yêu cầu xuống máy. Gọi lại cho cùng đơn khi bill còn chờ trả lại cùng bill (không tạo giao dịch VNPay thứ hai).
+   * Không gửi số tiền: backend lấy từ đơn.
    */
   createPaymentRequest: async (
     dto: VnpaySposCreatePaymentRequestDto
@@ -92,7 +92,7 @@ export const vnpaySposApi = {
       {
         orderId: dto.orderId,
         posShortName: dto.posShortName,
-        ...(dto.paymentType ? { paymentType: dto.paymentType } : {})
+        paymentType: dto.paymentType
       }
     );
     return res.data;
@@ -106,7 +106,10 @@ export const vnpaySposApi = {
     return res.data;
   },
 
-  /** E4. Hủy yêu cầu thanh toán (không hủy đơn). Có bill hoạt động → `CANCEL_REQUESTED`. */
+  /**
+   * E4. Hủy yêu cầu thanh toán (không hủy đơn). Backend gửi `merchantcancelorder` khi được bật; VNPay chưa xác
+   * nhận → `CANCEL_REQUESTED` (giao dịch vẫn có thể thu tiền).
+   */
   cancelPayment: async (
     orderId: number,
     dto: VnpaySposCancelPaymentDto
@@ -136,18 +139,6 @@ export const vnpaySposApi = {
     const res = await api.put<VnpaySposTerminal>(
       `${VNPAY_SPOS_BASE_PATH}/terminals/${encodeURIComponent(terminalCode)}`,
       dto
-    );
-    return res.data;
-  },
-
-  /**
-   * Quản trị: cấp (hoặc cấp lại) khóa thiết bị. Khóa chỉ có trong câu trả lời này; khóa cũ mất hiệu lực ngay.
-   * Gửi body `{}` (Fastify từ chối body rỗng khi có Content-Type JSON). Không tự thử lại khi lỗi.
-   */
-  issueDeviceKey: async (terminalCode: string): Promise<VnpaySposDeviceKey> => {
-    const res = await api.post<VnpaySposDeviceKey>(
-      `${VNPAY_SPOS_BASE_PATH}/terminals/${encodeURIComponent(terminalCode)}/device-key`,
-      {}
     );
     return res.data;
   }

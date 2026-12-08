@@ -4,7 +4,6 @@ import { useSettingPosStore } from "@renderer/store/settingPos.store";
 import type { FormProps } from "antd";
 import { Button, Form, Input } from "antd";
 import { SettingActions, SettingCard, SettingHeader, SettingRow } from "./SettingLayout";
-import SettingSmartPosLink from "./SettingSmartPosLink";
 
 type FieldType = {
   posName: string;
@@ -80,8 +79,6 @@ const SettingPos = () => {
           </Button>
         </SettingActions>
       </Form>
-
-      <SettingSmartPosLink />
     </div>
   );
 };

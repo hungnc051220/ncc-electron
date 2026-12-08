@@ -95,10 +95,62 @@ describe("getSmartPosStatusContent (semantic color đã duyệt)", () => {
     );
   });
 
+  it("Server-to-Server: VNPay chưa xác nhận → chỉ 'đang gửi', không khẳng định máy đã nhận", () => {
+    const sending = getSmartPosStatusContent({ status: status("WAITING_DEVICE") });
+    expect(sending).toMatchObject({ tag: "Đang gửi yêu cầu", device: "connecting" });
+    expect(sending.title).toBe("Đang gửi yêu cầu thanh toán sang VNPay");
+    expect(`${sending.title} ${sending.description}`).not.toMatch(
+      /máy SmartPOS nhận|app NCC|Android/
+    );
+    const accepted = getSmartPosStatusContent({ status: status("WAITING_PAYMENT") });
+    expect(accepted.description).toMatch(/^VNPay đã nhận yêu cầu/);
+  });
+
+  it("UNKNOWN do merchantorder không rõ: câu riêng, không lặp 'không phải thất bại'", () => {
+    const initUnknown: VnpaySposOrderPaymentStatus = {
+      ...status("UNKNOWN"),
+      bill: {
+        billNumber: "SP1",
+        providerBillRef: null,
+        providerAccepted: false,
+        orderId: 1,
+        paymentType: "VNPAY_QRCODE",
+        terminalCode: "SPOS-Q3",
+        amount: 1000,
+        currency: "VND",
+        merchantId: "M",
+        terminalId: "T",
+        billStatus: "UNKNOWN",
+        isFinal: false,
+        providerConfirmed: false,
+        orderStatusId: 10,
+        paymentStatusId: 10,
+        failureSource: "TIMEOUT",
+        failureCode: "MERCHANTORDER_NO_ANSWER",
+        failureReason:
+          "Không nhận được phản hồi của VNPay khi khởi tạo giao dịch (VNPay có thể đã tạo yêu cầu)",
+        transactionId: null,
+        reconcileStatus: "NONE",
+        reconcileReason: null,
+        expiresAt: "2026-12-01T10:15:00.000Z",
+        createdAt: "2026-12-01T10:00:00.000Z",
+        updatedAt: "2026-12-01T10:00:00.000Z",
+        serverTime: "2026-12-01T10:00:05.000Z"
+      }
+    };
+    const content = getSmartPosStatusContent({ status: initUnknown });
+    expect(content.description).toBe(
+      "VNPay chưa phản hồi rõ khi khởi tạo giao dịch; yêu cầu có thể đã được tạo. Đây không phải thất bại."
+    );
+    expect(getSmartPosStatusContent({ status: status("UNKNOWN") }).description).toBe(
+      "Đã quá thời gian chờ nhưng VNPay chưa trả kết quả. Đây không phải thất bại."
+    );
+  });
+
   it("chưa có trạng thái từ backend: đang gửi (info)", () => {
     const content = getSmartPosStatusContent({ status: null, isStarting: true });
     expect(content.tone).toBe("info");
-    expect(content.title).toBe("Đang gửi yêu cầu sang máy SmartPOS");
+    expect(content.title).toBe("Đang gửi yêu cầu thanh toán sang VNPay");
   });
 });
 
@@ -108,6 +160,22 @@ describe("thông điệp SmartPOS", () => {
     expect(getSmartPosUnavailableMessage("FEATURE_DISABLED")).toMatch(/đang tắt/);
     expect(getSmartPosUnavailableMessage("POS_NOT_MAPPED")).toMatch(/chưa được gán máy SmartPOS/);
     expect(getSmartPosUnavailableMessage("TERMINAL_DISABLED", "SPOS-Q3")).toMatch(/SPOS-Q3/);
+  });
+
+  it("chưa gán máy: nêu mã máy POS hiện tại và nơi gán (Quản lý SmartPOS), không còn trỏ về Cài đặt", () => {
+    const actual = getSmartPosUnavailableMessage("POS_NOT_MAPPED", null, " SPOSQA ");
+    expect(actual).toBe(
+      "Máy bán vé SPOSQA chưa được gán máy SmartPOS. Báo quản trị viên gán ở Hệ thống › Quản lý SmartPOS."
+    );
+    expect(getSmartPosUnavailableMessage("POS_NOT_MAPPED")).toMatch(
+      /^Máy bán vé này chưa được gán/
+    );
+    const sendError = getSmartPosSendErrorContent("POS_NOT_MAPPED", {
+      terminal: "-",
+      posShortName: "M3"
+    });
+    expect(sendError.description).toMatch(/Máy bán vé M3 .*Quản lý SmartPOS/);
+    expect(sendError.description).not.toMatch(/Cài đặt/);
   });
 
   it("máy bận cho gửi lại; lỗi cấu hình thì không", () => {
@@ -121,6 +189,17 @@ describe("thông điệp SmartPOS", () => {
     expect(
       getSmartPosSendErrorContent("REQUEST_OWNED_BY_OTHER_STAFF", { terminal: "x" }).canResend
     ).toBe(false);
+  });
+
+  it("giao dịch trước chưa xác định / khác hình thức: không gửi lại, không gợi ý thu cách khác", () => {
+    const inProgress = getSmartPosSendErrorContent("BILL_IN_PROGRESS", { terminal: "x" });
+    expect(inProgress.canResend).toBe(false);
+    expect(inProgress.description).toMatch(
+      /Không tạo giao dịch mới, không thu tiền bằng hình thức khác/
+    );
+    expect(getSmartPosSendErrorContent("PAYMENT_TYPE_MISMATCH", { terminal: "x" }).canResend).toBe(
+      false
+    );
   });
 
   it("lỗi hủy yêu cầu", () => {

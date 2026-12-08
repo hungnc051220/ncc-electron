@@ -46,9 +46,9 @@ export type SmartPosActionSet =
   | "cancelRequested"
   /** Kiểm tra lại + "Đóng, chờ quản lý xử lý". */
   | "unknown"
-  /** Thử lại trên SmartPOS + Hủy yêu cầu (bill lỗi, yêu cầu còn hiệu lực). */
+  /** Thử lại trên SmartPOS (gửi yêu cầu VNPay mới) + Hủy yêu cầu (bill lỗi, yêu cầu còn hiệu lực). */
   | "failedActive"
-  /** Thử lại trên SmartPOS + Đóng (yêu cầu đã kết thúc). */
+  /** Thử lại trên SmartPOS (gửi yêu cầu VNPay mới) + Đóng (yêu cầu đã kết thúc). */
   | "failedFinal"
   /** Đóng (kết thúc đơn, trả ghế). */
   | "closed"
@@ -97,6 +97,10 @@ export const getSmartPosPaymentType = (
 ): VnpaySposPaymentType | null =>
   status?.bill?.paymentType ?? status?.request?.paymentType ?? fallback ?? null;
 
+/**
+ * VNPay đã nhận yêu cầu (`merchantorder` thành công) và đẩy xuống máy: chỉ nói vậy, không khẳng định máy đã hiện
+ * (VNPay không xác nhận điều đó). Không phải đã thanh toán.
+ */
 const waitingPayment = (
   paymentType: VnpaySposPaymentType | null,
   terminal: string,
@@ -107,17 +111,22 @@ const waitingPayment = (
     return {
       icon: "qr",
       title: "Mời khách quét mã QR trên máy SmartPOS",
-      description: `Mã QR hiện trên màn hình ${terminal}, không hiện trên máy tính.${expiry}`,
+      description: `VNPay đã nhận yêu cầu và gửi mã QR tới ${terminal} (không hiện trên máy tính).${expiry}`,
       device: "payQr"
     };
   }
   return {
     icon: "card",
     title: "Mời khách thanh toán thẻ trên máy SmartPOS",
-    description: `Khách chạm, quẹt hoặc cắm thẻ vào ${terminal}.${expiry}`,
+    description: `VNPay đã nhận yêu cầu và gửi tới ${terminal}: khách chạm, quẹt hoặc cắm thẻ.${expiry}`,
     device: "pay"
   };
 };
+
+/** UNKNOWN vì `merchantorder` không có phản hồi rõ (timeout, lỗi hệ thống VNPay), khác với hết hạn chưa có IPN. */
+const isInitUnknown = (status: VnpaySposOrderPaymentStatus) =>
+  status.bill?.failureSource === "PROVIDER_INIT" ||
+  !!status.bill?.failureCode?.startsWith("MERCHANTORDER_");
 
 const waitingDevice = (paymentType: VnpaySposPaymentType | null): SmartPosDeviceScreen =>
   paymentType === "VNPAY_QRCODE" ? "payQr" : "pay";
@@ -146,8 +155,10 @@ export const getSmartPosStatusContent = ({
       tag: "Đang gửi yêu cầu",
       icon: "loader",
       spin: true,
-      title: isStarting ? "Đang gửi yêu cầu sang máy SmartPOS" : "Đang tải trạng thái giao dịch",
-      description: `Gửi tới ${terminal}. Không thu tiền bằng hình thức khác.`,
+      title: isStarting
+        ? "Đang gửi yêu cầu thanh toán sang VNPay"
+        : "Đang tải trạng thái giao dịch",
+      description: `Cho ${terminal}. Không thu tiền bằng hình thức khác.`,
       device: "connecting",
       actions: "waiting"
     };
@@ -186,11 +197,11 @@ export const getSmartPosStatusContent = ({
       return {
         ...base,
         tone: "info",
-        tag: "Chờ máy nhận yêu cầu",
+        tag: "Đang gửi yêu cầu",
         icon: "loader",
         spin: true,
-        title: "Đang chờ máy SmartPOS nhận yêu cầu",
-        description: `Đã gửi tới ${terminal}. Kiểm tra máy đang bật và ở màn hình chờ.`,
+        title: "Đang gửi yêu cầu thanh toán sang VNPay",
+        description: `VNPay chưa xác nhận yêu cầu cho ${terminal}. Không thu tiền bằng hình thức khác.`,
         device: "connecting",
         actions: "waiting"
       };
@@ -210,7 +221,7 @@ export const getSmartPosStatusContent = ({
         tag: "Đang xử lý",
         icon: "loader",
         spin: true,
-        title: "Khách đang thanh toán trên máy",
+        title: "VNPay đang xử lý giao dịch",
         description: "Đang chờ VNPay xác nhận. Không thu tiền bằng hình thức khác.",
         device: "processing",
         actions: "waiting"
@@ -235,7 +246,7 @@ export const getSmartPosStatusContent = ({
         tag: "Chưa xác định",
         icon: "help",
         title: "Chưa xác định kết quả thanh toán",
-        description: "Đã quá thời gian chờ nhưng VNPay chưa trả kết quả. Đây không phải thất bại.",
+        description: `${isInitUnknown(status) ? "VNPay chưa phản hồi rõ khi khởi tạo giao dịch; yêu cầu có thể đã được tạo." : "Đã quá thời gian chờ nhưng VNPay chưa trả kết quả."} Đây không phải thất bại.`,
         device: "unknown",
         actions: "unknown",
         steps: [
@@ -276,7 +287,7 @@ export const getSmartPosStatusContent = ({
         tag: "Thất bại",
         icon: "x",
         title: "Thanh toán không thành công",
-        description: status.bill?.failureReason ?? "Giao dịch không thành công trên máy SmartPOS.",
+        description: status.bill?.failureReason ?? "VNPay báo giao dịch không thành công.",
         failureCode: status.bill?.failureCode ?? null,
         device: "failed",
         actions: view.canRetryOnDevice ? "failedActive" : "failedFinal",
@@ -290,7 +301,7 @@ export const getSmartPosStatusContent = ({
         icon: "ban",
         title: "Đã hủy yêu cầu thanh toán",
         description: view.canRetryOnDevice
-          ? "Giao dịch trên máy đã bị hủy. Khách có thể thanh toán lại trên máy hoặc hủy yêu cầu."
+          ? "VNPay xác nhận giao dịch đã hủy. Bấm Thử lại để gửi yêu cầu mới sang máy, hoặc hủy yêu cầu."
           : "VNPay xác nhận không có giao dịch. Bấm Đóng để trả ghế, rồi bán lại hoặc chọn phương thức khác.",
         device: "idle",
         actions: view.canRetryOnDevice ? "failedActive" : "closed",
@@ -304,7 +315,7 @@ export const getSmartPosStatusContent = ({
         icon: "clock",
         title: "Yêu cầu thanh toán đã hết hạn",
         description: view.canRetryOnDevice
-          ? "Giao dịch trên máy đã hết hạn. Khách có thể thanh toán lại trên máy hoặc hủy yêu cầu."
+          ? "Yêu cầu trên máy đã hết hạn, chưa thu tiền. Bấm Thử lại để gửi yêu cầu mới, hoặc hủy yêu cầu."
           : "Khách chưa thanh toán trong thời gian cho phép; VNPay xác nhận không có giao dịch. Bấm Đóng để trả ghế.",
         device: "idle",
         actions: view.canRetryOnDevice ? "failedActive" : "closed",
@@ -341,7 +352,8 @@ export const getSmartPosStatusContent = ({
 /** Lý do radio SmartPOS bị khóa (tooltip), theo `unavailableReason` của `pos-config`. */
 export const getSmartPosUnavailableMessage = (
   reason: VnpaySposClientUnavailableReason | null | undefined,
-  terminalCode?: string | null
+  terminalCode?: string | null,
+  posShortName?: string | null
 ) => {
   switch (reason) {
     case "FEATURE_DISABLED":
@@ -349,9 +361,9 @@ export const getSmartPosUnavailableMessage = (
     case "PROVIDER_NOT_CONFIGURED":
       return "Rạp chưa cấu hình kết nối VNPay SmartPOS. Liên hệ quản trị.";
     case "POS_NOT_MAPPED":
-      return "Quầy này chưa được gán máy SmartPOS. Kiểm tra mã máy POS trong Cài đặt › Cấu hình máy POS.";
+      return `Máy bán vé ${posShortName?.trim() || "này"} chưa được gán máy SmartPOS. Báo quản trị viên gán ở Hệ thống › Quản lý SmartPOS.`;
     case "TERMINAL_DISABLED":
-      return `Liên kết SmartPOS${terminalCode ? ` ${terminalCode}` : ""} đang tạm tắt.`;
+      return `Máy SmartPOS${terminalCode ? ` ${terminalCode}` : ""} đang tạm tắt. Báo quản trị viên bật lại ở Hệ thống › Quản lý SmartPOS.`;
     case "BACKEND_UNSUPPORTED":
     default:
       return "SmartPOS chưa được hỗ trợ";
@@ -372,10 +384,28 @@ export interface SmartPosSendErrorContent {
 
 export const getSmartPosSendErrorContent = (
   code: string | null | undefined,
-  { terminal, details }: { terminal: string; details?: unknown }
+  {
+    terminal,
+    details,
+    posShortName
+  }: { terminal: string; details?: unknown; posShortName?: string | null }
 ): SmartPosSendErrorContent => {
   const busyOrderId = (details as { orderId?: number } | null | undefined)?.orderId;
   switch (code) {
+    case "BILL_IN_PROGRESS":
+      return {
+        title: "Giao dịch SmartPOS trước chưa có kết quả",
+        description:
+          "Đơn còn một giao dịch VNPay có thể thu tiền. Không tạo giao dịch mới, không thu tiền bằng hình thức khác. Chờ kết quả hoặc gọi quản lý ca kiểm tra trên cổng VNPay.",
+        canResend: false
+      };
+    case "PAYMENT_TYPE_MISMATCH":
+      return {
+        title: "Đơn đang chờ thanh toán bằng hình thức khác",
+        description:
+          "Đơn đã được gửi sang máy với hình thức khác (QR/thẻ). Hủy yêu cầu đó trước khi đổi hình thức.",
+        canResend: false
+      };
     case "TERMINAL_BUSY":
       return {
         title: "Máy SmartPOS đang xử lý đơn khác",
@@ -405,7 +435,7 @@ export const getSmartPosSendErrorContent = (
     case "POS_NOT_MAPPED":
       return {
         title: "Quầy chưa được gán máy SmartPOS",
-        description: getSmartPosUnavailableMessage("POS_NOT_MAPPED"),
+        description: getSmartPosUnavailableMessage("POS_NOT_MAPPED", null, posShortName),
         canResend: false
       };
     case "SPOS_DISABLED":

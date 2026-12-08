@@ -59,9 +59,9 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
   {
     key: "smartpos_terminals",
     module: "Hệ thống",
-    label: "Quản lý SmartPOS (cấu hình = cấp khóa thiết bị)",
+    label: "Quản lý SmartPOS",
     route: "/smartpos-terminals",
-    actions: ["access", "list", "create", "update", "configure"]
+    actions: ["access", "list", "create", "update"]
   },
   {
     key: "settings_interface",
@@ -89,6 +89,15 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     label: "Danh sách thể loại phim",
     route: "/films-categories",
     actions: ["access", "list", "view", "create", "update", "delete"]
+  },
+  {
+    key: "festivals",
+    module: "Quản lý danh sách",
+    label: "Quản lý Liên hoan phim",
+    route: "/festivals",
+    description:
+      "Liên hoan phim trên trang /festivals của website. Duyệt = công khai/ẩn; Cấu hình = thêm, bỏ, ẩn, sắp xếp phim",
+    actions: ["access", "list", "view", "create", "update", "delete", "approve", "configure"]
   },
   {
     key: "invoices",

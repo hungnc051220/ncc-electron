@@ -1,11 +1,12 @@
 import { usePermissionStore } from "@renderer/store/permission.store";
+import { useSettingPosStore } from "@renderer/store/settingPos.store";
 import { server } from "@renderer/test/msw/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App, ConfigProvider } from "antd";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import SmartPosTerminalsPage from "./SmartPosTerminalsPage";
 import { filterTerminals } from "./smartPosTerminals.utils";
 
@@ -20,16 +21,14 @@ const terminal = (patch: Record<string, unknown> = {}) => ({
   isActive: true,
   createdAt: "2026-12-01T00:00:00.000Z",
   updatedAt: null,
-  deviceKeyIssuedAt: "2026-12-03T03:20:00.000Z",
   ...patch
 });
 const debugTerminal = terminal({
   terminalCode: "SPOS-DEBUG-01",
   terminalName: "SmartPOS debug",
-  posShortName: null,
-  deviceKeyIssuedAt: null
+  posShortName: null
 });
-const FULL = { access: true, list: true, create: true, update: true, configure: true };
+const FULL = { access: true, list: true, create: true, update: true };
 
 const renderPage = (actions: Record<string, boolean> = FULL) => {
   usePermissionStore.setState({ assignments: [{ permissionKey: "smartpos_terminals", actions }] });
@@ -50,22 +49,96 @@ const renderPage = (actions: Record<string, boolean> = FULL) => {
 const serveList = (rows: Record<string, unknown>[]) =>
   server.use(http.get(`${SPOS}/terminals`, () => HttpResponse.json(rows)));
 
+const siteConfig = (patch: Record<string, unknown> = {}) => ({
+  featureEnabled: true,
+  providerReady: true,
+  available: false,
+  posShortName: "SPOSQA",
+  terminal: null,
+  unavailableReason: "POS_NOT_MAPPED",
+  pollIntervalSeconds: 3,
+  serverTime: "2026-12-04T08:00:00.000Z",
+  ...patch
+});
+const servePosConfig = (config: Record<string, unknown>) =>
+  server.use(http.get(`${SPOS}/pos-config`, () => HttpResponse.json(config)));
+
 const openActions = async (code: string) => {
   fireEvent.click(await screen.findByLabelText(`Thao tác ${code}`));
 };
 
 describe("SmartPosTerminalsPage", () => {
-  it("lists terminals with full VNPay codes, one cell per line, and the device key state", async () => {
+  beforeEach(() => {
+    useSettingPosStore.setState({ posName: "Quầy QA", posShortName: "SPOSQA" });
+    servePosConfig(siteConfig());
+  });
+
+  it("warns at the top when the whole cinema cannot pay by SmartPOS, silent when ready", async () => {
+    serveList([terminal()]);
+    servePosConfig(
+      siteConfig({ providerReady: false, unavailableReason: "PROVIDER_NOT_CONFIGURED" })
+    );
+    const { unmount } = renderPage();
+    expect(await screen.findByText("Chưa cấu hình kết nối VNPay")).toBeTruthy();
+    unmount();
+
+    servePosConfig(siteConfig({ featureEnabled: false, unavailableReason: "FEATURE_DISABLED" }));
+    const second = renderPage();
+    expect(await screen.findByText("Thanh toán VNPay SmartPOS đang tắt")).toBeTruthy();
+    second.unmount();
+
+    servePosConfig(siteConfig());
+    renderPage();
+    expect(await screen.findByText("SPOS-Q3")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId("smartpos-site-warning")).toBeNull());
+  });
+
+  it("offers the counter code of this computer in the edit drawer (one click, then saved)", async () => {
+    serveList([debugTerminal]);
+    let body: Record<string, unknown> = {};
+    server.use(
+      http.put(`${SPOS}/terminals/:code`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...debugTerminal, posShortName: "SPOSQA" });
+      })
+    );
+    renderPage();
+    await openActions("SPOS-DEBUG-01");
+    fireEvent.click(await screen.findByText("Sửa"));
+    expect(
+      await screen.findByText(/Nhập đúng Mã máy POS trong Cài đặt của máy bán vé/)
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Dùng mã của máy này: SPOSQA" }));
+    expect((screen.getByLabelText("Máy bán vé (Mã máy POS)") as HTMLInputElement).value).toBe(
+      "SPOSQA"
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: /Dùng mã của máy này/ })).toBeNull()
+    );
+    fireEvent.click(screen.getByText("Lưu"));
+    await waitFor(() => expect(body.posShortName).toBe("SPOSQA"));
+  }, 15_000);
+
+  it("lists terminals with full VNPay codes, one cell per line", async () => {
     serveList([terminal(), debugTerminal]);
     renderPage();
     expect(await screen.findByText("SPOS-DEBUG-01")).toBeTruthy();
-    expect(screen.getByText("Chưa cấp")).toBeTruthy();
-    expect(screen.getByText("Đã cấp")).toBeTruthy();
     expect(screen.getAllByText("NCC0145")).toHaveLength(2);
     expect(screen.getAllByText("SQ0003")).toHaveLength(2);
     const merchantHeader = screen.getAllByText("Merchant Code")[0].closest("th");
     expect(merchantHeader?.className).toContain("whitespace-nowrap");
     expect(screen.getAllByText("QR VNPay")).toHaveLength(2);
+  });
+
+  it("has no device key column, filter or action any more (Server-to-Server: no NCC app on the SmartPOS)", async () => {
+    serveList([terminal(), debugTerminal]);
+    renderPage();
+    expect(await screen.findByText("SPOS-Q3")).toBeTruthy();
+    expect(screen.queryByText("Khóa thiết bị")).toBeNull();
+    expect(screen.queryByText("Chưa cấp khóa")).toBeNull();
+    await openActions("SPOS-Q3");
+    expect(await screen.findByText("Sửa")).toBeTruthy();
+    expect(screen.queryByText(/Cấp (lại )?khóa/)).toBeNull();
   });
 
   it("explains a 403 from the backend (not in the Administrator group)", async () => {
@@ -74,7 +147,7 @@ describe("SmartPosTerminalsPage", () => {
     expect(await screen.findByText(/không có quyền quản lý SmartPOS/)).toBeTruthy();
   });
 
-  it("hides create, edit and key actions without the matching permissions", async () => {
+  it("hides create and edit actions without the matching permissions", async () => {
     serveList([terminal()]);
     renderPage({ access: true, list: true });
     expect(await screen.findByText("SPOS-Q3")).toBeTruthy();
@@ -82,7 +155,7 @@ describe("SmartPosTerminalsPage", () => {
     expect(screen.queryByLabelText("Thao tác SPOS-Q3")).toBeNull();
   });
 
-  it("creates a terminal with trimmed values and a null counter, then offers a device key", async () => {
+  it("creates a terminal with trimmed values and a null counter, without any follow-up step", async () => {
     serveList([]);
     let body: Record<string, unknown> | null = null;
     let path = "";
@@ -115,7 +188,7 @@ describe("SmartPosTerminalsPage", () => {
       supportedPaymentTypes: ["VNPAY_QRCODE", "VNPAY_SPOS_CARD"],
       isActive: true
     });
-    expect((await screen.findAllByText("Cấp khóa thiết bị ngay?")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Cấp khóa thiết bị ngay?")).toBeNull();
   });
 
   it("asks before overwriting an existing code from the create drawer", async () => {
@@ -143,105 +216,6 @@ describe("SmartPosTerminalsPage", () => {
     fireEvent.click(await screen.findByText("Lưu"));
     expect(await screen.findByText(/Máy bán vé này đã gắn với một SmartPOS khác/)).toBeTruthy();
   });
-
-  it("issues a first device key without retyping the code and shows it once", async () => {
-    serveList([debugTerminal]);
-    let issued = 0;
-    server.use(
-      http.post(`${SPOS}/terminals/:code/device-key`, () => {
-        issued += 1;
-        return HttpResponse.json({
-          terminalCode: "SPOS-DEBUG-01",
-          deviceKey: "q0Yx5mJ8tH3vKp2sLr9WbN7cF4dG6zA1eU8iO2wQyTo",
-          issuedAt: "2026-12-03T05:00:00.000Z"
-        });
-      })
-    );
-    renderPage();
-    await openActions("SPOS-DEBUG-01");
-    fireEvent.click(await screen.findByText("Cấp khóa thiết bị"));
-    fireEvent.click(await screen.findByRole("button", { name: /Cấp khóa/ }));
-    const keyInput = (await screen.findByLabelText("Khóa thiết bị")) as HTMLInputElement;
-    expect(keyInput.value).toBe("q0Yx5mJ8tH3vKp2sLr9WbN7cF4dG6zA1eU8iO2wQyTo");
-    expect(issued).toBe(1);
-    fireEvent.click(screen.getByText("Tôi đã lưu khóa — Đóng"));
-    await waitFor(() => expect(screen.queryByLabelText("Khóa thiết bị")).toBeNull());
-  });
-
-  it("requires the terminal code to be retyped before a reissue", async () => {
-    serveList([terminal()]);
-    renderPage();
-    await openActions("SPOS-Q3");
-    fireEvent.click(await screen.findByText("Cấp lại khóa"));
-    const dialog = await screen.findByRole("dialog");
-    const confirm = within(dialog).getByRole("button", {
-      name: /Cấp lại khóa/
-    }) as HTMLButtonElement;
-    expect(confirm.disabled).toBe(true);
-    fireEvent.change(within(dialog).getByLabelText("Xác nhận mã máy"), {
-      target: { value: "SPOS-Q3" }
-    });
-    expect(confirm.disabled).toBe(false);
-  });
-
-  it("does not show a key when the issue outcome is unknown (server error)", async () => {
-    serveList([debugTerminal]);
-    server.use(
-      http.post(`${SPOS}/terminals/:code/device-key`, () => HttpResponse.json({}, { status: 500 }))
-    );
-    renderPage();
-    await openActions("SPOS-DEBUG-01");
-    fireEvent.click(await screen.findByText("Cấp khóa thiết bị"));
-    fireEvent.click(await screen.findByRole("button", { name: /Cấp khóa/ }));
-    expect(await screen.findByText(/Không rõ khóa mới đã được cấp hay chưa/)).toBeTruthy();
-    expect(screen.queryByLabelText("Khóa thiết bị")).toBeNull();
-  });
-
-  it("keeps the reissue dialog open until the one-time device key is displayed", async () => {
-    serveList([terminal()]);
-    let finishRequest!: () => void;
-    const pending = new Promise<void>((resolve) => {
-      finishRequest = resolve;
-    });
-    let requests = 0;
-    server.use(
-      http.post(`${SPOS}/terminals/:code/device-key`, async () => {
-        requests += 1;
-        await pending;
-        return HttpResponse.json({
-          terminalCode: "SPOS-Q3",
-          deviceKey: "test-device-key",
-          issuedAt: "2026-12-03T05:00:00.000Z"
-        });
-      })
-    );
-
-    renderPage();
-    await openActions("SPOS-Q3");
-    fireEvent.click(await screen.findByText("Cấp lại khóa"));
-    const dialog = await screen.findByRole("dialog");
-    const cancel = within(dialog).getByRole("button", { name: /^(cancel|hủy)$/i });
-    expect(cancel).toBeEnabled();
-    expect(within(dialog).getByRole("button", { name: /^(close|đóng)$/i })).toBeEnabled();
-    fireEvent.change(within(dialog).getByLabelText("Xác nhận mã máy"), {
-      target: { value: "SPOS-Q3" }
-    });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cấp lại khóa" }));
-
-    try {
-      await waitFor(() => expect(requests).toBe(1));
-      expect(cancel).toBeDisabled();
-      fireEvent.keyDown(dialog, { key: "Escape", code: "Escape", keyCode: 27 });
-      expect(screen.getByRole("dialog")).toBe(dialog);
-      expect(within(dialog).queryByRole("button", { name: /^(close|đóng)$/i })).toBeNull();
-    } finally {
-      finishRequest();
-    }
-
-    expect(await screen.findByLabelText("Khóa thiết bị")).toHaveValue("test-device-key");
-    fireEvent.click(screen.getByText("Tôi đã lưu khóa — Đóng"));
-    await waitFor(() => expect(screen.queryByLabelText("Khóa thiết bị")).toBeNull());
-  });
 });
 
 describe("filterTerminals", () => {
@@ -253,7 +227,6 @@ describe("filterTerminals", () => {
 
   it("filters by group and searches code, name and counter", () => {
     expect(filterTerminals(rows, "unassigned", "")).toHaveLength(1);
-    expect(filterTerminals(rows, "noKey", "")).toHaveLength(1);
     expect(filterTerminals(rows, "inactive", "")).toHaveLength(1);
     expect(filterTerminals(rows, "all", "m3")).toHaveLength(2);
     expect(filterTerminals(rows, "all", "debug")).toHaveLength(1);

@@ -444,7 +444,7 @@ describe("Actions · VNPay SmartPOS", { timeout: 20_000 }, () => {
       posShortName: "M3",
       paymentType: "VNPAY_QRCODE"
     });
-    expect(within(dialog).getByText("Đang chờ máy SmartPOS nhận yêu cầu")).toBeInTheDocument();
+    expect(within(dialog).getByText("Đang gửi yêu cầu thanh toán sang VNPay")).toBeInTheDocument();
     expect(window.api.sendQrOpen).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "smartpos", orderId: ORDER_ID, paymentType: "VNPAY_QRCODE" })
     );
@@ -548,6 +548,34 @@ describe("Actions · VNPay SmartPOS", { timeout: 20_000 }, () => {
     expect(window.api.printTickets).not.toHaveBeenCalled();
   });
 
+  it("thử lại khi giao dịch VNPay trước chưa xác định (409 BILL_IN_PROGRESS): giữ màn chờ, không trả ghế, không thu cách khác", async () => {
+    backend.status = buildStatus("FAILED");
+    renderActions();
+    await startPayment();
+    const dialog = await paymentDialog();
+    expect(await within(dialog).findByText("Thanh toán không thành công")).toBeInTheDocument();
+
+    // Trong lúc đó backend biết bill trước có thể còn thu tiền: từ chối tạo giao dịch VNPay mới.
+    backend.createError = {
+      status: 409,
+      code: "BILL_IN_PROGRESS",
+      details: { billStatus: "UNKNOWN" }
+    };
+    backend.status = buildStatus("UNKNOWN");
+    fireEvent.click(within(dialog).getByRole("button", { name: /Thử lại trên SmartPOS/ }));
+    await waitFor(() => expect(backend.createCalls).toHaveLength(2));
+    await waitFor(() =>
+      expect(mocks.message.warning).toHaveBeenCalledWith(
+        "Giao dịch SmartPOS trước chưa có kết quả: không tạo giao dịch mới."
+      )
+    );
+    expect(await within(dialog).findByText("Chưa xác định kết quả thanh toán")).toBeInTheDocument();
+    expect(queryModal("Chưa gửi được yêu cầu sang SmartPOS")).toBeNull();
+    expect(mocks.updateOrderMutateAsync).not.toHaveBeenCalled();
+    expect(mocks.createOrderMutate).toHaveBeenCalledTimes(1);
+    expect(window.api.printTickets).not.toHaveBeenCalled();
+  });
+
   it("đã hủy / hết hạn (yêu cầu kết thúc): chỉ có Đóng, Đóng kết thúc đơn", async () => {
     backend.status = buildStatus("EXPIRED", { requestStatus: "EXPIRED" });
     renderActions();
@@ -565,7 +593,7 @@ describe("Actions · VNPay SmartPOS", { timeout: 20_000 }, () => {
     renderActions();
     await startPayment();
     const dialog = await paymentDialog();
-    await within(dialog).findByText("Khách đang thanh toán trên máy");
+    await within(dialog).findByText("VNPay đang xử lý giao dịch");
     fireEvent.click(within(dialog).getByRole("button", { name: /Hủy yêu cầu/ }));
     expect(mocks.modalConfirm).toHaveBeenCalledTimes(1);
     expect(backend.cancelCalls).toBe(0);

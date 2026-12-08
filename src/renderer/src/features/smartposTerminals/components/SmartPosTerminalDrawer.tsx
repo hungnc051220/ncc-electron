@@ -1,5 +1,6 @@
 import { vnpaySposApi } from "@renderer/api/vnpaySpos.api";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
+import { useSettingPosStore } from "@renderer/store/settingPos.store";
 import type { VnpaySposPaymentType, VnpaySposTerminal } from "@shared/types";
 import { Button, Checkbox, Drawer, Form, Input, Switch } from "antd";
 import { useState } from "react";
@@ -54,6 +55,9 @@ const SmartPosTerminalDrawer = ({
   const [form] = Form.useForm<FormValues>();
   const [saving, setSaving] = useState(false);
   const isNew = !terminal;
+  /** Mã máy POS của máy tính đang dùng: quản trị viên đứng tại quầy gán nhanh không gõ tay. */
+  const currentPosShortName = useSettingPosStore((state) => state.posShortName)?.trim() || "";
+  const formPosShortName = Form.useWatch("posShortName", form);
 
   const save = async (values: FormValues) => {
     setSaving(true);
@@ -183,7 +187,24 @@ const SmartPosTerminalDrawer = ({
           name="posShortName"
           normalize={trimCode}
           label="Máy bán vé (Mã máy POS)"
-          extra="Mã máy POS đặt trong Cài đặt của máy bán vé. Để trống nếu chưa gắn. Mỗi máy bán vé gắn tối đa một SmartPOS."
+          extra={
+            <>
+              Nhập đúng Mã máy POS trong Cài đặt của máy bán vé (ví dụ SPOSQA). Để trống nếu chưa
+              gắn. Mỗi máy bán vé gắn tối đa một SmartPOS.
+              {currentPosShortName && formPosShortName !== currentPosShortName && (
+                <div>
+                  <Button
+                    type="link"
+                    size="small"
+                    className="h-auto! p-0!"
+                    onClick={() => form.setFieldValue("posShortName", currentPosShortName)}
+                  >
+                    Dùng mã của máy này: {currentPosShortName}
+                  </Button>
+                </div>
+              )}
+            </>
+          }
           rules={[{ pattern: POS_SHORT_NAME_PATTERN, message: "Mã máy POS không hợp lệ" }]}
         >
           <Input placeholder="M3" allowClear autoComplete="off" />

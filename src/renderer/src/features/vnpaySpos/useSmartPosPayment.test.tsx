@@ -78,7 +78,7 @@ describe("useSmartPosPayment", () => {
     const { result } = renderHook(() => useSmartPosPayment({ planScreenId: 22, onPaid }), {
       wrapper
     });
-    await result.current.start(ORDER_ID, "M3");
+    await result.current.start(ORDER_ID, "M3", "VNPAY_QRCODE");
     result.current.refresh();
 
     await waitFor(() => expect(result.current.paymentState).toBe("PAID"));

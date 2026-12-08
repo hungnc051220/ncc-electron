@@ -1,4 +1,5 @@
 import { getVnpaySposErrorInfo } from "@renderer/api/vnpaySpos.api";
+import { isSmartPosExistingTransactionCode } from "./smartPosPaymentTracker";
 import { ordersApi } from "@renderer/api/orders.api";
 import { ordersKeys } from "@renderer/hooks/orders/keys";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
@@ -115,9 +116,10 @@ interface SendError {
 }
 
 /**
- * Luồng SmartPOS trên màn bán vé: In vé → chọn QR/thẻ → tạo đơn → gửi yêu cầu sang máy của quầy → màn
- * chờ theo dõi (socket + polling qua `useSmartPosPayment`) → chỉ khi backend xác nhận PAID mới báo thành
- * công và in vé (một lần). Không đi qua `create-qr` của VietQR/VNPayQR.
+ * Luồng SmartPOS (Server-to-Server) trên màn bán vé: In vé → chọn QR/thẻ → tạo đơn → backend gọi VNPay
+ * `merchantorder`, VNPay đẩy yêu cầu xuống máy của quầy → màn chờ theo dõi (socket + polling qua
+ * `useSmartPosPayment`) → chỉ khi backend xác nhận PAID (IPN VNPay) mới báo thành công và in vé (một lần).
+ * Không đi qua `create-qr` của VietQR/VNPayQR. Hết giờ chờ không bao giờ tự trả ghế.
  */
 export function useSmartPosCheckout<TParams>(options: UseSmartPosCheckoutOptions<TParams>) {
   const { message, modal } = useAntdApp();
@@ -294,14 +296,24 @@ export function useSmartPosCheckout<TParams>(options: UseSmartPosCheckoutOptions
   }, [closeCustomerDisplay, tracker]);
   finishRef.current = finish;
 
-  /** Gửi (lại) yêu cầu cho đơn; lỗi nghiệp vụ → hộp "Chưa gửi được", lỗi mạng → vẫn theo dõi. */
+  /**
+   * Gửi (lại) yêu cầu cho đơn; lỗi nghiệp vụ → hộp "Chưa gửi được", lỗi mạng → vẫn theo dõi. Đơn còn giao
+   * dịch trước có thể thu tiền / đã thu (`BILL_IN_PROGRESS`…): mở lại màn chờ của giao dịch đó, không tạo mới.
+   */
   const sendRequest = useCallback(
     async (orderId: number, type: VnpaySposPaymentType | null) => {
       if (!posShortName) return false;
-      const result = await tracker.start(orderId, posShortName, type ?? undefined);
-      if (result.ok || result.retryable) {
+      if (!type) {
+        message.error("Chưa xác định hình thức QR/thẻ của đơn. Đóng màn chờ và chọn lại.");
+        return false;
+      }
+      const result = await tracker.start(orderId, posShortName, type);
+      if (result.ok || result.retryable || isSmartPosExistingTransactionCode(result.code)) {
         setSendError(null);
         setDialogOpen(true);
+        if (!result.ok && result.code === "BILL_IN_PROGRESS") {
+          message.warning("Giao dịch SmartPOS trước chưa có kết quả: không tạo giao dịch mới.");
+        }
         return true;
       }
       closeCustomerDisplay();
@@ -312,12 +324,13 @@ export function useSmartPosCheckout<TParams>(options: UseSmartPosCheckoutOptions
         paymentType: type,
         content: getSmartPosSendErrorContent(result.code, {
           terminal: terminal ? `${terminal.code} · ${terminal.name}` : "máy SmartPOS",
-          details: info.details
+          details: info.details,
+          posShortName
         })
       });
       return false;
     },
-    [closeCustomerDisplay, posShortName, terminal, tracker]
+    [closeCustomerDisplay, message, posShortName, terminal, tracker]
   );
 
   const onSend = async (type: VnpaySposPaymentType) => {
@@ -368,7 +381,7 @@ export function useSmartPosCheckout<TParams>(options: UseSmartPosCheckoutOptions
               Nếu khách <b>đã thanh toán xong</b> trên máy, tiền vẫn có thể về và đơn sẽ được xác
               nhận.
             </li>
-            <li className="my-0.5">Hệ thống sẽ chờ VNPay xác nhận hủy trước khi trả ghế.</li>
+            <li className="my-0.5">Hệ thống chờ VNPay xác nhận hủy giao dịch trước khi trả ghế.</li>
           </ul>
         </>
       ),
@@ -472,7 +485,11 @@ export function useSmartPosCheckout<TParams>(options: UseSmartPosCheckoutOptions
         ? "Đang kiểm tra SmartPOS của quầy…"
         : config.isError
           ? "Không kiểm tra được SmartPOS của quầy. Thử lại sau."
-          : getSmartPosUnavailableMessage(config.data?.unavailableReason, terminal?.code);
+          : getSmartPosUnavailableMessage(
+              config.data?.unavailableReason,
+              terminal?.code,
+              posShortName
+            );
 
   /** Đơn SmartPOS còn theo dõi nền (đã đóng màn chờ UNKNOWN): bấm SmartPOS / In vé để mở lại. */
   const backgroundOrderId = active && !dialogOpen && !sendError ? active.orderId : null;
