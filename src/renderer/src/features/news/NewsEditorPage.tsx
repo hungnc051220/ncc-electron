@@ -1,5 +1,3 @@
-import AppBreadcrumb from "@renderer/components/AppBreadcrumb";
-import PageHeader from "@renderer/components/PageHeader";
 import { newsApi } from "@renderer/api/news.api";
 import { useNewsCategories, useNewsDetail, useNewsOptions } from "@renderer/hooks/news/useNews";
 import {
@@ -14,11 +12,9 @@ import type { NewsCategory, NewsDetail, NewsOptions, NewsTab } from "@shared/typ
 import {
   Button,
   Checkbox,
-  Collapse,
   DatePicker,
   Form,
   Input,
-  InputNumber,
   Result,
   Select,
   Skeleton,
@@ -26,13 +22,15 @@ import {
   Tag,
   Tooltip
 } from "antd";
-import { Eye, PanelRightClose, PanelRightOpen, Send } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import dayjs from "dayjs";
+import { ArrowLeft, Eye, PanelRightClose, PanelRightOpen, Send } from "lucide-react";
+import type { ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBlocker, useNavigate, useSearchParams } from "react-router";
 import NewsContentEditor from "./components/NewsContentEditor";
 import { NewsCoverField, NewsGalleryField } from "./components/NewsImageFields";
 import NewsPreviewModal from "./components/NewsPreviewModal";
-import { newsBreadcrumb, useNewsIdParam, useReturnTo } from "./NewsDetailPage";
+import { useNewsIdParam, useReturnTo } from "./news.routes";
 import {
   checkNewsPayloadSize,
   classifyNewsError,
@@ -44,47 +42,24 @@ import {
   toCreateNewsDto,
   toFormValues,
   toUpdateNewsDto,
-  WEBSITE_STATUS_COLOR,
-  WEBSITE_STATUS_HINT,
-  WEBSITE_STATUS_LABEL,
   type NewsFormField,
   type NewsFormValues,
   type NewsImageState,
   type NewsPermissions
 } from "./news.utils";
 
-const EMPTY_VALUES: NewsFormValues = {
+/** Bài mới: thời gian hiển thị mặc định là lúc mở form. */
+const emptyValues = (): NewsFormValues => ({
   title: "",
   short: "",
-  orderNo: 0,
-  startDate: null,
-  endDate: null,
-  allowComments: false,
+  startDate: dayjs().second(0),
   isHot: false,
-  isFocus: false,
-  metaTitle: "",
-  metaKeywords: "",
-  metaDescription: "",
   // Mặc định Ẩn: bài mới chỉ hiện khi người có quyền Duyệt bật Công khai.
   published: false
-};
+});
 
-type PanelKey = "publish" | "classify" | "cover" | "gallery" | "seo";
-const DEFAULT_PANELS: PanelKey[] = ["publish", "classify", "cover", "gallery"];
-/** Trường nằm trong mục nào của cột cấu hình (mở mục khi trường đó lỗi). */
-const FIELD_PANEL: Partial<Record<keyof NewsFormValues | "zoneId", PanelKey>> = {
-  published: "publish",
-  startDate: "publish",
-  endDate: "publish",
-  orderNo: "publish",
-  zoneId: "classify",
-  isHot: "classify",
-  isFocus: "classify",
-  allowComments: "classify",
-  metaTitle: "seo",
-  metaKeywords: "seo",
-  metaDescription: "seo"
-};
+/** Trường nằm ở cột cấu hình bên phải (mở cột khi trường đó lỗi). */
+const SIDEBAR_FIELDS = new Set(["published", "startDate", "zoneId", "isHot"]);
 const SIDEBAR_STORAGE_KEY = "news-editor-sidebar";
 
 const readSidebarOpen = () => {
@@ -106,8 +81,55 @@ interface EditorFormProps {
   onReload: () => void;
 }
 
-const SidebarHint = ({ children }: { children: ReactNode }) => (
-  <p className="-mt-2 mb-3 text-xs leading-snug text-(--ant-color-text-tertiary)">{children}</p>
+const HEADER_CLASS =
+  "flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-(--ant-color-border-secondary) px-4 py-3";
+
+/**
+ * Đầu trang thêm/sửa (mẫu "quay lại + tiêu đề", không breadcrumb): nút ← về danh sách (giữ tab/bộ lọc, vẫn hỏi khi
+ * chưa lưu), H1 "Thêm/Sửa bài viết", tag mã bài, rồi trạng thái lưu. Tên bài không lặp lại: đã có ô tiêu đề lớn.
+ */
+const EditorHeading = ({
+  returnTo,
+  articleId,
+  children
+}: {
+  returnTo: string;
+  articleId: number | null;
+  children?: ReactNode;
+}) => {
+  const navigate = useNavigate();
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-3">
+      <Tooltip title="Quay lại danh sách bài viết">
+        <Button
+          aria-label="Quay lại danh sách bài viết"
+          icon={<ArrowLeft size={16} />}
+          onClick={() => navigate(returnTo)}
+        />
+      </Tooltip>
+      <h1 className="m-0 text-xl leading-7 font-semibold whitespace-nowrap">
+        {articleId === null ? "Thêm bài viết" : "Sửa bài viết"}
+      </h1>
+      {articleId !== null && <Tag className="m-0!">#{articleId}</Tag>}
+      {children}
+    </div>
+  );
+};
+
+const SaveStatus = ({ tone, children }: { tone: "muted" | "warning"; children: ReactNode }) => (
+  <span
+    className={`inline-flex items-center gap-1.5 text-xs whitespace-nowrap ${
+      tone === "warning" ? "text-(--ant-color-warning-text)" : "text-(--ant-color-text-tertiary)"
+    }`}
+  >
+    <span
+      aria-hidden
+      className={`size-1.5 rounded-full ${
+        tone === "warning" ? "bg-(--ant-color-warning)" : "bg-(--ant-color-text-quaternary)"
+      }`}
+    />
+    {children}
+  </span>
 );
 
 const NewsEditorForm = ({
@@ -139,7 +161,6 @@ const NewsEditorForm = ({
   const [saving, setSaving] = useState(false);
   const [pendingUploads, setPendingUploads] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen);
-  const [panels, setPanels] = useState<PanelKey[]>(DEFAULT_PANELS);
   const [previewOpen, setPreviewOpen] = useState(false);
   const leavingRef = useRef(false);
   const zoneId = Form.useWatch("zoneId", form) ?? initial?.zoneId ?? defaultZoneId;
@@ -190,18 +211,15 @@ const NewsEditorForm = ({
   const markDirty = () => setDirty(true);
   const canEdit = isCreate ? permissions.canCreate : permissions.canUpdate;
   const canPublish = permissions.canApprove;
-  const pageTitle = isCreate ? "Thêm bài viết" : `Sửa bài viết #${initial.id}`;
 
-  const leave = (path: string) => {
+  /** Lưu xong về danh sách (giữ tab/bộ lọc). */
+  const leave = () => {
     leavingRef.current = true;
-    navigate(path, { replace: isCreate, state: { returnTo } });
+    navigate(returnTo, { replace: isCreate });
   };
 
   const revealField = (field: string) => {
-    const panel = FIELD_PANEL[field as keyof typeof FIELD_PANEL];
-    if (!panel) return;
-    setSidebarOpen(true);
-    setPanels((prev) => (prev.includes(panel) ? prev : [...prev, panel]));
+    if (SIDEBAR_FIELDS.has(field)) setSidebarOpen(true);
   };
 
   const showSaveError = (error: unknown) => {
@@ -222,7 +240,7 @@ const NewsEditorForm = ({
     }
     if (classified.kind === "invalid" && classified.field) {
       const field = classified.field as NewsFormField;
-      if (field in EMPTY_VALUES || field === "zoneId") {
+      if (field === "title" || field === "short" || field === "startDate" || field === "zoneId") {
         form.setFields([{ name: field as keyof NewsFormValues, errors: [classified.message] }]);
         revealField(field);
       }
@@ -281,14 +299,12 @@ const NewsEditorForm = ({
           message.error(sizeError);
           return;
         }
-        const created = await createNews.mutateAsync(
-          canPublish ? dto : { ...dto, published: false }
-        );
+        await createNews.mutateAsync(canPublish ? dto : { ...dto, published: false });
         setDirty(false);
         message.success(
           dto.published && canPublish ? "Đã thêm và công khai bài viết" : "Đã thêm bài viết"
         );
-        leave(`/news/${created.id}`);
+        leave();
         return;
       }
       const dto = toUpdateNewsDto(initial, values, {
@@ -314,7 +330,7 @@ const NewsEditorForm = ({
       }
       setDirty(false);
       message.success("Đã lưu bài viết");
-      leave(`/news/${initial.id}`);
+      leave();
     } catch (error) {
       showSaveError(error);
     } finally {
@@ -322,8 +338,7 @@ const NewsEditorForm = ({
     }
   };
 
-  const cancel = () =>
-    navigate(isCreate ? returnTo : `/news/${initial.id}`, { state: { returnTo } });
+  const cancel = () => navigate(returnTo);
   const upload = (file: File) => uploadImage.mutateAsync(file);
   const uploadContentImage = useCallback(
     (file: File, onProgress: (percent: number) => void) =>
@@ -337,23 +352,30 @@ const NewsEditorForm = ({
   const showGallery = zoneId === options.galleryZoneId;
   const disabled = !canEdit || saving;
 
+  // Ảnh đại diện lên đầu; các mục luôn mở (không thu gọn).
   const sidebarItems = [
+    {
+      key: "cover",
+      label: "Ảnh đại diện",
+      children: (
+        <NewsCoverField
+          storedUrl={initial?.coverUrl ?? null}
+          value={images.coverImageUrl}
+          disabled={disabled}
+          imageMaxBytes={limits.imageMaxBytes}
+          uploadImage={upload}
+          onChange={(coverImageUrl) => {
+            setImages((prev) => ({ ...prev, coverImageUrl }));
+            markDirty();
+          }}
+        />
+      )
+    },
     {
       key: "publish",
       label: "Xuất bản",
-      forceRender: true,
       children: (
         <>
-          {!isCreate && (
-            <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-(--ant-color-text-secondary)">Trên website:</span>
-              <Tooltip title={WEBSITE_STATUS_HINT[initial.websiteStatus]}>
-                <Tag color={WEBSITE_STATUS_COLOR[initial.websiteStatus]} className="m-0!">
-                  {WEBSITE_STATUS_LABEL[initial.websiteStatus]}
-                </Tag>
-              </Tooltip>
-            </div>
-          )}
           <Tooltip
             title={canPublish ? undefined : "Cần quyền “Duyệt” để công khai/ẩn"}
             placement="topLeft"
@@ -368,33 +390,18 @@ const NewsEditorForm = ({
               <Switch disabled={!canPublish} checkedChildren="Hiện" unCheckedChildren="Ẩn" />
             </Form.Item>
           </Tooltip>
-          <Form.Item name="startDate" label="Bắt đầu hiển thị" className="mb-3!">
-            <DatePicker showTime className="w-full" format={DISPLAY_DATE_TIME_FORMAT} />
-          </Form.Item>
           <Form.Item
-            name="endDate"
-            label="Kết thúc hiển thị"
-            className="mb-3!"
-            dependencies={["startDate"]}
-            rules={[
-              ({ getFieldValue }) => ({
-                validator: (_, value) => {
-                  const start = getFieldValue("startDate");
-                  return value && start && value.isBefore(start)
-                    ? Promise.reject(new Error("Ngày kết thúc phải sau hoặc bằng ngày bắt đầu"))
-                    : Promise.resolve();
-                }
-              })
-            ]}
+            name="startDate"
+            label="Thời gian hiển thị"
+            className="mb-0!"
+            rules={[{ required: true, message: "Vui lòng chọn thời gian hiển thị" }]}
           >
-            <DatePicker showTime className="w-full" format={DISPLAY_DATE_TIME_FORMAT} />
-          </Form.Item>
-          <SidebarHint>
-            Danh sách Tin tức/Khuyến mãi/Liên hoan phim chỉ hiện bài đã Công khai, có đủ ngày bắt
-            đầu và kết thúc (giờ Việt Nam).
-          </SidebarHint>
-          <Form.Item name="orderNo" label="Thứ tự hiển thị" className="mb-0!">
-            <InputNumber className="w-full!" min={0} max={2147483647} precision={0} />
+            <DatePicker
+              showTime
+              className="w-full"
+              format={DISPLAY_DATE_TIME_FORMAT}
+              allowClear={false}
+            />
           </Form.Item>
         </>
       )
@@ -402,7 +409,6 @@ const NewsEditorForm = ({
     {
       key: "classify",
       label: "Phân loại",
-      forceRender: true,
       children: (
         <>
           <Form.Item
@@ -417,38 +423,10 @@ const NewsEditorForm = ({
               options={zoneOptions}
             />
           </Form.Item>
-          <div className="flex flex-col gap-1">
-            <Form.Item name="isHot" valuePropName="checked" noStyle>
-              <Checkbox>Tin nổi bật</Checkbox>
-            </Form.Item>
-            <Form.Item name="isFocus" valuePropName="checked" noStyle>
-              <Checkbox>Tiêu điểm</Checkbox>
-            </Form.Item>
-            <Form.Item name="allowComments" valuePropName="checked" noStyle>
-              <Checkbox>Cho bình luận</Checkbox>
-            </Form.Item>
-          </div>
+          <Form.Item name="isHot" valuePropName="checked" noStyle>
+            <Checkbox>Tin nổi bật</Checkbox>
+          </Form.Item>
         </>
-      )
-    },
-    {
-      key: "cover",
-      label: "Ảnh đại diện",
-      forceRender: true,
-      children: (
-        <NewsCoverField
-          storedUrl={initial?.coverUrl ?? null}
-          storedSource={initial?.coverSource ?? "NONE"}
-          value={images.coverImageUrl}
-          writeEnabled={options.coverImageWriteEnabled}
-          disabled={disabled}
-          imageMaxBytes={limits.imageMaxBytes}
-          uploadImage={upload}
-          onChange={(coverImageUrl) => {
-            setImages((prev) => ({ ...prev, coverImageUrl }));
-            markDirty();
-          }}
-        />
       )
     },
     ...(showGallery
@@ -456,7 +434,6 @@ const NewsEditorForm = ({
           {
             key: "gallery",
             label: "Ảnh bài viết (Giới thiệu)",
-            forceRender: true,
             children: (
               <NewsGalleryField
                 value={images.galleryUrls}
@@ -472,61 +449,21 @@ const NewsEditorForm = ({
             )
           }
         ]
-      : []),
-    {
-      key: "seo",
-      label: "Nâng cao · SEO",
-      forceRender: true,
-      children: (
-        <>
-          <Form.Item name="metaTitle" label="Meta title" className="mb-3!">
-            <Input
-              maxLength={limits.metaTitleMax}
-              showCount
-              placeholder="Mặc định dùng tiêu đề bài"
-            />
-          </Form.Item>
-          <Form.Item name="metaKeywords" label="Meta keywords" className="mb-3!">
-            <Input
-              maxLength={limits.metaKeywordsMax}
-              placeholder="Từ khóa, cách nhau bởi dấu phẩy"
-            />
-          </Form.Item>
-          <Form.Item name="metaDescription" label="Meta description" className="mb-0!">
-            <Input.TextArea
-              autoSize={{ minRows: 2, maxRows: 5 }}
-              maxLength={limits.metaDescriptionMax}
-              showCount
-            />
-          </Form.Item>
-        </>
-      )
-    }
+      : [])
   ];
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-(--ant-color-border-secondary) px-4 py-2">
-        <div className="min-w-0 flex-1">
-          <AppBreadcrumb items={newsBreadcrumb(returnTo, pageTitle)} />
-          <div className="flex items-center gap-2">
-            <h2 className="m-0 truncate text-base font-semibold">{pageTitle}</h2>
-            {dirty ? (
-              <span className="text-xs whitespace-nowrap text-amber-600">● Chưa lưu</span>
-            ) : (
-              !isCreate && (
-                <span className="text-xs whitespace-nowrap text-(--ant-color-text-tertiary)">
-                  Chưa có thay đổi
-                </span>
-              )
-            )}
-            {pendingUploads > 0 && (
-              <span className="text-xs whitespace-nowrap text-(--ant-color-warning)">
-                · Đang tải ảnh
-              </span>
-            )}
-          </div>
-        </div>
+      <header className={HEADER_CLASS}>
+        <EditorHeading returnTo={returnTo} articleId={isCreate ? null : initial.id}>
+          {pendingUploads > 0 ? (
+            <SaveStatus tone="warning">Đang tải ảnh…</SaveStatus>
+          ) : dirty ? (
+            <SaveStatus tone="warning">Chưa lưu</SaveStatus>
+          ) : (
+            !isCreate && <SaveStatus tone="muted">Chưa có thay đổi</SaveStatus>
+          )}
+        </EditorHeading>
         <div className="flex items-center gap-2">
           <Button icon={<Eye size={16} />} onClick={() => setPreviewOpen(true)}>
             Xem trước
@@ -563,7 +500,9 @@ const NewsEditorForm = ({
         form={form}
         layout="vertical"
         disabled={disabled}
-        initialValues={initial ? toFormValues(initial) : { ...EMPTY_VALUES, zoneId: defaultZoneId }}
+        initialValues={
+          initial ? toFormValues(initial) : { ...emptyValues(), zoneId: defaultZoneId }
+        }
         onValuesChange={markDirty}
         className="flex min-h-0 flex-1"
       >
@@ -617,26 +556,39 @@ const NewsEditorForm = ({
             </div>
           </div>
         </main>
+        {/* Đóng/mở mượt: cột ngoài đổi bề rộng, nội dung giữ bề rộng cố định và trượt + mờ dần
+            (không bị dồn chữ khi thu hẹp). Đóng thì `inert`: không Tab vào các ô đang ẩn. */}
         <aside
           aria-label="Cấu hình bài viết"
-          className={`w-[300px] shrink-0 overflow-auto border-l border-(--ant-color-border-secondary) bg-(--ant-color-bg-container) 2xl:w-[340px] ${
-            sidebarOpen ? "" : "hidden"
+          aria-hidden={!sidebarOpen}
+          inert={!sidebarOpen}
+          className={`shrink-0 overflow-hidden border-l bg-(--ant-color-bg-container) transition-[width,border-color] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none ${
+            sidebarOpen
+              ? "w-[300px] border-(--ant-color-border-secondary) 2xl:w-[340px]"
+              : "w-0 border-transparent"
           }`}
         >
-          <Collapse
-            ghost
-            size="small"
-            activeKey={panels}
-            onChange={(keys) => setPanels(keys as PanelKey[])}
-            items={sidebarItems}
-            className="news-sidebar [&_.ant-collapse-header]:font-semibold"
-          />
+          <div
+            className={`h-full w-[300px] overflow-auto transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none 2xl:w-[340px] ${
+              sidebarOpen ? "translate-x-0 opacity-100" : "translate-x-6 opacity-0"
+            }`}
+          >
+            {sidebarItems.map((item) => (
+              <section
+                key={item.key}
+                aria-label={item.label}
+                className="border-b border-(--ant-color-border-secondary) px-4 py-3 last:border-b-0"
+              >
+                <h3 className="mt-0 mb-2.5 text-sm font-semibold">{item.label}</h3>
+                {item.children}
+              </section>
+            ))}
+          </div>
         </aside>
       </Form>
       <NewsPreviewModal
         open={previewOpen}
         title={form.getFieldValue("title") ?? ""}
-        short={form.getFieldValue("short")}
         html={content.html}
         onClose={() => setPreviewOpen(false)}
       />
@@ -651,7 +603,6 @@ const NewsEditorPage = () => {
   const { can } = usePermission();
   const permissions = useMemo(() => resolveNewsPermissions(can), [can]);
   const isCreate = id === null;
-  const title = isCreate ? "Thêm bài viết" : `Sửa bài viết #${id}`;
   const allowed = isCreate ? permissions.canCreate : permissions.canUpdate;
   const options = useNewsOptions(allowed);
   const categories = useNewsCategories(allowed);
@@ -672,8 +623,10 @@ const NewsEditorPage = () => {
 
   if (!allowed) {
     return (
-      <div className="px-4 pt-4">
-        <PageHeader left={<AppBreadcrumb items={newsBreadcrumb(returnTo, title)} />} />
+      <div>
+        <header className={HEADER_CLASS}>
+          <EditorHeading returnTo={returnTo} articleId={id} />
+        </header>
         <Result
           status="403"
           title={isCreate ? "Bạn chưa có quyền thêm bài viết" : "Bạn chưa có quyền sửa bài viết"}
@@ -687,8 +640,10 @@ const NewsEditorPage = () => {
   if (error) {
     const classified = classifyNewsError(error, "Không tải được bài viết");
     return (
-      <div className="px-4 pt-4">
-        <PageHeader left={<AppBreadcrumb items={newsBreadcrumb(returnTo, title)} />} />
+      <div>
+        <header className={HEADER_CLASS}>
+          <EditorHeading returnTo={returnTo} articleId={id} />
+        </header>
         <Result
           status={classified.kind === "notFound" ? "404" : "warning"}
           title={classified.message}
@@ -699,9 +654,11 @@ const NewsEditorPage = () => {
 
   if (!options.data || !categories.data || (!isCreate && snapshot?.news.id !== id)) {
     return (
-      <div className="px-4 pt-4">
-        <PageHeader left={<AppBreadcrumb items={newsBreadcrumb(returnTo, title)} />} />
-        <Skeleton active paragraph={{ rows: 12 }} />
+      <div>
+        <header className={HEADER_CLASS}>
+          <EditorHeading returnTo={returnTo} articleId={id} />
+        </header>
+        <Skeleton active paragraph={{ rows: 12 }} className="px-4 pt-4" />
       </div>
     );
   }

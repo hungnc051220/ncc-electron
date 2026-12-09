@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 const LINK_PATTERN = /^(https?:\/\/|mailto:|tel:|\/|#)/i;
 
 /** Thêm `https://` khi người dùng gõ "chieuphimquocgia.com.vn". */
-export const normalizeLinkUrl = (value: string) => {
+const normalizeLinkUrl = (value: string) => {
   const trimmed = value.trim();
   if (!trimmed || LINK_PATTERN.test(trimmed)) return trimmed;
   if (/^[\w.-]+@[\w.-]+\.\w+$/.test(trimmed)) return `mailto:${trimmed}`;

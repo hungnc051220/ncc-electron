@@ -3,7 +3,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
 import { Alert, Input } from "antd";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { NEWS_IMAGE_ACCEPT, NEWS_IMAGE_MIME_TYPES, validateNewsImageFile } from "../news.utils";
 import { LinkDialog, ImageUrlDialog, type LinkValues } from "./dialogs";
 import EditorToolbar from "./EditorToolbar";
@@ -20,10 +20,11 @@ import {
 import { ImageBubbleMenu, TableBar, TextBubbleMenu } from "./menus";
 import SearchPanel from "./SearchPanel";
 import { ImageUploadStore, nextUploadId, useImageUploads } from "./uploadStore";
+import { editorZoomFor, NEWS_EDITOR_PAGE_WIDTH } from "./zoom";
 import "./editor.css";
 
 /** Bài lớn hơn mức này mặc định sửa ở chế độ HTML (trình soạn trực quan chậm, dễ treo máy POS). */
-export const VISUAL_EDITOR_MAX_CHARS = 1_000_000;
+const VISUAL_EDITOR_MAX_CHARS = 1_000_000;
 
 export type UploadNewsImage = (
   file: File,
@@ -98,6 +99,7 @@ const NewsRichEditor = ({
   } | null>(null);
   const [imageUrlOpen, setImageUrlOpen] = useState(false);
   const [paper, setPaper] = useState<HTMLDivElement | null>(null);
+  const paperWidth = useElementWidth(paper);
   const lastEmitted = useRef<string | null>(null);
   const userEdited = useRef(false);
   const callbacks = useRef({ onChange, uploadImage, imageMaxBytes });
@@ -446,14 +448,22 @@ const NewsRichEditor = ({
             spellCheck={false}
             variant="borderless"
             autoSize={{ minRows: 18 }}
-            className="rounded-none! bg-white! font-mono! text-xs! text-[#1f2328]!"
+            className="rounded-none! bg-white! text-xs! text-[#1f2328]!"
             onChange={(event) => {
               setHtmlValue(event.target.value);
               callbacks.current.onChange(event.target.value);
             }}
           />
         ) : (
-          <div className={`news-editor-content ${fullscreen ? "mx-auto max-w-[960px]" : ""}`}>
+          <div
+            className="news-editor-content"
+            style={
+              {
+                "--news-page-width": `${NEWS_EDITOR_PAGE_WIDTH}px`,
+                "--news-zoom": editorZoomFor(paperWidth)
+              } as CSSProperties
+            }
+          >
             <EditorContent editor={editor} />
           </div>
         )}
@@ -519,6 +529,21 @@ const NewsRichEditor = ({
 };
 
 /** Vùng cuộn của menu nổi: khung trình soạn khi toàn màn hình, còn lại là vùng cuộn của form. */
+/** Độ rộng vùng nội dung (không gồm viền) của khung soạn, theo dõi khi đổi cỡ cửa sổ/toàn màn hình. */
+const useElementWidth = (element: HTMLElement | null) => {
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!element) return;
+    const measure = () => setWidth(element.clientWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return width;
+};
+
 const scrollTarget = (fullscreen: boolean, paper: HTMLElement | null) =>
   fullscreen ? paper : (paper?.closest<HTMLElement>("[data-news-scroll]") ?? null);
 

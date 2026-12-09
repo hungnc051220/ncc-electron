@@ -52,7 +52,8 @@ export const alignStyle = (align: ImageAlign | null, wrap: boolean) => {
 
 const isPercent = (value: unknown) => typeof value === "string" && value.trim().endsWith("%");
 
-const IMAGE_MANAGED_STYLE = ["display", "float", "margin", "width", "height"];
+/** `cursor` không ghi lại: module resize ảnh của website-admin cũ để lại `cursor: nwse-resize` trong HTML. */
+const IMAGE_MANAGED_STYLE = ["display", "float", "margin", "width", "height", "cursor"];
 const CAPTION_STYLE =
   "display: block; margin-top: 6px; font-size: 0.875em; font-style: italic; text-align: center; opacity: 0.85";
 

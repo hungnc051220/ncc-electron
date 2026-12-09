@@ -86,16 +86,23 @@ export const toStoredHtml = (editorHtml: string, options: SerializeOptions = {})
 const CONTAINER_CHILD = /^(P|DIV|H[1-6]|UL|OL|BLOCKQUOTE|TABLE)$/;
 
 /**
- * Chuẩn bị HTML cũ trước khi mở bằng trình soạn: `<div>` bọc ngoài (dán từ Facebook…) không có node tương ứng,
- * nên căn lề của nó được chép xuống các khối con chưa tự căn lề (hiển thị trên website không đổi).
+ * Dòng trống của website là khối chỉ có `<br>` (`<p><br></p>`, cao 1 dòng). Mở nguyên như vậy thì Tiptap đọc `<br>`
+ * thành hard break và ProseMirror thêm `br.ProseMirror-trailingBreak` → trình soạn hiện 2 dòng. Mở thành khối rỗng
+ * (1 dòng như website); khi lưu `fillEmptyBlocks` điền lại `<br>` nên HTML lưu xuống không đổi.
  */
-export const prepareLegacyHtml = (html: string) => {
-  if (!/<div/i.test(html)) return html;
-  const template = parseFragment(html);
-  const containers = Array.from(template.content.querySelectorAll<HTMLElement>("div")).filter(
-    (div) => Array.from(div.children).some((child) => CONTAINER_CHILD.test(child.tagName))
+const emptyBreakOnlyBlocks = (root: DocumentFragment) => {
+  for (const block of Array.from(root.querySelectorAll("p, h1, h2, h3, h4, h5, h6"))) {
+    if (block.childNodes.length === 1 && block.firstChild?.nodeName === "BR") {
+      block.removeChild(block.firstChild);
+    }
+  }
+};
+
+/** `<div>` bọc ngoài (dán từ Facebook…) không có node tương ứng: chép căn lề xuống các khối con chưa tự căn lề. */
+const copyContainerAlign = (root: DocumentFragment) => {
+  const containers = Array.from(root.querySelectorAll<HTMLElement>("div")).filter((div) =>
+    Array.from(div.children).some((child) => CONTAINER_CHILD.test(child.tagName))
   );
-  if (!containers.length) return html;
   for (const container of containers) {
     const align = container.style.textAlign || container.getAttribute("align");
     if (!align) continue;
@@ -109,6 +116,17 @@ export const prepareLegacyHtml = (html: string) => {
       child.style.textAlign = align;
     }
   }
+};
+
+/**
+ * Chuẩn bị HTML đã lưu trước khi mở bằng trình soạn để hiển thị giống website (HTML lưu lại không đổi): dòng trống
+ * `<p><br></p>` cao 1 dòng, căn lề của `<div>` bọc ngoài được giữ.
+ */
+export const prepareLegacyHtml = (html: string) => {
+  if (!/<div|<br/i.test(html)) return html;
+  const template = parseFragment(html);
+  emptyBreakOnlyBlocks(template.content);
+  copyContainerAlign(template.content);
   return template.innerHTML;
 };
 

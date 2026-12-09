@@ -33,9 +33,10 @@ import {
   UnfoldVertical
 } from "lucide-react";
 import { useState } from "react";
-import { ColorButton, ToolButton, ToolGroup, tip } from "./controls";
+import { ColorButton, ToolButton, ToolGroup } from "./controls";
+import { tip } from "./shortcut";
 
-export const FONT_FAMILIES = [
+const FONT_FAMILIES = [
   { label: "Arial", value: "Arial, Helvetica, sans-serif" },
   { label: "Times New Roman", value: '"Times New Roman", Times, serif' },
   { label: "Tahoma", value: "Tahoma, Geneva, sans-serif" },
@@ -226,7 +227,7 @@ const EditorToolbar = ({
           popupMatchSelectWidth={false}
           options={FONT_FAMILIES.map((font) => ({
             value: font.value,
-            label: <span style={{ fontFamily: font.value }}>{font.label}</span>
+            label: font.label
           }))}
           onChange={(value?: string) =>
             value ? chain().setFontFamily(value).run() : chain().unsetFontFamily().run()

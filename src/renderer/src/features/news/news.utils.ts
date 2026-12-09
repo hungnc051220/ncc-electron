@@ -14,6 +14,9 @@ import type {
 } from "@shared/types";
 import axios from "axios";
 import dayjs from "dayjs";
+import { NEWS_CONTENT_CSS } from "./newsContentCss";
+import { WEBSITE_FONT_FACE_CSS, WEBSITE_FONT_FAMILY } from "./websiteFont";
+import { WEBSITE_PREFLIGHT_CSS } from "./websitePreflight";
 
 export const NEWS_PERMISSION_KEY = "news";
 
@@ -135,15 +138,9 @@ export interface NewsFormValues {
   title: string;
   zoneId?: number;
   short?: string;
-  orderNo?: number | null;
+  /** Thời gian hiển thị (`StartDateUtc`). Bài viết không có ngày kết thúc. */
   startDate?: dayjs.Dayjs | null;
-  endDate?: dayjs.Dayjs | null;
-  allowComments: boolean;
   isHot: boolean;
-  isFocus: boolean;
-  metaTitle?: string | null;
-  metaKeywords?: string | null;
-  metaDescription?: string | null;
   published: boolean;
 }
 
@@ -157,22 +154,10 @@ export const toFormValues = (news: NewsDetail): NewsFormValues => ({
   title: news.title,
   zoneId: news.zoneId,
   short: news.short ?? "",
-  orderNo: news.orderNo,
   startDate: parseNewsDate(news.startDate),
-  endDate: parseNewsDate(news.endDate),
-  allowComments: news.allowComments,
   isHot: news.isHot,
-  isFocus: news.isFocus,
-  metaTitle: news.metaTitle ?? "",
-  metaKeywords: news.metaKeywords ?? "",
-  metaDescription: news.metaDescription ?? "",
   published: news.published
 });
-
-const blankToNull = (value?: string | null) => {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : null;
-};
 
 /** Ngày so ở mức giây (backend cũng so như vậy), để mở rồi lưu không đổi ngày đang lưu. */
 const sameDate = (stored: string | null, next: string | null) =>
@@ -188,15 +173,8 @@ export const toCreateNewsDto = (
   zoneId: values.zoneId!,
   short: values.short?.trim() ?? "",
   full,
-  orderNo: values.orderNo ?? 0,
   startDate: toNewsDate(values.startDate),
-  endDate: toNewsDate(values.endDate),
-  allowComments: values.allowComments,
   isHot: values.isHot,
-  isFocus: values.isFocus,
-  metaTitle: blankToNull(values.metaTitle),
-  metaKeywords: blankToNull(values.metaKeywords),
-  metaDescription: blankToNull(values.metaDescription),
   published: values.published,
   ...(images.coverImageUrl ? { coverImageUrl: images.coverImageUrl } : {}),
   ...(values.zoneId === galleryZoneId ? { galleryUrls: images.galleryUrls } : {})
@@ -216,20 +194,9 @@ export const toUpdateNewsDto = (
   if (values.title !== current.title) dto.title = values.title.trim();
   if (values.zoneId !== undefined && values.zoneId !== current.zoneId) dto.zoneId = values.zoneId;
   if ((values.short ?? "") !== (current.short ?? "")) dto.short = values.short?.trim() ?? "";
-  const orderNo = values.orderNo ?? 0;
-  if (orderNo !== (current.orderNo ?? 0)) dto.orderNo = orderNo;
   const startDate = toNewsDate(values.startDate);
   if (!sameDate(current.startDate, startDate)) dto.startDate = startDate;
-  const endDate = toNewsDate(values.endDate);
-  if (!sameDate(current.endDate, endDate)) dto.endDate = endDate;
-  for (const key of ["allowComments", "isHot", "isFocus"] as const) {
-    if (values[key] !== current[key]) dto[key] = values[key];
-  }
-  for (const key of ["metaTitle", "metaKeywords", "metaDescription"] as const) {
-    const next = blankToNull(values[key]);
-    if ((values[key] ?? "") !== (current[key] ?? "") && next !== (current[key] ?? null))
-      dto[key] = next;
-  }
+  if (values.isHot !== current.isHot) dto.isHot = values.isHot;
   if (edits.full !== undefined && edits.full !== current.full) dto.full = edits.full;
   if (edits.images.coverImageUrl !== undefined) dto.coverImageUrl = edits.images.coverImageUrl;
   const zoneId = values.zoneId ?? current.zoneId;
@@ -284,12 +251,7 @@ export type NewsFormField =
   | "zoneId"
   | "short"
   | "full"
-  | "orderNo"
   | "startDate"
-  | "endDate"
-  | "metaTitle"
-  | "metaKeywords"
-  | "metaDescription"
   | "coverImageUrl"
   | "galleryUrls";
 
@@ -298,12 +260,7 @@ const FORM_FIELDS: readonly NewsFormField[] = [
   "zoneId",
   "short",
   "full",
-  "orderNo",
   "startDate",
-  "endDate",
-  "metaTitle",
-  "metaKeywords",
-  "metaDescription",
   "coverImageUrl",
   "galleryUrls"
 ];
@@ -372,53 +329,30 @@ export const classifyNewsError = (error: unknown, fallback: string): NewsError =
  * iframe `sandbox=""` chặn script, form và điều hướng nên vẫn an toàn.
  */
 /**
- * CSS mô phỏng trang chi tiết bài trên website NCC: nền tối, chữ trắng, Tailwind preflight (tiêu đề không phóng to,
- * ảnh là khối, bảng không viền nếu ô không có style viền, liên kết cùng màu chữ) và `.ql-editor` của Quill 1
- * (căn đều, `white-space: pre-wrap`, ảnh căn giữa, dấu đầu dòng vẽ bằng `li:before`).
+ * Khung trang chi tiết bài trên website NCC (`app/(root)/news-list/[newsId]/page.tsx`): nền tối, chữ trắng, font
+ * Montserrat, tiêu đề `text-2xl font-bold`, cách nội dung 20px (từ 1280px: 40px, không lề ngang). Nền CSS là preflight Tailwind của website
+ * (`WEBSITE_PREFLIGHT_CSS`), phần nội dung dùng `NEWS_CONTENT_CSS` — cùng các quy tắc website dùng.
  */
 const WEBSITE_PREVIEW_CSS = `
-*,::before,::after{box-sizing:border-box;border-width:0;border-style:solid;border-color:#2b3240}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:#10141b;color:#fff;font-family:Roboto,Arial,Helvetica,sans-serif;line-height:1.5}
-h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}
-blockquote,dl,dd,h1,h2,h3,h4,h5,h6,hr,figure,p,pre{margin:0}
-ol,ul,menu{list-style:none;margin:0;padding:0}
-a{color:inherit;text-decoration:inherit}
-b,strong{font-weight:bolder}
-table{text-indent:0;border-color:inherit;border-collapse:collapse}
-hr{height:0;color:inherit;border-top-width:1px}
-img,svg,video,canvas,audio,iframe,embed,object{display:block;vertical-align:middle}
-img,video{max-width:100%;height:auto}
-.page{max-width:1000px;margin:0 auto;padding:24px 16px 48px}
-.page-title{font-size:26px;font-weight:700;line-height:1.3;margin-bottom:8px}
-.page-short{color:#c8ccd4;margin-bottom:16px}
-.ql-editor{line-height:1.42;white-space:pre-wrap;word-wrap:break-word;text-align:justify;padding:0}
-.ql-editor ol,.ql-editor ul{padding-left:1.5em;counter-reset:list-1}
-.ql-editor ol>li,.ql-editor ul>li{list-style-type:none}
-.ql-editor li{padding-left:1.5em}
-.ql-editor li:before{display:inline-block;white-space:nowrap;width:1.2em;margin-left:-1.5em;margin-right:.3em;text-align:right}
-.ql-editor ul>li:before{content:"\\2022"}
-.ql-editor ol li{counter-increment:list-0}
-.ql-editor ol li:before{content:counter(list-0,decimal) ". "}
-.ql-editor ol{counter-reset:list-0}
-.ql-editor .ql-align-center{text-align:center}
-.ql-editor .ql-align-right{text-align:right}
-.ql-editor .ql-align-justify{text-align:justify}
-.ql-editor .ql-size-small{font-size:.75em}
-.ql-editor .ql-size-large{font-size:1.5em}
-.ql-editor .ql-size-huge{font-size:2.5em}
-.ql-editor .ql-indent-1{padding-left:3em}
-.ql-editor .ql-indent-2{padding-left:6em}
-.ql-editor .ql-indent-3{padding-left:9em}
-.ql-editor img{margin:0 auto}
+body{background:#10141b;color:#fff;font-family:${WEBSITE_FONT_FAMILY}}
+.page{max-width:1440px;margin:0 auto;padding:24px 16px 40px}
+.page-title{font-size:24px;line-height:32px;font-weight:700;margin-bottom:20px}
+@media (min-width:1280px){.page{padding:40px 0 80px}.page-title{margin-bottom:40px}}
 `;
+
+/**
+ * Khổ trang xem trước: màn hình desktop Full HD (1920px). Website đặt nội dung trong `max-w-[1440px]` canh giữa, từ
+ * 1280px không có lề ngang, nên ở khổ này nội dung rộng đúng 1440px và còn lề hai bên như trên website. Modal thu nhỏ
+ * trang này cho vừa màn hình.
+ */
+export const WEBSITE_PREVIEW_VIEWPORT_WIDTH = 1920;
 
 /**
  * Trang xem trước giống trang chi tiết bài trên website (dùng trong iframe `sandbox=""`, không chạy script).
  * Lưu ý: trang Giới thiệu/Chính sách/U22 của website bỏ toàn bộ style inline khi hiển thị.
  */
-export const toPreviewDocument = (title: string, html: string, short?: string | null) =>
-  `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"><style>${WEBSITE_PREVIEW_CSS}</style></head><body><div class="page"><h1 class="page-title">${escapeHtml(title)}</h1>${short ? `<p class="page-short">${escapeHtml(short)}</p>` : ""}<div class="ql-editor">${html}</div></div></body></html>`;
+export const toPreviewDocument = (title: string, html: string) =>
+  `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"><style>${WEBSITE_FONT_FACE_CSS}${WEBSITE_PREFLIGHT_CSS}${WEBSITE_PREVIEW_CSS}${NEWS_CONTENT_CSS}</style></head><body><div class="page"><h2 class="page-title">${escapeHtml(title)}</h2><div class="news-content">${html}</div></div></body></html>`;
 
 export const escapeHtml = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

@@ -1,12 +1,17 @@
 /*
- * Trình soạn bài viết (Tiptap). Vùng nội dung mô phỏng cách website hiển thị bài (CSS Quill 1 `.ql-editor` +
- * Tailwind preflight): đoạn không có lề, căn đều mặc định, tiêu đề cũ không phóng to (chỉ tiêu đề mới có style
- * inline), ảnh là khối. Chỉ thêm trợ giúp soạn thảo (khung bảng, vùng chọn), không đổi hiển thị.
+ * Trình soạn bài viết (Tiptap). Vùng nội dung dùng cùng thông số với CSS nội dung của website (`news-content.css`
+ * của ncc-cinema-website, bản Xem trước dùng `newsContentCss.ts`) + Tailwind preflight: chữ 16px, giãn dòng 1.42,
+ * đoạn không có lề, căn đều mặc định, tiêu đề không phóng to (chỉ có style inline), liên kết gạch chân cùng màu chữ.
+ * Bố cục như Xem trước: nội dung luôn dựng ở khổ 1440px của website (`--news-page-width` gồm cả lề trong) rồi thu
+ * nhỏ bằng `zoom` (`--news-zoom`) cho vừa khung, nên chỗ xuống dòng, ảnh float, bảng nằm như trên website.
+ * Màu nền/chữ theo theme của ứng dụng (sáng/tối); font vẫn là font ứng dụng (font website chỉ có trong Xem trước).
  */
 
 .news-editor {
-  --news-paper: #ffffff;
-  --news-ink: #1f2328;
+  /* Nền và chữ theo theme ứng dụng: light nền sáng chữ tối, dark nền tối chữ sáng. */
+  --news-paper: var(--ant-color-bg-container);
+  --news-ink: var(--ant-color-text);
+  --news-border: var(--ant-color-border);
 }
 
 /* ---------- Thanh công cụ ---------- */
@@ -103,11 +108,15 @@
 }
 
 .news-editor-content .tiptap {
-  min-height: 420px;
+  box-sizing: border-box;
+  width: var(--news-page-width, 1496px);
+  min-height: calc(420px / var(--news-zoom, 1));
+  margin: 0 auto;
+  zoom: var(--news-zoom, 1);
   padding: 20px 28px 48px;
   outline: none;
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: 16px;
+  line-height: 1.42;
   text-align: justify;
   word-wrap: break-word;
   white-space: pre-wrap;
@@ -154,15 +163,16 @@
 }
 
 .news-editor-content .tiptap a {
-  color: #1677ff;
+  color: inherit;
   text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: text;
 }
 
 .news-editor-content .tiptap hr {
-  margin: 12px 0;
+  margin: 0.75em 0;
   border: 0;
-  border-top: 1px solid #c9ced6;
+  border-top: 1px solid var(--news-border);
 }
 
 .news-editor-content .tiptap hr.ProseMirror-selectednode {
@@ -173,7 +183,7 @@
   content: attr(data-placeholder);
   float: left;
   height: 0;
-  color: #9aa3af;
+  color: var(--ant-color-text-placeholder);
   pointer-events: none;
 }
 
@@ -190,8 +200,7 @@
   position: relative;
   min-width: 40px;
   box-sizing: border-box;
-  outline: 1px dashed #d5d9e0;
-  vertical-align: top;
+  outline: 1px dashed var(--ant-color-border);
 }
 
 .news-editor-content .tiptap .selectedCell::after {
@@ -232,6 +241,24 @@
   white-space: normal;
 }
 
+/*
+ * Ảnh float hoặc ảnh khối (bài cũ: `<p><br><img style="float:right">`, `<p><img style="width:100%">`): trên website
+ * ảnh float không chiếm dòng, ảnh khối không để lại dòng trống sau nó. ProseMirror thêm `img.ProseMirror-separator` và
+ * `br.ProseMirror-trailingBreak` (chỉ để đặt con trỏ) quanh ảnh, tạo thêm một dòng trống. Ẩn chúng để khoảng cách giống
+ * website (ProseMirror đặt `display: inline !important` nên ở đây cũng cần `!important`).
+ */
+.news-editor-content
+  .tiptap
+  .node-newsImage:has(> .news-image-node:is([style*="float"], [style*="display: block"]))
+  ~ :is(img.ProseMirror-separator, br.ProseMirror-trailingBreak),
+.news-editor-content
+  .tiptap
+  img.ProseMirror-separator:has(
+    + .node-newsImage > .news-image-node:is([style*="float"], [style*="display: block"])
+  ) {
+  display: none !important;
+}
+
 .news-editor-content .news-image-node.ProseMirror-selectednode {
   outline: none;
 }
@@ -240,10 +267,10 @@
   display: block;
   margin: 8px auto;
   padding: 24px 12px;
-  border: 1px dashed #9aa3af;
+  border: 1px dashed var(--ant-color-border);
   border-radius: 6px;
-  background: #f5f6f8;
-  color: #5b6472;
+  background: var(--ant-color-fill-quaternary);
+  color: var(--ant-color-text-secondary);
   font-size: 13px;
   text-align: center;
 }
@@ -255,14 +282,16 @@
 /* Tìm kiếm */
 .news-editor-content .search-match {
   background: #fde68a;
+  color: #111827;
   border-radius: 2px;
 }
 
 .news-editor-content .search-match-current {
   background: #f59e0b;
+  color: #111827;
 }
 
-/* Class của bài cũ soạn bằng Quill (website có CSS tương ứng trong quill.css). */
+/* Class của bài cũ soạn bằng Quill (website có CSS tương ứng trong news-content.css). */
 .news-editor-content .ql-align-center {
   text-align: center;
 }
@@ -273,26 +302,6 @@
 
 .news-editor-content .ql-align-justify {
   text-align: justify;
-}
-
-.news-editor-content .ql-size-small {
-  font-size: 0.75em;
-}
-
-.news-editor-content .ql-size-large {
-  font-size: 1.5em;
-}
-
-.news-editor-content .ql-size-huge {
-  font-size: 2.5em;
-}
-
-.news-editor-content .ql-font-serif {
-  font-family: Georgia, "Times New Roman", serif;
-}
-
-.news-editor-content .ql-font-monospace {
-  font-family: Monaco, "Courier New", monospace;
 }
 
 .news-editor-content .ql-indent-1 {

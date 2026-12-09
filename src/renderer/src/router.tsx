@@ -11,7 +11,6 @@ import FilmCategoriesPage from "./features/filmCategories/FilmCategoriesPage";
 import FilmTicketDetailReportPage from "./features/filmTicketDetailReport/FilmTicketDetailReportPage";
 import FestivalsPage from "./features/festivals/FestivalsPage";
 import FilmsPage from "./features/films/FilmsPage";
-import NewsDetailPage from "./features/news/NewsDetailPage";
 import NewsEditorPage from "./features/news/NewsEditorPage";
 import NewsListPage from "./features/news/NewsListPage";
 import FindOnlineTicketsPage from "./features/findOnlineTickets/FindOnlineTicketsPage";
@@ -132,8 +131,9 @@ export const router = createHashRouter([
             element: withAccess("news", <NewsEditorPage />)
           },
           {
+            // Không còn trang chi tiết: đường dẫn cũ mở trang sửa.
             path: "/news/:id",
-            element: withAccess("news", <NewsDetailPage />)
+            element: <Navigate to="edit" replace />
           },
           {
             path: "/news/:id/edit",
