@@ -93,6 +93,15 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     actions: ["access", "list", "view", "create", "update", "delete", "approve", "configure"]
   },
   {
+    key: "news",
+    module: "Quản lý danh sách",
+    label: "Danh sách bài viết",
+    route: "/news",
+    description:
+      "Bài viết của website (Tin tức, Khuyến mãi, Giới thiệu, Chính sách…). Duyệt = công khai/ẩn; chưa hỗ trợ xóa",
+    actions: ["access", "list", "view", "create", "update", "approve"]
+  },
+  {
     key: "invoices",
     module: "Quản lý danh sách",
     label: "Hóa đơn điện tử",

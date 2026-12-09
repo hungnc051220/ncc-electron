@@ -77,6 +77,13 @@ export const navConfig: NavConfigItem[] = [
         to: "/festivals"
       },
       {
+        label: "Danh sách bài viết",
+        key: "news",
+        permissionKey: "news",
+        to: "/news",
+        matchPaths: ["/news", "/news/new", "/news/:id", "/news/:id/edit"]
+      },
+      {
         label: "Danh sách hóa đơn điện tử",
         key: "invoices",
         permissionKey: "invoices",
