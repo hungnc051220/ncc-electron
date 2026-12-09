@@ -26,6 +26,7 @@ import {
 import { useEffect, useState } from "react";
 import { ColorButton, ToolButton } from "./controls";
 import type { ImageAlign, NewsImageAttrs } from "./extensions/newsImage";
+import { cssZoomOf } from "./zoom";
 
 interface MenuProps {
   editor: Editor;
@@ -287,7 +288,7 @@ export const ImageBubbleMenu = ({ editor, scrollTarget, onReplace }: ImageMenuPr
                 ".ProseMirror-selectednode img"
               );
               const container = img?.closest("p, li, td, th, .tiptap") as HTMLElement | null;
-              const current = img?.getBoundingClientRect().width ?? 0;
+              const current = img ? img.getBoundingClientRect().width / cssZoomOf(img) : 0;
               const full = container?.clientWidth ?? 0;
               if (unit === "%") setWidth(full ? (current / full) * 100 : 100, "%");
               else setWidth(current || null, "px");

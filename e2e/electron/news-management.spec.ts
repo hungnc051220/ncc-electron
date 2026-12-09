@@ -271,6 +271,12 @@ const confirmDialog = (page: Page, title: string | RegExp): Locator =>
 
 const row = (page: Page, title: string) => page.locator("tr.ant-table-row", { hasText: title });
 
+/** Công khai/Ẩn nằm trong menu 3 chấm cuối dòng. */
+const openPublishAction = async (page: Page, target: Locator, label: string) => {
+  await target.getByRole("button", { name: /^Thao tác/ }).click();
+  await page.getByRole("menuitem", { name: label }).click();
+};
+
 const pickDate = async (page: Page, label: string, value: string) => {
   const input = page.getByLabel(label);
   await input.click();
@@ -295,7 +301,15 @@ test("01 danh sách: 8 tab không trùng, cột, ảnh chụp 3 kích thước",
 
     const tabs = await page.getByRole("tab").allInnerTexts();
     expect(tabs.map((tab) => tab.trim())).toEqual(TABS);
-    for (const header of ["Ảnh", "Tiêu đề", "Nhóm bài viết", "Trạng thái", "Thời gian", "Thứ tự"]) {
+    for (const header of [
+      "Mã",
+      "Ảnh",
+      "Tiêu đề",
+      "Nhóm bài viết",
+      "Trạng thái",
+      "Thời gian hiển thị",
+      "Ngày tạo"
+    ]) {
       await expect(page.locator(".ant-table-thead th", { hasText: header }).first()).toBeVisible();
     }
     await shotAllSizes(session, "01-list-news");
@@ -348,11 +362,11 @@ test("02 tìm kiếm, lọc công khai, phân trang server, giữ bộ lọc khi
     expect(body.current).toBe(2);
     await shot(session, "02-list-page2");
 
-    // Mở chi tiết rồi quay lại: vẫn ở trang 2.
+    // Bấm tiêu đề mở trang sửa (không còn trang chi tiết), Hủy: quay lại vẫn ở trang 2.
     await page.locator("tr.ant-table-row").first().locator("button").first().click();
-    await expect(page.getByTitle("Xem trước nội dung bài viết")).toBeVisible({ timeout: 30_000 });
-    await shot(session, "02-detail");
-    await page.getByRole("button", { name: "Quay lại danh sách" }).click();
+    await expect(page).toHaveURL(/#\/news\/\d+\/edit/, { timeout: 30_000 });
+    await shot(session, "02-edit-from-title");
+    await page.getByRole("button", { name: "Hủy" }).click();
     await expect(page.locator(".ant-pagination-item-active")).toHaveText("2");
 
     // Bài cũ: ảnh đại diện đọc từ PictureId (hệ thống cũ). Bài mới trên DEV thiếu dòng Picture nên phải về trang cuối.
@@ -410,9 +424,14 @@ test("04 thêm bài: trình soạn, ảnh trong nội dung tải lên Cloudinary
     await expect(page.getByRole("heading", { name: "Thêm bài viết" })).toBeVisible({
       timeout: 30_000
     });
-    // Cờ NEWS_COVER_IMAGE_WRITE_ENABLED=false: không cho tải ảnh đại diện mới.
-    await expect(page.getByText("Chưa cho phép đổi ảnh đại diện")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Tải ảnh lên" })).toBeDisabled();
+    // Ảnh đại diện tải lên được (NEWS_COVER_IMAGE_WRITE_ENABLED mặc định bật), không còn ghi chú khóa.
+    await expect(page.getByText("Chưa cho phép đổi ảnh đại diện")).toHaveCount(0);
+    // Cột cấu hình không thu gọn, Ảnh đại diện đứng đầu, kéo thả ảnh có ghi chú định dạng/dung lượng.
+    const sidebar = page.getByRole("complementary", { name: "Cấu hình bài viết" });
+    await expect(sidebar.locator("section h3").first()).toHaveText("Ảnh đại diện");
+    await expect(sidebar.locator(".ant-collapse")).toHaveCount(0);
+    await expect(sidebar.getByText("Kéo thả ảnh vào đây hoặc bấm để chọn")).toBeVisible();
+    await expect(sidebar.getByText("JPG, PNG, WebP hoặc GIF · tối đa 5 MB/ảnh")).toBeVisible();
 
     await page.getByLabel("Tiêu đề").fill(TITLE);
     await page.getByLabel("Mô tả ngắn").fill("Bài kiểm thử tự động từ POS Electron");
@@ -421,11 +440,15 @@ test("04 thêm bài: trình soạn, ảnh trong nội dung tải lên Cloudinary
       .locator(".ant-select-item-option", { hasText: /^Tin tức\s*$/ })
       .first()
       .click();
-    await pickDate(page, "Ngày bắt đầu hiển thị", "08:00 08/12/2026");
-    await pickDate(page, "Ngày kết thúc hiển thị", "23:00 31/12/2026");
+    await pickDate(page, "Thời gian hiển thị", "08:00 08/12/2026");
+    // Bài viết không có hạn: không còn ngày kết thúc, thứ tự, Tiêu điểm, Cho bình luận, SEO.
+    for (const removed of ["Kết thúc hiển thị", "Thứ tự hiển thị", "Tiêu điểm", "Cho bình luận"]) {
+      await expect(page.getByText(removed, { exact: true })).toHaveCount(0);
+    }
+    await expect(page.getByText("Nâng cao · SEO")).toHaveCount(0);
     await expect(page.getByLabel("Công khai")).not.toBeChecked();
 
-    const editor = page.locator(".ql-editor");
+    const editor = page.locator(".news-editor-content .tiptap");
     await editor.click();
     await page.keyboard.type("Nội dung kiểm thử từ POS Electron, câu dài để xuống dòng.");
     await page.keyboard.press("Enter");
@@ -455,8 +478,9 @@ test("04 thêm bài: trình soạn, ảnh trong nội dung tải lên Cloudinary
     const response = await created;
     expect(response.status()).toBe(201);
     createdId = ((await response.json()) as NewsDetail).id;
-    await expect(page.getByTitle("Xem trước nội dung bài viết")).toBeVisible();
-    await shot(session, "04-created-detail");
+    // Lưu xong quay về danh sách.
+    await expect(page).toHaveURL(/#\/news(\?|$)/);
+    await shot(session, "04-created-back-to-list");
 
     const saved = await apiGet<NewsDetail>(`/api/pos/news/${createdId}`);
     expect(saved.title).toBe(TITLE);
@@ -478,9 +502,11 @@ test("05 sửa bài: cảnh báo rời trang chưa lưu, chỉ gửi trường �
   try {
     await expect(page.getByLabel("Tiêu đề")).toHaveValue(TITLE, { timeout: 30_000 });
     await page.getByLabel("Tiêu đề").fill(TITLE_EDITED);
-    await expect(page.getByText("● Chưa lưu")).toBeVisible();
+    await expect(page.getByText("Chưa lưu", { exact: true })).toBeVisible();
 
-    await page.locator(".ant-breadcrumb").getByRole("link", { name: "Danh sách bài viết" }).click();
+    // Đầu trang kiểu "quay lại + tiêu đề": không breadcrumb, nút ← về danh sách.
+    await expect(page.locator(".ant-breadcrumb")).toHaveCount(0);
+    await page.getByRole("button", { name: "Quay lại danh sách bài viết" }).click();
     const leave = confirmDialog(page, "Rời trang khi chưa lưu?");
     await expect(leave).toBeVisible();
     await shot(session, "05-unsaved-warning");
@@ -512,14 +538,14 @@ test("06 công khai/ẩn trên danh sách + webhook cache website", async () => 
     await expect(target).toBeVisible();
 
     const since = new Date().toISOString();
-    await target.getByRole("switch").click();
+    await openPublishAction(page, target, "Công khai");
     const publish = confirmDialog(page, /Công khai “/);
     await expect(publish).toBeVisible();
     await shot(session, "06-publish-confirm");
     const patched = page.waitForResponse((response) => response.request().method() === "PATCH");
     await publish.getByRole("button", { name: "Công khai" }).click();
     expect((await patched).status()).toBe(200);
-    await expect(target.getByText("Đang hiển thị")).toBeVisible();
+    await expect(target.getByText("Công khai")).toBeVisible();
     expect((await apiGet<NewsDetail>(`/api/pos/news/${createdId}`)).published).toBe(true);
 
     await expect
@@ -538,7 +564,7 @@ test("06 công khai/ẩn trên danh sách + webhook cache website", async () => 
       )
       .toBe(true);
 
-    await target.getByRole("switch").click();
+    await openPublishAction(page, target, "Ẩn bài viết");
     const hide = confirmDialog(page, /Ẩn “/);
     await expect(hide.getByText("không còn hiện trong danh sách")).toBeVisible();
     const hidden = page.waitForResponse((response) => response.request().method() === "PATCH");
@@ -559,7 +585,7 @@ test("07 bài Chính sách: ẩn không gỡ khỏi website → cảnh báo (ch�
     const first = page.locator("tr.ant-table-row").first();
     await expect(first).toBeVisible();
     await expect(first.getByText("Luôn hiển thị")).toBeVisible();
-    await first.getByRole("switch").click();
+    await openPublishAction(page, first, "Ẩn bài viết");
     const dialog = confirmDialog(page, /Ẩn “/);
     await expect(dialog.getByText(/KHÔNG gỡ bài khỏi website/)).toBeVisible();
     await shot(session, "07-policy-hide-warning");
@@ -570,14 +596,20 @@ test("07 bài Chính sách: ẩn không gỡ khỏi website → cảnh báo (ch�
   }
 });
 
-test("08 quyền chỉ xem: không có Thêm/Sửa, không bật tắt được, trang sửa bị chặn", async () => {
+test("08 quyền chỉ xem: không có Thêm/Sửa, không có Công khai/Ẩn, trang sửa bị chặn", async () => {
   const session = await launch({ actions: { access: true, list: true, view: true } });
   const { page } = session;
   try {
     await waitForList(page);
     await expect(page.locator("tr.ant-table-row").first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Thêm bài viết" })).toHaveCount(0);
-    await expect(page.locator("tr.ant-table-row").first().getByRole("switch")).toBeDisabled();
+    // Quyền chỉ xem: không có nút thao tác, tiêu đề không mở được trang sửa.
+    await expect(
+      page
+        .locator("tr.ant-table-row")
+        .first()
+        .getByRole("button", { name: /^Thao tác/ })
+    ).toHaveCount(0);
     await shot(session, "08-readonly-list");
     await page.evaluate(
       (id) => (window.location.hash = `#/news/${id}/edit`),

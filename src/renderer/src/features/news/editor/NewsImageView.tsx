@@ -4,6 +4,7 @@ import { ImageOff, RotateCcw, Trash2 } from "lucide-react";
 import { useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import type { NewsImageAttrs, NewsImageOptions } from "./extensions/newsImage";
 import { useImageUploads } from "./uploadStore";
+import { cssZoomOf } from "./zoom";
 
 const MIN_WIDTH = 40;
 const CORNERS = ["nw", "ne", "sw", "se"] as const;
@@ -101,8 +102,10 @@ const NewsImageView = ({
     if (!box || !img) return;
     event.preventDefault();
     event.stopPropagation();
+    // Vùng soạn bị thu nhỏ bằng `zoom`: đổi tọa độ chuột/khung hiển thị về kích thước thật của bài.
+    const zoom = cssZoomOf(box);
     const startX = event.clientX;
-    const startWidth = box.getBoundingClientRect().width;
+    const startWidth = box.getBoundingClientRect().width / zoom;
     const container = box.closest("p, li, td, th, h1, h2, h3, h4, h5, h6, blockquote, .tiptap");
     const maxWidth = Math.max(MIN_WIDTH, (container as HTMLElement | null)?.clientWidth ?? 2000);
     const direction = corner === "ne" || corner === "se" ? 1 : -1;
@@ -115,7 +118,10 @@ const NewsImageView = ({
       width = Math.round(
         Math.min(
           maxWidth,
-          Math.max(MIN_WIDTH, startWidth + (moveEvent.clientX - startX) * direction * factor)
+          Math.max(
+            MIN_WIDTH,
+            startWidth + ((moveEvent.clientX - startX) / zoom) * direction * factor
+          )
         )
       );
       setDragWidth(width);

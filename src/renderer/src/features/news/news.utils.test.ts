@@ -2,6 +2,7 @@ import type { NewsDetail, PermissionAction } from "@shared/types";
 import { AxiosError, AxiosHeaders } from "axios";
 import dayjs from "dayjs";
 import { describe, expect, it } from "vitest";
+import { NEWS_CONTENT_CSS } from "./newsContentCss";
 import {
   checkNewsPayloadSize,
   classifyNewsError,
@@ -11,6 +12,7 @@ import {
   resolveNewsPermissions,
   toCreateNewsDto,
   toFormValues,
+  toPreviewDocument,
   toUpdateNewsDto,
   validateNewsImageFile
 } from "./news.utils";
@@ -110,8 +112,7 @@ describe("toUpdateNewsDto", () => {
     const inputValues = {
       ...toFormValues(DETAIL),
       title: "Ưu đãi mới",
-      endDate: dayjs("2027-01-15T23:59:00"),
-      metaTitle: "  "
+      startDate: dayjs("2027-01-15T23:59:00")
     };
 
     // Act
@@ -125,7 +126,7 @@ describe("toUpdateNewsDto", () => {
     expect(actual).toEqual({
       revision: DETAIL.revision,
       title: "Ưu đãi mới",
-      endDate: "2027-01-15T23:59:00",
+      startDate: "2027-01-15T23:59:00",
       full: "<p>Nội dung mới</p>",
       coverImageUrl: null
     });
@@ -148,13 +149,12 @@ describe("toUpdateNewsDto", () => {
 });
 
 describe("toCreateNewsDto", () => {
-  it("trims, nulls blank meta fields and keeps the dates as Vietnam wall clock", () => {
+  it("trims, keeps the display time as Vietnam wall clock and sends no removed field", () => {
     const actual = toCreateNewsDto(
       {
         ...toFormValues(DETAIL),
         title: "  Bài mới ",
         zoneId: 3,
-        metaKeywords: " ",
         startDate: dayjs("2026-12-08T08:00:00"),
         published: false
       },
@@ -165,12 +165,14 @@ describe("toCreateNewsDto", () => {
     expect(actual).toMatchObject({
       title: "Bài mới",
       zoneId: 3,
-      metaKeywords: null,
       startDate: "2026-12-08T08:00:00",
       published: false,
       coverImageUrl: "https://res.anvui.vn/c.png"
     });
     expect(actual).not.toHaveProperty("galleryUrls");
+    for (const removed of ["endDate", "orderNo", "isFocus", "allowComments", "metaTitle"]) {
+      expect(actual).not.toHaveProperty(removed);
+    }
   });
 });
 
@@ -206,10 +208,10 @@ describe("classifyNewsError", () => {
     ).toBe("changed");
     expect(
       classifyNewsError(
-        axiosError(400, { code: "NEWS_INVALID", message: "Ngày", details: { field: "endDate" } }),
+        axiosError(400, { code: "NEWS_INVALID", message: "Ngày", details: { field: "startDate" } }),
         "x"
       )
-    ).toEqual({ kind: "invalid", field: "endDate", message: "Ngày" });
+    ).toEqual({ kind: "invalid", field: "startDate", message: "Ngày" });
     expect(
       classifyNewsError(
         axiosError(409, { code: "NEWS_COVER_IMAGE_WRITE_DISABLED", message: "m" }),
@@ -218,5 +220,25 @@ describe("classifyNewsError", () => {
     ).toBe("coverDisabled");
     expect(classifyNewsError(axiosError(404, {}), "x").kind).toBe("notFound");
     expect(classifyNewsError(axiosError(403, {}), "x").message).toMatch(/không có quyền/);
+  });
+});
+
+describe("toPreviewDocument", () => {
+  it("shows the article in the NCC website font (embedded, preview only)", () => {
+    const inputHtml = "<p>Xin chào Việt Nam</p>";
+
+    const actual = toPreviewDocument("Tiêu đề", inputHtml);
+
+    expect(actual).toContain('font-family:"NCC Website Montserrat"');
+    expect(actual).toMatch(/@font-face\{[^}]*src:url\(data:font\/woff2;base64,/);
+    expect(actual).toContain(`<div class="news-content">${inputHtml}</div>`);
+  });
+
+  it("styles the content with the website content CSS and shows the title like the website", () => {
+    const actual = toPreviewDocument("Tin <mới>", "<ul><li><p>Một</p></li></ul>");
+
+    expect(actual).toContain(NEWS_CONTENT_CSS);
+    expect(actual).toContain('<h2 class="page-title">Tin &lt;mới&gt;</h2>');
+    expect(actual).not.toContain("ql-editor");
   });
 });

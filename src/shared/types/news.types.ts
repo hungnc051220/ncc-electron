@@ -135,7 +135,6 @@ export interface NewsEditableFields {
   full?: string;
   orderNo?: number;
   startDate?: string | null;
-  endDate?: string | null;
   allowComments?: boolean;
   isHot?: boolean;
   isFocus?: boolean;

@@ -1,12 +1,6 @@
 import { ColorPicker, Tooltip } from "antd";
 import type { ReactNode } from "react";
-
-/** Ctrl trên Windows, ⌘ trên macOS (POS chạy Windows; giữ đúng khi dev trên Mac). */
-export const MOD =
-  typeof navigator !== "undefined" && /Mac/.test(navigator.platform) ? "⌘" : "Ctrl";
-
-export const tip = (label: string, shortcut?: string) =>
-  shortcut ? `${label} (${shortcut.replace("Mod", MOD)})` : label;
+import { tip } from "./shortcut";
 
 interface ToolButtonProps {
   label: string;
@@ -48,7 +42,7 @@ export const ToolGroup = ({ children }: { children: ReactNode }) => (
   <div className="news-toolbar-group">{children}</div>
 );
 
-export const COLOR_PRESETS = [
+const COLOR_PRESETS = [
   "#000000",
   "#434343",
   "#666666",

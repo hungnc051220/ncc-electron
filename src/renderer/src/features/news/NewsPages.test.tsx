@@ -16,7 +16,6 @@ import { App, ConfigProvider } from "antd";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter, Link, RouterProvider } from "react-router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import NewsDetailPage from "./NewsDetailPage";
 import NewsEditorPage from "./NewsEditorPage";
 import NewsListPage from "./NewsListPage";
 import { NEWS_PERMISSION_KEY } from "./news.utils";
@@ -98,7 +97,8 @@ const item = (overrides: Partial<NewsListItem> = {}): NewsListItem => ({
 const detail = (overrides: Partial<NewsDetail> = {}): NewsDetail => ({
   ...item(),
   short: "Mô tả",
-  full: '<table><tr><td style="font-family:Arial">Giá vé</td></tr></table>',
+  // Danh sách định nghĩa (dl) trình soạn trực quan không giữ được: bài mở thẳng ở chế độ HTML.
+  full: "<dl><dt>Giá vé</dt><dd>50.000đ</dd></dl>",
   allowComments: false,
   metaKeywords: null,
   metaDescription: null,
@@ -150,7 +150,6 @@ const renderAt = (path: string, actions: PermissionAction[] = ALL) => {
     [
       { path: "/news", element: <NewsListPage /> },
       { path: "/news/new", element: <NewsEditorPage /> },
-      { path: "/news/:id", element: <NewsDetailPage /> },
       {
         path: "/news/:id/edit",
         element: (
@@ -187,6 +186,8 @@ const clickButton = (container: HTMLElement, text: string | RegExp) =>
   fireEvent.click(within(container).getByText(text).closest("button")!);
 
 const slow = { timeout: 4000 };
+// Trình soạn (Tiptap) được tải lười: lần import đầu trong test có thể mất vài giây.
+const editorLoad = { timeout: 20_000 };
 
 beforeAll(() => {
   // The data router (needed by useBlocker) builds a fetch Request with the jsdom AbortSignal, which Node's
@@ -238,8 +239,14 @@ describe("NewsListPage", { timeout: 60_000 }, () => {
     expect(await screen.findByText("Tin rạp tháng 12")).toBeInTheDocument();
     const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
     expect(tabs).toEqual(OPTIONS.tabs.map((tab) => tab.label));
-    expect(screen.getByText("Đang hiển thị")).toBeInTheDocument();
-    expect(screen.getByText("Bắt đầu: 08:00 01/12/2026")).toBeInTheDocument();
+    expect(screen.getByText("Tin nổi bật")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Mã" })).toBeInTheDocument();
+    expect(screen.getByText("9618")).toBeInTheDocument();
+    expect(screen.getByText("Công khai")).toBeInTheDocument();
+    expect(screen.queryByText("Đang hiển thị")).not.toBeInTheDocument();
+    expect(screen.getByText("08:00 01/12/2026")).toBeInTheDocument();
+    expect(screen.getByText("09:00 30/11/2026")).toBeInTheDocument();
+    expect(screen.queryByText("Thứ tự")).not.toBeInTheDocument();
     expect(screen.getByText("Không ảnh")).toBeInTheDocument();
     expect(screen.getByText("Tổng 1 bài viết")).toBeInTheDocument();
   });
@@ -268,6 +275,50 @@ describe("NewsListPage", { timeout: 60_000 }, () => {
     );
   });
 
+  it("hides deleted groups and article counts in the group filter", async () => {
+    const news = CATEGORIES.data[0];
+    server.use(
+      http.get(`${API}/api/pos/news-categories`, () =>
+        HttpResponse.json({
+          data: [
+            news,
+            { ...news, id: 4, name: "Tin cũ", deleted: true },
+            { ...news, id: 5, name: "Sự kiện " }
+          ]
+        })
+      )
+    );
+    renderAt("/news");
+    await screen.findByText("Tin rạp tháng 12");
+
+    fireEvent.mouseDown(await screen.findByLabelText("Lọc theo nhóm bài viết"));
+    const options = await screen.findAllByText(/./, {
+      selector: ".ant-select-item-option-content"
+    });
+    expect(options.map((option) => option.textContent)).toEqual(["Tin tức", "Sự kiện"]);
+  });
+
+  it("keeps a deleted group in the filter while it is the selected one", async () => {
+    const news = CATEGORIES.data[0];
+    server.use(
+      http.get(`${API}/api/pos/news-categories`, () =>
+        HttpResponse.json({ data: [news, { ...news, id: 4, name: "Tin cũ", deleted: true }] })
+      )
+    );
+    renderAt("/news?zoneId=4");
+
+    expect(await screen.findByText("Tin cũ (đã xóa)")).toBeInTheDocument();
+  });
+
+  it("labels a hidden article like the status filter", async () => {
+    setupServer([item({ published: false })]);
+    renderAt("/news");
+    await screen.findByText("Tin rạp tháng 12");
+
+    const row = screen.getByText("Tin rạp tháng 12").closest("tr")!;
+    expect(within(row).getByText("Đang ẩn")).toBeInTheDocument();
+  });
+
   it("loads nothing without read permission", async () => {
     renderAt("/news", ["create"]);
 
@@ -280,7 +331,9 @@ describe("NewsListPage", { timeout: 60_000 }, () => {
     await screen.findByText("Tin rạp tháng 12");
 
     expect(screen.queryByText("Thêm bài viết")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Công khai Tin rạp tháng 12")).toBeDisabled();
+    // Chỉ xem: không có nút thao tác, tiêu đề không bấm được.
+    expect(screen.queryByLabelText("Thao tác Tin rạp tháng 12")).not.toBeInTheDocument();
+    expect(screen.getByText("Tin rạp tháng 12").tagName).toBe("SPAN");
   });
 
   it("warns that hiding a content-page article does not remove it from the website", async () => {
@@ -303,7 +356,8 @@ describe("NewsListPage", { timeout: 60_000 }, () => {
     renderAt("/news?tab=policy");
     await screen.findByText("Chính sách bảo mật");
 
-    fireEvent.click(screen.getByLabelText("Công khai Chính sách bảo mật"));
+    fireEvent.click(screen.getByLabelText("Thao tác Chính sách bảo mật"));
+    fireEvent.click(await screen.findByText("Ẩn bài viết"));
     const modal = await findModal("Ẩn “Chính sách bảo mật”?");
     expect(within(modal).getByText(/KHÔNG gỡ bài khỏi website/)).toBeInTheDocument();
     clickButton(modal, "Ẩn");
@@ -323,9 +377,10 @@ describe("NewsEditorPage", { timeout: 60_000 }, () => {
     server.use(http.put(`${BASE}/9618`, () => HttpResponse.json(detail({ title: "Tin rạp mới" }))));
     renderAt("/news/9618/edit");
 
-    expect(await screen.findByText("Bài viết cũ có định dạng riêng")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Bài viết cũ có định dạng riêng", undefined, editorLoad)
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Nội dung HTML")).toHaveValue(detail().full);
-    expect(screen.getByText("Chưa cho phép đổi ảnh đại diện")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Tiêu đề"), { target: { value: "Tin rạp mới" } });
     fireEvent.click(screen.getByText("Lưu thay đổi").closest("button")!);
@@ -354,7 +409,7 @@ describe("NewsEditorPage", { timeout: 60_000 }, () => {
       )
     );
     renderAt("/news/9618/edit");
-    await screen.findByLabelText("Nội dung HTML");
+    await screen.findByLabelText("Nội dung HTML", undefined, editorLoad);
 
     fireEvent.change(screen.getByLabelText("Nội dung HTML"), {
       target: { value: "<p>Nội dung mới</p>" }
@@ -379,10 +434,10 @@ describe("NewsEditorPage", { timeout: 60_000 }, () => {
 
   it("warns before leaving with unsaved changes", async () => {
     const router = renderAt("/news/9618/edit");
-    await screen.findByLabelText("Nội dung HTML");
+    await screen.findByLabelText("Tiêu đề");
 
     fireEvent.change(screen.getByLabelText("Tiêu đề"), { target: { value: "Đang sửa" } });
-    fireEvent.click(screen.getByText("Trang chủ"));
+    fireEvent.click(screen.getByLabelText("Quay lại danh sách bài viết"));
 
     const modal = await findModal("Rời trang khi chưa lưu?");
     clickButton(modal, "Ở lại");
@@ -403,14 +458,15 @@ describe("NewsEditorPage", { timeout: 60_000 }, () => {
   it("creates a hidden article by default", async () => {
     server.use(http.post(BASE, () => HttpResponse.json(detail({ id: 9700, published: false }))));
     renderAt("/news/new?zoneId=3&tab=news");
-    await screen.findByText("Thêm bài viết", { selector: "h2" });
+    await screen.findByRole("heading", { level: 1, name: "Thêm bài viết" });
+    await screen.findByLabelText("Tiêu đề");
 
     fireEvent.change(screen.getByLabelText("Tiêu đề"), { target: { value: "Bài mới" } });
-    fireEvent.click(screen.getByText("HTML"));
+    fireEvent.click(await screen.findByRole("button", { name: "Sửa mã HTML" }, editorLoad));
     fireEvent.change(await screen.findByLabelText("Nội dung HTML"), {
       target: { value: "<p>Xin chào</p>" }
     });
-    fireEvent.click(screen.getByRole("button", { name: "Thêm bài viết" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu bài viết" }));
 
     await waitFor(
       () =>
@@ -425,13 +481,11 @@ describe("NewsEditorPage", { timeout: 60_000 }, () => {
   });
 });
 
-describe("NewsDetailPage", { timeout: 60_000 }, () => {
-  it("previews the stored HTML in a sandboxed frame", async () => {
-    renderAt("/news/9618");
+describe("NewsListPage title", { timeout: 60_000 }, () => {
+  it("opens the editor from the title (no detail page any more)", async () => {
+    const router = renderAt("/news");
+    fireEvent.click(await screen.findByText("Tin rạp tháng 12"));
 
-    const frame = await screen.findByTitle("Xem trước nội dung bài viết");
-    expect(frame).toHaveAttribute("sandbox", "");
-    expect(frame.getAttribute("srcdoc")).toContain("font-family:Arial");
-    expect(screen.getByText("Sửa bài viết")).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/news/9618/edit"));
   });
 });
