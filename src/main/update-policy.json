@@ -1,15 +1,14 @@
 {
   "enabled": true,
-  "latestVersion": "1.0.125",
+  "latestVersion": "1.0.127",
   "minSupportedVersion": "1.0.125",
-  "mode": "force",
+  "mode": "optional",
   "messages": [
-    "Phim Liên hoan phim bán đúng giá: không áp dụng giảm giá, voucher, U22, đổi điểm; thẻ thành viên chỉ dùng để nhận diện khách.",
-    "Thanh thao tác màn bán vé được thiết kế lại gọn và rõ hơn.",
-    "In vé online: danh sách 2 tab, lọc, sắp xếp và phân trang nhanh hơn.",
-    "Lịch sử hoạt động dễ đọc hơn, lọc được theo thao tác.",
-    "Cấu hình icon ghế đã bán theo toàn rạp, phòng chiếu, phim; hiển thị trên sơ đồ ghế và màn hình khách.",
-    "Cài đặt địa chỉ máy chủ ngay tại màn đăng nhập."
+    "Quản lý bài viết ngay trong ứng dụng: xem, thêm, sửa, công khai hoặc ẩn tin tức, khuyến mãi và các trang nội dung trên website.",
+    "Soạn bài trực quan: chèn ảnh, bảng, liên kết, kéo để đổi cỡ ảnh; nút Xem trước hiển thị bài đúng như trên website.",
+    "Quản lý Liên hoan phim theo từng sự kiện: tạo sự kiện, chọn phim, banner và thứ tự hiển thị.",
+    "Lịch sử hoạt động hiển thị rõ hơn nội dung thay đổi của từng thao tác.",
+    "Sơ đồ ghế tại quầy và màn hình khách luôn hiển thị kiểu ghế chuẩn, dễ nhìn."
   ],
-  "releaseNotesUrl": "https://github.com/hungnc051220/ncc-electron/releases/tag/v1.0.125"
+  "releaseNotesUrl": "https://github.com/hungnc051220/ncc-electron/releases/tag/v1.0.127"
 }
