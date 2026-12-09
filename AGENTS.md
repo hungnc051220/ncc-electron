@@ -98,6 +98,16 @@ Xem thêm [.codex/context/testing.md](.codex/context/testing.md).
 
 Kiểm tra correctness, TypeScript safety, render thừa trong React, stale closure, cleanup effect, loading/error/empty state, dark/light behavior với Antd/Tailwind, query key và invalidation, coupling trong Zustand, an toàn ranh giới IPC, validate filesystem/path, cleanup socket listener và thiếu coverage test. Không nitpick formatting trừ khi ảnh hưởng maintainability.
 
+## Tài liệu luôn nằm trên git
+
+Người dùng làm việc trên nhiều máy (công ty, nhà…). Mọi ngữ cảnh phải lấy được bằng `git pull`, không phụ thuộc máy nào.
+
+- Mọi tài liệu (báo cáo điều tra/audit/QA, kế hoạch, runbook, checkpoint tiến độ, script hỗ trợ…) đặt trong `docs/` và được commit + push. Không để tài liệu chỉ ở máy local, trong worktree, thư mục tạm, archive hay memory của agent.
+- Việc đang dở: ghi checkpoint trong `docs/agents/<tính-năng>/` (đã làm gì, còn gì, PR/nhánh, quyết định đang chờ) để máy khác làm tiếp được.
+- Không thêm `docs/` hay `*.md` vào `.gitignore`. Ngoại lệ duy nhất: file văn phòng có thể chứa dữ liệu cá nhân (`.xlsx`, `.xls`, `.docx`). Khi cần, tóm tắt phần cần thiết thành `.md`, không chép dữ liệu cá nhân.
+- Trước khi commit: quét secret và dữ liệu cá nhân. Chỉ ghi tên biến môi trường, không ghi giá trị credential; template để trống giá trị.
+- Trước khi gỡ worktree hoặc xóa nhánh: tài liệu chưa commit trong đó phải được commit + push trước.
+
 ## File Ngữ Cảnh
 
 - [Kiến trúc](.codex/context/architecture.md)
