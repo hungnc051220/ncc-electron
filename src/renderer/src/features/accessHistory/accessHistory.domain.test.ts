@@ -196,6 +196,7 @@ describe("access history registry", () => {
       "PlanScreeningPolicy",
       "SeatIconConfig",
       "RevenueSplitConfig",
+      "News",
       "Festival",
       "Customer",
       "User"
@@ -225,6 +226,10 @@ describe("access history registry", () => {
   it("classifies technical and sensitive fields", () => {
     expect(isTechnicalAuditField("createdOnUtc")).toBe(true);
     expect(isTechnicalAuditField("filmInfo.pictureId")).toBe(true);
+    expect(isTechnicalAuditField("id")).toBe(true);
+    // Ảnh/video là nội dung người dùng thấy, không phải trường kỹ thuật.
+    expect(isTechnicalAuditField("imageUrl")).toBe(false);
+    expect(isTechnicalAuditField("posterUrl")).toBe(false);
     expect(isSensitiveAuditField("passwordSalt")).toBe(true);
     expect(isSensitiveAuditField("payment.cardCvv2")).toBe(true);
     expect(isSensitiveAuditField("mobile")).toBe(false);
@@ -1007,10 +1012,11 @@ describe("SeatIconConfig activity (StaffAuditLog rows written by /api/pos/seat-i
     expect(JSON.stringify(result.snapshotItems)).toContain("Phòng chiếu");
   });
 
-  it("keeps imageUrl hidden for models that do not declare it", () => {
-    expect(isTechnicalAuditField("imageUrl")).toBe(true);
-    expect(isTechnicalAuditField("imageUrl", "Film")).toBe(true);
+  it("treats imageUrl as content for every model, not as a technical field", () => {
+    expect(isTechnicalAuditField("imageUrl")).toBe(false);
+    expect(isTechnicalAuditField("imageUrl", "Film")).toBe(false);
     expect(isTechnicalAuditField("imageUrl", "SeatIconConfig")).toBe(false);
+    expect(getFieldDefinition("Film", "imageUrl")?.label).toBe("Ảnh");
   });
 });
 
@@ -1303,5 +1309,119 @@ describe("Festival activity (StaffAuditLog rows written by utils/festival-audit.
 
   it("labels the FESTIVAL film status", () => {
     expect(getFieldDefinition("Film", "statusCode")?.valueLabels?.FESTIVAL).toBe("Liên hoan phim");
+  });
+});
+
+describe("news activity (StaffAuditLog rows written by api/pos/news)", () => {
+  // Dạng bản ghi thật trên CinemaTicketDev (StaffAuditLog 10270, 10271).
+  const base = {
+    id: 10270,
+    userId: 1,
+    username: "admin",
+    model: "News",
+    entityId: "9615",
+    action: "UPDATE",
+    timestamp: "2026-12-09T13:48:00+07:00"
+  };
+  const codes = (result: ReturnType<typeof buildActivityViewModel>) =>
+    result.diagnostics.map((item) => item.code);
+
+  it("shows a content change as Nội dung and hides the end date the backend writes on its own", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      oldValues: JSON.stringify({ endDate: "2027-04-02T00:00:00", full: "[HTML 3150 ký tự]" }),
+      newValues: JSON.stringify({ endDate: "2099-12-31T23:59:59", full: "[HTML 3162 ký tự]" }),
+      changedFields: "endDate,full"
+    });
+
+    expect(result.modelLabel).toBe("Bài viết");
+    expect(codes(result)).not.toContain("UNKNOWN_MODEL");
+    expect(codes(result)).not.toContain("UNKNOWN_FIELDS");
+    expect(result.changes.map((change) => change.label)).toEqual(["Nội dung"]);
+    // Không hiện chuỗi "[HTML n ký tự]" của BE: chỉ báo đã sửa nội dung.
+    expect(result.changes[0]).toMatchObject({
+      beforeText: "—",
+      afterText: "Đã chỉnh sửa nội dung",
+      summary: "Đã chỉnh sửa nội dung."
+    });
+    expect(result.summaryItems).toEqual([
+      { type: "snapshot", path: "full", label: "Nội dung", value: "Đã chỉnh sửa nội dung" }
+    ]);
+  });
+
+  it("shows a new cover image as Ảnh đại diện without the old picture id", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      id: 10271,
+      entityId: "9614",
+      oldValues: JSON.stringify({ imageUrl: null, pictureId: 1234 }),
+      newValues: JSON.stringify({
+        imageUrl:
+          "https://res.anvui.vn/dwi5f2bje/image/upload/v1/attachments_ncc/admin/news/cover.png",
+        pictureId: null
+      }),
+      changedFields: "imageUrl,pictureId"
+    });
+
+    expect(codes(result)).not.toContain("UNKNOWN_FIELDS");
+    expect(result.changes.map((change) => change.label)).toEqual(["Ảnh đại diện"]);
+  });
+
+  it("labels publishing with the article statuses", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      oldValues: JSON.stringify({ published: false, endDate: "2027-04-02T00:00:00" }),
+      newValues: JSON.stringify({ published: true, endDate: "2099-12-31T23:59:59" }),
+      changedFields: "published,endDate"
+    });
+
+    expect(result.changes.map((change) => change.label)).toEqual(["Trạng thái"]);
+  });
+
+  it("shows only the fields of the POS form when an article is created", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      id: 10300,
+      entityId: "9700",
+      action: "CREATE",
+      newValues: JSON.stringify({
+        title: "Bài mới",
+        short: "",
+        full: "[HTML 20 ký tự]",
+        zoneId: 3,
+        published: false,
+        startDate: "2026-12-09T15:00:00",
+        endDate: "2099-12-31T23:59:59",
+        orderNo: 0,
+        allowComments: false,
+        isHot: false,
+        isFocus: false,
+        metaKeywords: null,
+        metaDescription: null,
+        metaTitle: null,
+        pictureId: null,
+        pictureIds: null,
+        imageUrl: null
+      })
+    });
+
+    expect(codes(result)).not.toContain("UNKNOWN_FIELDS");
+    expect(result.entityLabel).toContain("Bài mới");
+    const labels = result.snapshotItems.map((item) => item.label);
+    expect(labels).toEqual(
+      expect.arrayContaining(["Tiêu đề", "Nội dung", "Nhóm bài viết", "Trạng thái"])
+    );
+    expect(result.snapshotItems.find((item) => item.path === "full")?.valueText).toBe(
+      "Đã soạn nội dung"
+    );
+    for (const hidden of [
+      "Ngày kết thúc",
+      "Thứ tự hiển thị",
+      "Cho phép bình luận",
+      "Tiêu điểm",
+      "Ảnh (cũ)"
+    ]) {
+      expect(labels).not.toContain(hidden);
+    }
   });
 });

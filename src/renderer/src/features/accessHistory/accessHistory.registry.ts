@@ -122,7 +122,12 @@ const COMMON_FIELDS: Record<string, AuditFieldDefinition> = {
   total: field("Tổng tiền", "money", 30),
   quantity: field("Số lượng", "number", 30),
   percent: field("Tỷ lệ", "number", 40),
-  orderNo: field("Thứ tự hiển thị", "number", 70)
+  orderNo: field("Thứ tự hiển thị", "number", 70),
+  imageUrl: field("Ảnh", "text", 45),
+  pictureUrl: field("Ảnh", "text", 45),
+  posterUrl: field("Ảnh poster", "text", 45),
+  trailerUrl: field("Trailer", "text", 46),
+  videoUrl: field("Video", "text", 46)
 };
 
 const relationField = (
@@ -578,6 +583,43 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       })
     }
   },
+  // Quản lý bài viết: BE ghi StaffAuditLog model `News` (`api/pos/news`, `toAuditValues`): CREATE là ảnh chụp các
+  // cột ghi, UPDATE chỉ các cột đổi. Nhãn theo form Thêm/Sửa bài viết. `full` được BE rút gọn thành "[HTML n ký tự]".
+  // Ẩn những gì người dùng không thao tác trên POS: `endDate` (bài viết không còn ngày kết thúc, BE tự ghi 2099-12-31
+  // khi tạo hoặc ghi bài Công khai), `pictureId` (ảnh cũ, BE tự xóa khi đổi ảnh đại diện) và các cột POS không cho sửa.
+  News: {
+    label: "Bài viết",
+    sentenceLabel: "bài viết",
+    entityNamePaths: ["title"],
+    allowCommonFields: false,
+    fields: {
+      title: field("Tiêu đề", "text", 1),
+      published: field("Trạng thái", "boolean", 2, {
+        booleanLabels: { true: "Công khai", false: "Đang ẩn" }
+      }),
+      // BE ghi nội dung là "[HTML n ký tự]": chỉ báo đã sửa, không hiện chuỗi này.
+      full: field("Nội dung", "text", 3, {
+        changedText: "Đã chỉnh sửa nội dung",
+        presentText: "Đã soạn nội dung"
+      }),
+      imageUrl: field("Ảnh đại diện", "text", 4),
+      short: field("Tóm tắt", "text", 5),
+      zoneId: field("Nhóm bài viết", "number", 6),
+      startDate: field("Thời gian hiển thị", "datetime", 7),
+      isHot: field("Tin nổi bật", "boolean", 8, {
+        booleanLabels: { true: "Nổi bật", false: "Không nổi bật" }
+      }),
+      pictureIds: field("Ảnh bài viết (Giới thiệu)", "text", 9),
+      endDate: field("Ngày kết thúc", "date", 90, HIDDEN),
+      pictureId: field("Ảnh (cũ)", "number", 90, HIDDEN),
+      orderNo: field("Thứ tự hiển thị", "number", 90, HIDDEN),
+      allowComments: field("Cho phép bình luận", "boolean", 90, HIDDEN),
+      isFocus: field("Tiêu điểm", "boolean", 90, HIDDEN),
+      metaTitle: field("Tiêu đề SEO", "text", 90, HIDDEN),
+      metaDescription: field("Mô tả SEO", "text", 90, HIDDEN),
+      metaKeywords: field("Từ khóa SEO", "text", 90, HIDDEN)
+    }
+  },
   // Quản lý Liên hoan phim: BE ghi StaffAuditLog model `Festival` (`utils/festival-audit.ts`). CREATE/DELETE là ảnh
   // chụp (kèm `films` một dòng "1. Tên (#id); 2. ..." và `filmCount`); UPDATE chỉ các trường đổi, phim thay đổi là
   // dòng chữ (`addedFilms`...), kèm `operation` (công khai/ẩn/kéo dài/rút ngắn hiển thị) và `impactAcknowledged`.
@@ -708,6 +750,11 @@ const SENSITIVE_FIELD_PATTERNS = [
   /^transactionid$/
 ];
 
+/**
+ * Trường kỹ thuật: khóa, phiên bản, dấu thời gian/người tạo-sửa, cấu hình cửa hàng/ACL, phân trang, SEO, `pictureId`
+ * (mã ảnh của bảng Picture). KHÔNG phải trường kỹ thuật: nội dung người dùng nhìn thấy như ảnh/video (`imageUrl`,
+ * `posterUrl`, `trailerUrl`…) — xem docs/agents/access-history.md.
+ */
 const TECHNICAL_FIELDS = new Set([
   "id",
   // Bộ đếm khóa lạc quan (vd. U22PriceConfig.version): không phải nội dung nghiệp vụ.
@@ -725,11 +772,6 @@ const TECHNICAL_FIELDS = new Set([
   "subjecttoacl",
   "limitedtostores",
   "pictureid",
-  "pictureurl",
-  "imageurl",
-  "posterurl",
-  "trailerurl",
-  "videourl",
   "metadescription",
   "metakeyword",
   "metakeywords",
@@ -768,7 +810,7 @@ export const isSensitiveAuditField = (path: string) => {
 
 /**
  * Field kỹ thuật bị ẩn khỏi nội dung thay đổi, trừ khi model khai báo rõ field đó là nội dung nghiệp vụ
- * (vd `imageUrl` của SeatIconConfig chính là ảnh icon được đổi).
+ * (trường kỹ thuật là khóa, phiên bản, dấu thời gian…; ảnh/video như `imageUrl` là nội dung, không bị ẩn ở đây).
  */
 export const isTechnicalAuditField = (path: string, model?: string | null) => {
   if (!TECHNICAL_FIELDS.has(normalizePolicyKey(path))) return false;
