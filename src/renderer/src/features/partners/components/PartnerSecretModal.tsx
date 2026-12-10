@@ -2,37 +2,33 @@ import type { IssuedPartnerCredential } from "@shared/types";
 import { Alert, Button, Checkbox, Modal, Typography } from "antd";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
+import { formatPartnerDateTime } from "../partner.utils";
 import { PartnerEnvironmentTag } from "./PartnerTags";
 import CopyButton from "./CopyButton";
 
 const { Text } = Typography;
 
-/** Ô secret tự che lại sau thời gian này kể từ lần bấm "Hiện". */
+/** Ô Secret Key tự che lại sau thời gian này kể từ lần bấm "Hiện". */
 export const SECRET_AUTO_MASK_MS = 30_000;
 
 const MASKED_SECRET = "•".repeat(24);
 
 interface PartnerSecretModalProps {
-  /** Kết quả cấp/thay: chỉ sống trong state của trang cho tới khi đóng modal. */
+  /** Kết quả cấp/thay: chỉ sống trong state của tab cho tới khi đóng modal. */
   issued: IssuedPartnerCredential;
   partnerName: string;
-  tokenUrl: string | null;
-  /** Trang xóa `issued` khỏi state (secret không còn trong bộ nhớ của component). */
+  baseUrl: string | null;
+  /** Tab xóa `issued` khỏi state (Secret Key không còn trong bộ nhớ của component). */
   onClose: () => void;
 }
 
 /**
- * Hiển thị client secret MỘT LẦN ngay sau khi cấp/thay. Secret không được ghi ra console/log, storage, cache React
- * Query, URL hay history; chỉ nằm trong DOM khi người dùng bấm "Hiện" (mặc định che, tự che sau 30 giây). Modal không
- * đóng bằng X / nền / Esc: chỉ đóng sau khi xác nhận đã lưu, và khi đóng thì trang xóa secret khỏi state.
+ * Hiển thị API Key + Secret Key MỘT LẦN ngay sau khi cấp/thay. Secret Key không được ghi ra console/log, storage,
+ * cache React Query, URL hay history; chỉ nằm trong DOM khi người dùng bấm "Hiện" (mặc định che, tự che sau 30 giây).
+ * Modal không đóng bằng X / nền / Esc: chỉ đóng sau khi xác nhận đã lưu, và khi đóng thì tab xóa secret khỏi state.
  */
-const PartnerSecretModal = ({
-  issued,
-  partnerName,
-  tokenUrl,
-  onClose
-}: PartnerSecretModalProps) => {
-  const { credential, clientSecret } = issued;
+const PartnerSecretModal = ({ issued, partnerName, baseUrl, onClose }: PartnerSecretModalProps) => {
+  const { credential, secretKey } = issued;
   const [revealed, setRevealed] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
 
@@ -45,8 +41,8 @@ const PartnerSecretModal = ({
   return (
     <Modal
       open
-      title="Thông tin kết nối mới: client secret CHỈ HIỂN THỊ MỘT LẦN"
-      width={620}
+      title="API Key mới: Secret Key CHỈ HIỂN THỊ MỘT LẦN"
+      width={640}
       closable={false}
       keyboard={false}
       mask={{ closable: false }}
@@ -61,8 +57,8 @@ const PartnerSecretModal = ({
         className="mb-4"
         type="warning"
         showIcon
-        title="Sao chép và lưu client secret ngay. Đóng hộp thoại này là không ai xem lại được."
-        description="Hệ thống chỉ lưu bản băm (hash) của secret. Nếu mất secret, phải “Thay” thông tin kết nối để tạo secret mới. Bàn giao cho đại lý qua kênh bảo mật đã thống nhất, không gửi qua nhóm chat, email thường hay ảnh chụp màn hình."
+        title="Chỉ hiển thị một lần; NCC chỉ lưu bản mã hoá."
+        description="Sao chép và lưu Secret Key ngay: đóng hộp thoại này là không ai xem lại được. Mất Secret Key thì phải “Thay API Key” để tạo cặp mới. Bàn giao cho đại lý qua kênh bảo mật đã thống nhất, không gửi qua nhóm chat, email thường hay ảnh chụp màn hình."
       />
       <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-4 gap-y-3 text-sm">
         <dt className="text-slate-500 dark:text-slate-400">Đại lý</dt>
@@ -73,24 +69,24 @@ const PartnerSecretModal = ({
           <PartnerEnvironmentTag environment={credential.environment} />
         </dd>
 
-        <dt className="text-slate-500 dark:text-slate-400">Client ID</dt>
+        <dt className="text-slate-500 dark:text-slate-400">API Key</dt>
         <dd className="m-0 flex min-w-0 items-center gap-2">
-          <Text className="min-w-0 break-all font-medium">{credential.clientId}</Text>
+          <Text className="min-w-0 font-medium break-all">{credential.apiKey}</Text>
           <CopyButton
-            value={credential.clientId}
-            label="Sao chép Client ID"
-            successMessage="Đã sao chép Client ID"
+            value={credential.apiKey}
+            label="Sao chép API Key"
+            successMessage="Đã sao chép API Key"
           />
         </dd>
 
-        <dt className="text-slate-500 dark:text-slate-400">Client secret</dt>
+        <dt className="text-slate-500 dark:text-slate-400">Secret Key</dt>
         <dd className="m-0 min-w-0">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span
               data-testid="partner-secret-value"
               className="min-w-0 flex-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 font-medium break-all select-all dark:border-app-border dark:bg-app-bg"
             >
-              {revealed ? clientSecret : MASKED_SECRET}
+              {revealed ? secretKey : MASKED_SECRET}
             </span>
             <Button
               size="small"
@@ -100,26 +96,31 @@ const PartnerSecretModal = ({
               {revealed ? "Che" : "Hiện"}
             </Button>
             <CopyButton
-              value={clientSecret}
-              label="Sao chép Client secret"
-              successMessage="Đã sao chép client secret"
+              value={secretKey}
+              label="Sao chép Secret Key"
+              successMessage="Đã sao chép Secret Key"
               text="Sao chép"
             />
           </div>
           <Text type="secondary" className="mt-1 block text-xs">
-            Tự che lại sau 30 giây. Bảng thông tin kết nối chỉ hiện 4 ký tự cuối.
+            Tự che lại sau 30 giây. Dùng để ký (HMAC-SHA256) mọi request, không gửi kèm request.
           </Text>
         </dd>
 
-        {tokenUrl && (
+        <dt className="text-slate-500 dark:text-slate-400">Hết hạn</dt>
+        <dd className="m-0">
+          {credential.expiresAt ? formatPartnerDateTime(credential.expiresAt) : "Không thời hạn"}
+        </dd>
+
+        {baseUrl && (
           <>
-            <dt className="text-slate-500 dark:text-slate-400">Token URL</dt>
+            <dt className="text-slate-500 dark:text-slate-400">Base URL</dt>
             <dd className="m-0 flex min-w-0 items-center gap-2">
-              <Text className="min-w-0 break-all">{tokenUrl}</Text>
+              <Text className="min-w-0 break-all">{baseUrl}</Text>
               <CopyButton
-                value={tokenUrl}
-                label="Sao chép Token URL"
-                successMessage="Đã sao chép Token URL"
+                value={baseUrl}
+                label="Sao chép Base URL"
+                successMessage="Đã sao chép Base URL"
               />
             </dd>
           </>
@@ -130,7 +131,7 @@ const PartnerSecretModal = ({
         checked={confirmed}
         onChange={(event) => setConfirmed(event.target.checked)}
       >
-        Tôi đã lưu client secret và sẽ gửi cho đại lý qua kênh bảo mật
+        Tôi đã lưu Secret Key và sẽ gửi cho đại lý qua kênh bảo mật
       </Checkbox>
     </Modal>
   );

@@ -3,6 +3,7 @@ import type {
   CreatePartnerDto,
   IssuedPartnerCredential,
   IssuePartnerCredentialDto,
+  LockPartnerConnectionDto,
   Partner,
   PartnerActivityPage,
   PartnerActivityQuery,
@@ -15,8 +16,9 @@ import type {
   PartnerTransactionQuery,
   RevokePartnerCredentialDto,
   RotatePartnerCredentialDto,
-  UpdatePartnerAllowedIpsDto,
-  UpdatePartnerDto
+  UnlockPartnerConnectionDto,
+  UpdatePartnerDto,
+  UpdatePartnerSecurityDto
 } from "@shared/types";
 import { api } from "./client";
 
@@ -39,7 +41,7 @@ export interface PartnerCredentialTarget {
 
 /**
  * API quản trị đại lý (quyền `partners` / `partner_credentials`, backend kiểm tra lại từng route).
- * `issueCredential` / `rotateCredential` trả `clientSecret` MỘT LẦN: chỉ chuyển thẳng cho modal hiển thị, không
+ * `issueCredential` / `rotateCredential` trả `secretKey` MỘT LẦN: chỉ chuyển thẳng cho modal hiển thị, không
  * log, không lưu cache/storage (xem `hooks/partners/usePartnerMutations.ts`).
  */
 export const partnersApi = {
@@ -135,29 +137,36 @@ export const partnersApi = {
     );
     return res.data;
   },
-  /** Dừng khẩn cấp: thu hồi mọi credential ACTIVE của đại lý (mọi môi trường trong DB này). */
-  revokeAllCredentials: async ({
-    partnerId,
+  /** IP Whitelist + giới hạn request/phút (thay toàn bộ, kèm `version`). */
+  updateSecurity: async ({
+    id,
     dto
   }: {
-    partnerId: number;
-    dto: RevokePartnerCredentialDto;
-  }): Promise<PartnerCredentialList> => {
-    const res = await api.post<PartnerCredentialList>(
-      `${credentialsUrl(partnerId)}/revoke-all`,
-      dto
-    );
+    id: number;
+    dto: UpdatePartnerSecurityDto;
+  }): Promise<Partner> => {
+    const res = await api.put<Partner>(`${PARTNERS_URL}/${id}/security`, dto);
     return res.data;
   },
-  updateAllowedIps: async ({
-    partnerId,
-    credentialId,
+  /** Khoá kết nối: mọi request Partner API của đại lý bị từ chối trên mọi máy chủ. */
+  lockConnection: async ({
+    id,
     dto
-  }: PartnerCredentialTarget & { dto: UpdatePartnerAllowedIpsDto }): Promise<PartnerCredential> => {
-    const res = await api.put<PartnerCredential>(
-      `${credentialsUrl(partnerId)}/${credentialId}/allowed-ips`,
-      dto
-    );
+  }: {
+    id: number;
+    dto: LockPartnerConnectionDto;
+  }): Promise<Partner> => {
+    const res = await api.post<Partner>(`${PARTNERS_URL}/${id}/lock`, dto);
+    return res.data;
+  },
+  unlockConnection: async ({
+    id,
+    dto
+  }: {
+    id: number;
+    dto: UnlockPartnerConnectionDto;
+  }): Promise<Partner> => {
+    const res = await api.post<Partner>(`${PARTNERS_URL}/${id}/unlock`, dto);
     return res.data;
   }
 };

@@ -14,19 +14,18 @@ import { Alert, Button } from "antd";
 import { useMemo, useState } from "react";
 import { classifyPartnerError } from "../partner.utils";
 
-const AUDIT_MODELS = ["Partner", "PartnerCredential"];
-
 /**
  * Bản ghi BE (không có EntityId: mọi dòng đều của đại lý này) → view-model của Lịch sử truy cập. Tên đại lý hiện tại
- * dùng làm nhãn đối tượng khi dòng log không tự mang tên (đổi trạng thái, thông tin kết nối).
+ * dùng làm nhãn đối tượng khi dòng log của đại lý không tự mang tên (đổi trạng thái, bảo mật kết nối, khoá); dòng API
+ * Key tự mang đối tượng "Credential #Id".
  */
 export const toPartnerActivityViewModel = (partner: Pick<Partner, "id" | "name">) => {
-  const entity = Object.fromEntries(
-    AUDIT_MODELS.map((model) => [
-      getAuditEntityReferenceKey(model, partner.id) ?? model,
-      { label: partner.name, source: "current" as const }
-    ])
-  );
+  const entity = {
+    [getAuditEntityReferenceKey("Partner", partner.id) ?? "Partner"]: {
+      label: partner.name,
+      source: "current" as const
+    }
+  };
   const references: AuditReferenceLabels = { entity };
   return (activity: PartnerActivity): ActivityViewModel =>
     buildActivityViewModel({ ...activity, entityId: String(partner.id) }, { references });
@@ -38,7 +37,7 @@ interface PartnerActivityTabProps {
   canView: boolean;
 }
 
-/** Tab "Lịch sử hoạt động": StaffAuditLog của đại lý và thông tin kết nối (không bao giờ có secret). */
+/** Lịch sử hoạt động (trong tab "Hoạt động & trạng thái"): StaffAuditLog của đại lý và API Key (không có secret). */
 const PartnerActivityTab = ({ partner, canView }: PartnerActivityTabProps) => {
   const { can } = usePermission();
   const [current, setCurrent] = useState(1);

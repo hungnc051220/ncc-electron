@@ -9,9 +9,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { partnerKeys } from "./keys";
 
 /**
- * Mọi thao tác ghi làm mới toàn bộ key `["partners", ...]` (danh sách, chi tiết, credential, lịch sử). 404/409
- * (đại lý/credential đã đổi hoặc bị xóa, xung đột phiên bản, đủ giới hạn credential) cũng làm mới để UI không giữ
- * dữ liệu cũ.
+ * Mọi thao tác ghi làm mới toàn bộ key `["partners", ...]` (danh sách, chi tiết, API Key, lịch sử). 404/409
+ * (đại lý / API Key đã đổi hoặc bị xóa, xung đột phiên bản, đã khoá / đã mở khoá, đủ giới hạn API Key) cũng làm mới
+ * để UI không giữ dữ liệu cũ.
  */
 const useInvalidatePartners = () => {
   const queryClient = useQueryClient();
@@ -41,12 +41,12 @@ export const useChangePartnerStatus = () => {
   return useMutation({ mutationFn: partnersApi.changeStatus, ...handlers });
 };
 
-/** Nhận credential vừa cấp/thay kèm `clientSecret` (chỉ để mở modal hiển thị một lần). */
+/** Nhận API Key vừa cấp/thay kèm `secretKey` (chỉ để mở modal hiển thị một lần). */
 export type PartnerSecretSink = (issued: IssuedPartnerCredential) => void;
 
 /**
- * Cấp credential. `clientSecret` đi thẳng từ phản hồi vào `onIssued` (state của modal hiển thị một lần) và KHÔNG
- * nằm trong kết quả mutation: MutationCache / devtools của React Query chỉ giữ metadata credential.
+ * Cấp API Key. `secretKey` đi thẳng từ phản hồi vào `onIssued` (state của modal hiển thị một lần) và KHÔNG nằm
+ * trong kết quả mutation: MutationCache / devtools của React Query chỉ giữ metadata API Key.
  */
 export const useIssuePartnerCredential = (onIssued: PartnerSecretSink) => {
   const handlers = useInvalidatePartners();
@@ -60,7 +60,7 @@ export const useIssuePartnerCredential = (onIssued: PartnerSecretSink) => {
   });
 };
 
-/** Thay credential (secret mới, bản cũ còn dùng `graceHours` giờ): secret xử lý như `useIssuePartnerCredential`. */
+/** Thay API Key (cặp API Key + Secret Key mới, bản cũ còn dùng `graceHours` giờ): xử lý secret như khi cấp. */
 export const useRotatePartnerCredential = (onIssued: PartnerSecretSink) => {
   const handlers = useInvalidatePartners();
   return useMutation({
@@ -82,13 +82,18 @@ export const useRevokePartnerCredential = () => {
   return useMutation({ mutationFn: partnersApi.revokeCredential, ...handlers });
 };
 
-/** Dừng khẩn cấp: thu hồi mọi credential còn hiệu lực của đại lý. */
-export const useRevokeAllPartnerCredentials = () => {
+/** IP Whitelist + giới hạn request/phút (quyền `partner_credentials.update`). */
+export const useUpdatePartnerSecurity = () => {
   const handlers = useInvalidatePartners();
-  return useMutation({ mutationFn: partnersApi.revokeAllCredentials, ...handlers });
+  return useMutation({ mutationFn: partnersApi.updateSecurity, ...handlers });
 };
 
-export const useUpdatePartnerAllowedIps = () => {
+export const useLockPartnerConnection = () => {
   const handlers = useInvalidatePartners();
-  return useMutation({ mutationFn: partnersApi.updateAllowedIps, ...handlers });
+  return useMutation({ mutationFn: partnersApi.lockConnection, ...handlers });
+};
+
+export const useUnlockPartnerConnection = () => {
+  const handlers = useInvalidatePartners();
+  return useMutation({ mutationFn: partnersApi.unlockConnection, ...handlers });
 };

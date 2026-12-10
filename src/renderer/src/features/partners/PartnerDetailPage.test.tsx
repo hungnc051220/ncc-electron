@@ -6,6 +6,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PartnerDetailPage from "./PartnerDetailPage";
 import { SECRET_AUTO_MASK_MS } from "./components/PartnerSecretModal";
+import { partnerLockImpactText } from "./partner.utils";
 import {
   ALL_CREDENTIAL_ACTIONS,
   ALL_PARTNER_ACTIONS,
@@ -30,7 +31,8 @@ vi.mock("@renderer/socket/socket", () => ({
 }));
 
 const SECRET = "nccs_TEST-ONLY-9f3c1a7e5b2d4c6e8a0b";
-const NEW_CLIENT_ID = "ncc_sbx_zalopay_77aa01ff";
+const NEW_API_KEY = "ncc_sbx_zalopay_77aa01ff";
+const API_KEY = "ncc_sbx_zalopay_3f9a12bc";
 
 let requests: RecordedRequest[];
 let currentPartner: Partner;
@@ -43,10 +45,20 @@ const renderDetail = (tab?: string) =>
 
 const issuedCredential = credentialFixture({
   id: 32,
-  clientId: NEW_CLIENT_ID,
+  apiKey: NEW_API_KEY,
   secretHint: SECRET.slice(-4),
-  lastTokenIssuedAt: null
+  lastUsedAt: null,
+  lastUsedIp: null
 });
+
+const lockedPartner = (overrides: Partial<Partner> = {}) =>
+  partnerFixture({
+    connectionLocked: true,
+    connectionLockReason: "Nghi lộ Secret Key",
+    connectionLockedAt: "2026-12-10T11:00:00+07:00",
+    connectionLockedBy: "secops",
+    ...overrides
+  });
 
 beforeEach(async () => {
   await startPartnerApi();
@@ -59,10 +71,10 @@ beforeEach(async () => {
       HttpResponse.json({ serverEnvironment: "SANDBOX", items: [credentialFixture()] })
     ),
     http.post(`${BASE}/8/credentials`, () =>
-      HttpResponse.json({ credential: issuedCredential, clientSecret: SECRET })
+      HttpResponse.json({ credential: issuedCredential, secretKey: SECRET }, { status: 201 })
     ),
     http.post(`${BASE}/8/credentials/31/rotate`, () =>
-      HttpResponse.json({ credential: issuedCredential, clientSecret: SECRET })
+      HttpResponse.json({ credential: issuedCredential, secretKey: SECRET }, { status: 201 })
     ),
     http.get(`${BASE}/8/transactions`, () =>
       HttpResponse.json({
@@ -98,14 +110,9 @@ beforeEach(async () => {
             model: "PartnerCredential",
             userId: 1,
             username: "admin",
-            changedFields: ["credentialId", "environment", "allowedIps", "note"],
+            changedFields: ["credentialId", "environment", "expiresAt", "note"],
             oldValues: null,
-            newValues: {
-              credentialId: 31,
-              environment: "SANDBOX",
-              allowedIps: "203.0.113.10",
-              note: null
-            }
+            newValues: { credentialId: 31, environment: "SANDBOX", expiresAt: null, note: null }
           },
           {
             id: 500,
@@ -135,33 +142,52 @@ const requested = (method: string, pathname: string) =>
   requests.filter((request) => request.method === method && request.url.pathname === pathname);
 
 describe("PartnerDetailPage", { timeout: 60_000 }, () => {
-  it("shows the partner information and gates status actions behind “Duyệt”", async () => {
+  it("shows the general information with the licensed scope", async () => {
     grantPermissions(["access", "list", "view", "update"]);
     renderDetail();
 
     expect(await screen.findByRole("heading", { name: "ZaloPay" }, slow)).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: "Thông tin chung", selected: true })
+    ).toBeInTheDocument();
     expect(screen.getByText("Đại lý ZALOPAY")).toBeInTheDocument();
     expect(screen.getByText("Payments.Partner.ZALOPAY · partner_zalopay")).toBeInTheDocument();
+    expect(screen.getByText("zalopay.vn")).toBeInTheDocument();
+    expect(screen.getByText("Thông tin quản lý, không phải cơ chế xác thực.")).toBeInTheDocument();
+    expect(screen.getByText("Không (mặc định)")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sửa thông tin" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Tạm dừng" })).toBeDisabled();
+    expect(screen.queryByText("Đã khoá kết nối")).not.toBeInTheDocument();
   });
 
-  it("suspends only with a reason and the typed partner code, sending the version on screen", async () => {
+  it("gates sales and lock actions behind “Duyệt” and the connection security “Sửa”", async () => {
+    grantPermissions(["access", "list", "view", "update"], ["view"]);
+    renderDetail("status");
+
+    expect(await screen.findByRole("button", { name: "Tạm dừng bán vé mới" }, slow)).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Khoá kết nối" })).toBeDisabled();
+    expect(screen.getByText("10:40 10/12/2026")).toBeInTheDocument();
+    expect(screen.getByText("0 đơn chờ đại lý xác nhận")).toBeInTheDocument();
+    expect(screen.getByText("Đang mở")).toBeInTheDocument();
+  });
+
+  it("suspends new sales only with a reason and the typed partner code, sending the version on screen", async () => {
     grantPermissions(ALL_PARTNER_ACTIONS);
     server.use(
       http.patch(`${BASE}/8/status`, () =>
         HttpResponse.json(partnerFixture({ status: "SUSPENDED", version: 4 }))
       )
     );
-    renderDetail();
+    renderDetail("status");
     await screen.findByRole("heading", { name: "ZaloPay" }, slow);
 
-    clickRoleButton(document.body, "Tạm dừng");
-    const modal = await findModal("Tạm dừng đại lý ZaloPay?");
+    clickRoleButton(document.body, "Tạm dừng bán vé mới");
+    const modal = await findModal("Tạm dừng bán vé mới của đại lý ZaloPay?");
     expect(within(modal).getByText(/dừng có kiểm soát/)).toBeInTheDocument();
-    expect(within(modal).getByText(/Dừng khẩn cấp/)).toBeInTheDocument();
+    expect(
+      within(modal).getByText("Cần chặn ngay mọi request (nghi lộ Secret Key)?")
+    ).toBeInTheDocument();
 
-    clickRoleButton(modal, "Tạm dừng");
+    clickRoleButton(modal, "Tạm dừng bán vé mới");
     expect(
       await within(modal).findByText("Vui lòng nhập lý do", undefined, slow)
     ).toBeInTheDocument();
@@ -173,7 +199,7 @@ describe("PartnerDetailPage", { timeout: 60_000 }, () => {
     fireEvent.change(within(modal).getByLabelText("Mã đại lý xác nhận"), {
       target: { value: "zalopay" }
     });
-    clickRoleButton(modal, "Tạm dừng");
+    clickRoleButton(modal, "Tạm dừng bán vé mới");
 
     await waitFor(
       () => expect(requested("PATCH", "/api/pos/partners/8/status")).toHaveLength(1),
@@ -183,6 +209,87 @@ describe("PartnerDetailPage", { timeout: 60_000 }, () => {
       version: 3,
       status: "SUSPENDED",
       reason: "Đối soát lệch"
+    });
+  });
+
+  it("locks the connection after stating the impact with the pending orders, then shows the banner", async () => {
+    grantPermissions(ALL_PARTNER_ACTIONS, ["view", "update"]);
+    currentPartner = partnerFixture({ pendingOrderCount: 2 });
+    server.use(
+      http.post(`${BASE}/8/lock`, () => {
+        currentPartner = lockedPartner({ pendingOrderCount: 2, version: 4 });
+        return HttpResponse.json(currentPartner);
+      })
+    );
+    renderDetail("status");
+    await screen.findByRole("heading", { name: "ZaloPay" }, slow);
+
+    clickRoleButton(document.body, "Khoá kết nối");
+    const modal = await findModal("Khoá kết nối đại lý ZaloPay?");
+    expect(within(modal).getByText(partnerLockImpactText(2))).toBeInTheDocument();
+    clickRoleButton(modal, "Khoá kết nối");
+    expect(
+      await within(modal).findByText("Vui lòng nhập lý do khoá", undefined, slow)
+    ).toBeInTheDocument();
+    expect(requested("POST", "/api/pos/partners/8/lock")).toHaveLength(0);
+
+    fireEvent.change(within(modal).getByLabelText("Lý do khoá"), {
+      target: { value: "Nghi lộ Secret Key" }
+    });
+    fireEvent.change(within(modal).getByLabelText("Mã đại lý xác nhận"), {
+      target: { value: "ZALOPAY" }
+    });
+    clickRoleButton(modal, "Khoá kết nối");
+
+    expect(
+      await screen.findByText(
+        "Đã khoá kết nối: mọi request Partner API của đại lý đang bị từ chối trên tất cả server.",
+        undefined,
+        slow
+      )
+    ).toBeInTheDocument();
+    expect(requested("POST", "/api/pos/partners/8/lock")[0].body).toEqual({
+      version: 3,
+      reason: "Nghi lộ Secret Key"
+    });
+    expect(
+      await screen.findByRole("button", { name: "Mở khoá kết nối" }, slow)
+    ).toBeInTheDocument();
+  });
+
+  it("unlocks with an optional reason, sent as null when blank", async () => {
+    grantPermissions(ALL_PARTNER_ACTIONS, ["view", "update"]);
+    currentPartner = lockedPartner();
+    server.use(
+      http.post(`${BASE}/8/unlock`, () => {
+        currentPartner = partnerFixture({ version: 4 });
+        return HttpResponse.json(currentPartner);
+      })
+    );
+    renderDetail("status");
+
+    expect(
+      await screen.findByText(
+        "Đã khoá kết nối: mọi request Partner API của đại lý đang bị từ chối trên tất cả server.",
+        undefined,
+        slow
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Lý do: Nghi lộ Secret Key\. Khoá lúc 11:00 10\/12\/2026 · secops/)
+    ).toBeInTheDocument();
+
+    clickRoleButton(document.body, "Mở khoá kết nối");
+    const modal = await findModal("Mở khoá kết nối đại lý ZaloPay?");
+    clickRoleButton(modal, "Mở khoá kết nối");
+
+    await waitFor(
+      () => expect(requested("POST", "/api/pos/partners/8/unlock")).toHaveLength(1),
+      slow
+    );
+    expect(requested("POST", "/api/pos/partners/8/unlock")[0].body).toEqual({
+      version: 3,
+      reason: null
     });
   });
 
@@ -227,65 +334,176 @@ describe("PartnerDetailPage", { timeout: 60_000 }, () => {
     await waitFor(() => expect(requested("PUT", "/api/pos/partners/8")).toHaveLength(2), slow);
     expect(requested("PUT", "/api/pos/partners/8")[1].body).toMatchObject({
       version: 4,
-      contactName: "Trần Thị B"
+      contactName: "Trần Thị B",
+      licensedDomains: ["zalopay.vn"],
+      redistributionAllowed: false,
+      redistributionNote: null
     });
   });
 
-  it("shows the connection guide and credentials read-only without credential write rights", async () => {
+  it("shows IP Whitelist and API keys read-only without connection security write rights", async () => {
     grantPermissions(ALL_PARTNER_ACTIONS, ["view"]);
-    renderDetail("connection");
+    renderDetail("security");
 
-    expect(
-      await screen.findByText("ncc_sbx_zalopay_3f9a12bc", undefined, slow)
-    ).toBeInTheDocument();
-    expect(screen.getByText("#31 · Secret ••••x9Qa")).toBeInTheDocument();
-    expect(screen.getByText(CONNECTION_INFO.tokenUrl!)).toBeInTheDocument();
+    expect(await screen.findByText(API_KEY, undefined, slow)).toBeInTheDocument();
+    expect(screen.getByText("Credential #31")).toBeInTheDocument();
+    expect(screen.getByText("IP 203.0.113.10")).toBeInTheDocument();
+    expect(screen.getByText("Đang bật")).toBeInTheDocument();
     expect(screen.getByText(/Máy chủ đang kết nối:/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Cấp thông tin kết nối/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Dừng khẩn cấp/ })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Thao tác ncc_sbx_zalopay_3f9a12bc")).not.toBeInTheDocument();
+    expect(screen.getByText("(mặc định máy chủ)")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Cấp API Key/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Sửa IP Whitelist/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(`Thao tác ${API_KEY}`)).not.toBeInTheDocument();
+    // Không hiện bất kỳ phần nào của Secret Key, kể cả 4 ký tự cuối.
+    expect(document.body.textContent).not.toContain("x9Qa");
   });
 
-  it("never asks for credentials without the credential view permission", async () => {
+  it("never asks for API keys without the connection security view permission", async () => {
     grantPermissions(ALL_PARTNER_ACTIONS);
-    renderDetail("connection");
+    renderDetail("security");
 
     expect(
-      await screen.findByText("Bạn chưa được cấp quyền xem thông tin kết nối", undefined, slow)
+      await screen.findByText("Bạn chưa được cấp quyền xem API Key của đại lý", undefined, slow)
     ).toBeInTheDocument();
+    expect(screen.getByText("IP Whitelist và giới hạn request")).toBeInTheDocument();
     expect(requested("GET", "/api/pos/partners/8/credentials")).toHaveLength(0);
   });
 
-  it("shows a new client secret once and keeps it out of storage, caches, logs and the URL", async () => {
+  it("saves the IP Whitelist and rate limit with the version, showing rejected entries on the field", async () => {
+    grantPermissions(ALL_PARTNER_ACTIONS, ["view", "update"]);
+    let puts = 0;
+    server.use(
+      http.put(`${BASE}/8/security`, () => {
+        puts += 1;
+        return puts === 1
+          ? HttpResponse.json(
+              {
+                statusCode: 422,
+                code: "PARTNER_IP_WHITELIST_INVALID",
+                message: "invalid",
+                details: { entries: ["2001:db8::/48"] }
+              },
+              { status: 422 }
+            )
+          : HttpResponse.json(partnerFixture({ version: 4 }));
+      })
+    );
+    renderDetail("security");
+    await screen.findByText(API_KEY, undefined, slow);
+
+    clickRoleButton(document.body, "Sửa IP Whitelist / giới hạn");
+    const modal = await findModal("IP Whitelist và giới hạn request: ZaloPay");
+    const ips = within(modal).getByLabelText("Danh sách IP được phép");
+    fireEvent.change(ips, { target: { value: "" } });
+    expect(
+      await within(modal).findByText(
+        "IP Whitelist đang bật nhưng danh sách trống. Mọi request của đại lý sẽ bị từ chối.",
+        undefined,
+        slow
+      )
+    ).toBeInTheDocument();
+
+    fireEvent.change(ips, { target: { value: "203.0.113.10\n10.0.0.0/8" } });
+    clickRoleButton(modal, "Lưu");
+    expect(
+      await within(modal).findByText(/^Không hợp lệ: 10\.0\.0\.0\/8\./, undefined, slow)
+    ).toBeInTheDocument();
+    expect(requested("PUT", "/api/pos/partners/8/security")).toHaveLength(0);
+
+    fireEvent.change(ips, { target: { value: "203.0.113.10\n2001:DB8::/48" } });
+    const rateLimit = within(modal).getByRole("spinbutton", { name: "Giới hạn request/phút" });
+    expect(rateLimit).toHaveAttribute("placeholder", "120");
+    fireEvent.change(rateLimit, { target: { value: "300" } });
+    fireEvent.blur(rateLimit);
+    clickRoleButton(modal, "Lưu");
+    expect(
+      await within(modal).findByText(/^IP không hợp lệ: 2001:db8::\/48\./, undefined, slow)
+    ).toBeInTheDocument();
+
+    clickRoleButton(modal, "Lưu");
+    await waitFor(
+      () => expect(requested("PUT", "/api/pos/partners/8/security")).toHaveLength(2),
+      slow
+    );
+    expect(requested("PUT", "/api/pos/partners/8/security")[1].body).toEqual({
+      version: 3,
+      ipWhitelistEnabled: true,
+      allowedIps: ["203.0.113.10", "2001:db8::/48"],
+      ipWhitelistNote: null,
+      rateLimitPerMinute: 300
+    });
+  });
+
+  it("requires the approved exception reason to turn the IP Whitelist off", async () => {
+    grantPermissions(ALL_PARTNER_ACTIONS, ["view", "update"]);
+    server.use(
+      http.put(`${BASE}/8/security`, () => HttpResponse.json(partnerFixture({ version: 4 })))
+    );
+    renderDetail("security");
+    await screen.findByText(API_KEY, undefined, slow);
+
+    clickRoleButton(document.body, "Sửa IP Whitelist / giới hạn");
+    const modal = await findModal("IP Whitelist và giới hạn request: ZaloPay");
+    fireEvent.click(within(modal).getByRole("switch", { name: "Bật IP Whitelist" }));
+    const note = await within(modal).findByLabelText(
+      "Lý do ngoại lệ IP Whitelist (NCC phê duyệt)",
+      undefined,
+      slow
+    );
+    clickRoleButton(modal, "Lưu");
+    expect(
+      await within(modal).findByText("Vui lòng nhập lý do ngoại lệ", undefined, slow)
+    ).toBeInTheDocument();
+
+    fireEvent.change(note, { target: { value: "Đại lý dùng IP động, NCC duyệt 10/12" } });
+    clickRoleButton(modal, "Lưu");
+
+    await waitFor(
+      () => expect(requested("PUT", "/api/pos/partners/8/security")).toHaveLength(1),
+      slow
+    );
+    expect(requested("PUT", "/api/pos/partners/8/security")[0].body).toEqual({
+      version: 3,
+      ipWhitelistEnabled: false,
+      allowedIps: ["203.0.113.10"],
+      ipWhitelistNote: "Đại lý dùng IP động, NCC duyệt 10/12",
+      rateLimitPerMinute: null
+    });
+  });
+
+  it("shows a new Secret Key once and keeps it out of storage, caches, logs and the URL", async () => {
     const consoleSpies = (["log", "info", "warn", "error", "debug"] as const).map((method) =>
       vi.spyOn(console, method)
     );
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     grantPermissions(ALL_PARTNER_ACTIONS, ALL_CREDENTIAL_ACTIONS);
-    renderDetail("connection");
-    await screen.findByText("ncc_sbx_zalopay_3f9a12bc", undefined, slow);
+    renderDetail("security");
+    await screen.findByText(API_KEY, undefined, slow);
 
-    clickRoleButton(document.body, "Cấp thông tin kết nối");
-    const issueModal = await findModal("Cấp thông tin kết nối cho ZaloPay");
-    fireEvent.change(within(issueModal).getByLabelText("Danh sách IP được phép"), {
-      target: { value: "203.0.113.10\n198.51.100.0/24" }
-    });
-    clickRoleButton(issueModal, "Cấp thông tin kết nối");
+    clickRoleButton(document.body, "Cấp API Key");
+    const issueModal = await findModal("Cấp API Key cho ZaloPay");
+    clickRoleButton(issueModal, "Cấp API Key");
 
     const secretModal = await findModal(/CHỈ HIỂN THỊ MỘT LẦN/);
     expect(requested("POST", "/api/pos/partners/8/credentials")[0].body).toEqual({
-      allowedIps: ["203.0.113.10", "198.51.100.0/24"],
+      expiresAt: null,
       note: null
     });
-    expect(within(secretModal).getByText(NEW_CLIENT_ID)).toBeInTheDocument();
-    // Mặc định che: secret chưa có trong DOM.
+    expect(
+      within(secretModal).getByText("Chỉ hiển thị một lần; NCC chỉ lưu bản mã hoá.")
+    ).toBeInTheDocument();
+    expect(within(secretModal).getByText(NEW_API_KEY)).toBeInTheDocument();
+    expect(within(secretModal).getByText(CONNECTION_INFO.baseUrl!)).toBeInTheDocument();
+    // Mặc định che: Secret Key chưa có trong DOM.
     expect(document.body.innerHTML).not.toContain(SECRET);
 
     clickRoleButton(secretModal, "Hiện");
     expect(within(secretModal).getByTestId("partner-secret-value")).toHaveTextContent(SECRET);
-    fireEvent.click(within(secretModal).getByLabelText("Sao chép Client secret"));
+    fireEvent.click(within(secretModal).getByLabelText("Sao chép Secret Key"));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(SECRET), slow);
+    fireEvent.click(within(secretModal).getByLabelText("Sao chép API Key"));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(NEW_API_KEY), slow);
 
     // Không đóng bằng Esc; "Đóng" chỉ bật sau khi xác nhận đã lưu.
     fireEvent.keyDown(secretModal, { key: "Escape", code: "Escape", keyCode: 27 });
@@ -329,16 +547,19 @@ describe("PartnerDetailPage", { timeout: 60_000 }, () => {
     expect(JSON.stringify(window.history.state ?? null)).not.toContain(SECRET);
   });
 
-  it("re-masks the revealed secret after 30 seconds", async () => {
+  it("rotates with a grace period and re-masks the revealed secret after 30 seconds", async () => {
     grantPermissions(ALL_PARTNER_ACTIONS, ALL_CREDENTIAL_ACTIONS);
-    renderDetail("connection");
-    await screen.findByText("ncc_sbx_zalopay_3f9a12bc", undefined, slow);
+    renderDetail("security");
+    await screen.findByText(API_KEY, undefined, slow);
 
-    fireEvent.click(screen.getByLabelText("Thao tác ncc_sbx_zalopay_3f9a12bc"));
-    fireEvent.click(await screen.findByText("Thay (secret mới)", undefined, slow));
-    const rotateModal = await findModal("Thay thông tin kết nối");
-    expect(within(rotateModal).getByText(/Bản cũ còn dùng được thêm 24 giờ/)).toBeInTheDocument();
-    clickRoleButton(rotateModal, "Thay thông tin kết nối");
+    fireEvent.click(screen.getByLabelText(`Thao tác ${API_KEY}`));
+    fireEvent.click(await screen.findByText("Thay API Key", undefined, slow));
+    const rotateModal = await findModal("Thay API Key");
+    expect(within(rotateModal).getByText(/Credential #31/)).toBeInTheDocument();
+    expect(
+      within(rotateModal).getByText(/API Key cũ còn dùng được thêm 24 giờ/)
+    ).toBeInTheDocument();
+    clickRoleButton(rotateModal, "Thay API Key");
 
     const secretModal = await findModal(/CHỈ HIỂN THỊ MỘT LẦN/);
     expect(requested("POST", "/api/pos/partners/8/credentials/31/rotate")[0].body).toEqual({
@@ -358,48 +579,89 @@ describe("PartnerDetailPage", { timeout: 60_000 }, () => {
     }
   });
 
-  it("stops a partner in an emergency only after the reason and typed code", async () => {
+  it("revokes an API key only after the reason and the typed code", async () => {
     grantPermissions(ALL_PARTNER_ACTIONS, ALL_CREDENTIAL_ACTIONS);
     server.use(
-      http.post(`${BASE}/8/credentials/revoke-all`, () =>
-        HttpResponse.json({ serverEnvironment: "SANDBOX", items: [] })
+      http.post(`${BASE}/8/credentials/31/revoke`, () =>
+        HttpResponse.json(credentialFixture({ status: "REVOKED", state: "REVOKED", usable: false }))
       )
     );
-    renderDetail("connection");
-    await screen.findByText("ncc_sbx_zalopay_3f9a12bc", undefined, slow);
+    renderDetail("security");
+    await screen.findByText(API_KEY, undefined, slow);
 
-    clickRoleButton(document.body, "Dừng khẩn cấp");
-    const modal = await findModal("Dừng khẩn cấp đại lý ZaloPay?");
-    expect(within(modal).getByText(/Thu hồi NGAY mọi thông tin kết nối/)).toBeInTheDocument();
-    expect(within(modal).getByText(/Dùng “Tạm dừng” ở tab Thông tin/)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(`Thao tác ${API_KEY}`));
+    fireEvent.click(await screen.findByText("Thu hồi", undefined, slow));
+    const modal = await findModal("Thu hồi API Key?");
+    expect(
+      within(modal).getByText(/Credential bị thu hồi bị từ chối ngay trên mọi server/)
+    ).toBeInTheDocument();
+    expect(
+      within(modal).getByText(/không còn API Key hiệu lực nào ở môi trường này/)
+    ).toBeInTheDocument();
 
     fireEvent.change(within(modal).getByLabelText("Lý do"), {
-      target: { value: "Nghi lộ client secret" }
+      target: { value: "Nghi lộ Secret Key" }
     });
     fireEvent.change(within(modal).getByLabelText("Mã đại lý xác nhận"), {
       target: { value: "SAI_MA" }
     });
-    clickRoleButton(modal, "Dừng khẩn cấp");
+    clickRoleButton(modal, "Thu hồi");
     expect(
       await within(modal).findByText("Mã xác nhận không khớp", undefined, slow)
     ).toBeInTheDocument();
-    expect(requested("POST", "/api/pos/partners/8/credentials/revoke-all")).toHaveLength(0);
+    expect(requested("POST", "/api/pos/partners/8/credentials/31/revoke")).toHaveLength(0);
 
     fireEvent.change(within(modal).getByLabelText("Mã đại lý xác nhận"), {
       target: { value: "ZALOPAY" }
     });
-    clickRoleButton(modal, "Dừng khẩn cấp");
+    clickRoleButton(modal, "Thu hồi");
 
     await waitFor(
-      () => expect(requested("POST", "/api/pos/partners/8/credentials/revoke-all")).toHaveLength(1),
+      () => expect(requested("POST", "/api/pos/partners/8/credentials/31/revoke")).toHaveLength(1),
       slow
     );
-    expect(requested("POST", "/api/pos/partners/8/credentials/revoke-all")[0].body).toEqual({
-      reason: "Nghi lộ client secret"
+    expect(requested("POST", "/api/pos/partners/8/credentials/31/revoke")[0].body).toEqual({
+      reason: "Nghi lộ Secret Key"
     });
   });
 
-  it("loads transactions for a Vietnam-time window and the activity history", async () => {
+  it("shows the connection guide of this server", async () => {
+    grantPermissions(["access"]);
+    renderDetail("guide");
+
+    expect(await screen.findByText(CONNECTION_INFO.baseUrl!, undefined, slow)).toBeInTheDocument();
+    expect(screen.getByText("NCC-HMAC-SHA256")).toBeInTheDocument();
+    expect(screen.getByText("300 giây (5 phút)")).toBeInTheDocument();
+    expect(screen.getByText("Phiên bản 2.0")).toBeInTheDocument();
+    expect(
+      screen.getByText("Mặc định 120 request/phút · ZaloPay: 120 request/phút")
+    ).toBeInTheDocument();
+    expect(screen.getByText("X-NCC-Signature")).toBeInTheDocument();
+  });
+
+  it("explains in Vietnamese why Partner API is unavailable on this server", async () => {
+    grantPermissions(["access"]);
+    server.use(
+      http.get(`${BASE}/connection-info`, () =>
+        HttpResponse.json({
+          ...CONNECTION_INFO,
+          available: false,
+          unavailableReason: "ENCRYPTION_KEYS_INVALID"
+        })
+      )
+    );
+    renderDetail("guide");
+
+    expect(
+      await screen.findByText(
+        "Máy chủ thiếu hoặc sai khoá mã hoá Secret Key (PARTNER_SECRET_ENCRYPTION_KEYS): chưa cấp được API Key, đại lý chưa gọi được API.",
+        undefined,
+        slow
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("loads transactions for a Vietnam-time window", async () => {
     grantPermissions(ALL_PARTNER_ACTIONS);
     renderDetail("transactions");
 
@@ -410,12 +672,16 @@ describe("PartnerDetailPage", { timeout: 60_000 }, () => {
     expect(params.from).toMatch(/^\d{4}-\d{2}-\d{2}T00:00:00\+07:00$/);
     expect(params.to).toMatch(/^\d{4}-\d{2}-\d{2}T00:00:00\+07:00$/);
     expect(params).toMatchObject({ page: "1", pageSize: "50" });
+  });
 
-    fireEvent.click(screen.getByRole("tab", { name: "Lịch sử hoạt động" }));
-    expect(
-      await screen.findByText("Tạo thông tin kết nối đại lý", undefined, slow)
-    ).toBeInTheDocument();
+  it("shows the activity history under “Hoạt động & trạng thái”, naming API keys “Credential #Id”", async () => {
+    grantPermissions(ALL_PARTNER_ACTIONS);
+    renderDetail("status");
+
+    expect(await screen.findByText("Tạo API Key đại lý", undefined, slow)).toBeInTheDocument();
+    expect(screen.getByText("Credential #31")).toBeInTheDocument();
     expect(screen.getByText("Cập nhật đại lý")).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain(API_KEY);
   });
 
   it("hides transactions and activity without “Chi tiết”", async () => {
@@ -425,7 +691,7 @@ describe("PartnerDetailPage", { timeout: 60_000 }, () => {
     expect(
       await screen.findByText("Bạn chưa được cấp quyền xem giao dịch của đại lý", undefined, slow)
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Lịch sử hoạt động" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Hoạt động & trạng thái" }));
     expect(
       await screen.findByText(
         "Bạn chưa được cấp quyền xem lịch sử hoạt động của đại lý",

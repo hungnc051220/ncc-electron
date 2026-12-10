@@ -1,37 +1,29 @@
 import {
   useIssuePartnerCredential,
-  useRevokeAllPartnerCredentials,
   useRevokePartnerCredential,
   useRotatePartnerCredential,
-  useUpdatePartnerAllowedIps,
   type PartnerSecretSink
 } from "@renderer/hooks/partners/usePartnerMutations";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
 import type { Partner, PartnerCredential, PartnerEnvironment } from "@shared/types";
-import { Alert, Form, Input, InputNumber, Modal } from "antd";
+import { Alert, DatePicker, Form, Input, InputNumber, Modal } from "antd";
+import type { Dayjs } from "dayjs";
 import { useState, type ReactNode } from "react";
 import {
   classifyPartnerError,
   DEFAULT_CREDENTIAL_GRACE_HOURS,
+  formatPartnerDateTime,
+  isCredentialExpiryAllowed,
   isStalePartnerError,
-  MAX_ALLOWED_IPS,
+  MAX_ACTIVE_CREDENTIALS_PER_ENVIRONMENT,
   MAX_CREDENTIAL_GRACE_HOURS,
-  parseAllowlistInput,
+  MAX_CREDENTIAL_LIFETIME_DAYS,
   PARTNER_REASON_MAX_LENGTH,
-  validateAllowlistInput,
+  toCredentialExpiry,
   type PartnerError
 } from "../partner.utils";
 import { PartnerEnvironmentTag } from "./PartnerTags";
 import TypedCodeField from "./TypedCodeField";
-
-const ALLOWLIST_HINT = `Mỗi dòng một IPv4 (203.0.113.10), dải IPv4 CIDR /8–/32 (203.0.113.0/24) hoặc IPv6; tối đa ${MAX_ALLOWED_IPS} mục.`;
-
-const allowlistRule = {
-  validator: (_: unknown, value: string | undefined) => {
-    const problem = validateAllowlistInput(value);
-    return problem ? Promise.reject(new Error(problem)) : Promise.resolve();
-  }
-};
 
 const reasonRules = [
   { required: true, whitespace: true, message: "Vui lòng nhập lý do" },
@@ -41,24 +33,6 @@ const reasonRules = [
 const noteRules = [
   { max: PARTNER_REASON_MAX_LENGTH, message: `Tối đa ${PARTNER_REASON_MAX_LENGTH} ký tự` }
 ];
-
-/** Chú thích danh sách IP theo cấu hình máy chủ (backend chỉ chặn IP khi PARTNER_IP_ALLOWLIST_ENFORCED bật). */
-const AllowlistEnforcementNote = ({ enforced }: { enforced: boolean | undefined }) =>
-  enforced === false ? (
-    <Alert
-      className="mb-3"
-      type="info"
-      showIcon
-      title="Máy chủ này hiện chưa bật kiểm tra IP: danh sách được lưu và áp dụng khi bật."
-    />
-  ) : (
-    <Alert
-      className="mb-3"
-      type="warning"
-      showIcon
-      title="Khi máy chủ kiểm tra IP, danh sách trống nghĩa là từ chối mọi yêu cầu: nhập IP máy chủ của đại lý."
-    />
-  );
 
 const ErrorAlert = ({ error }: { error: PartnerError | null }) =>
   error ? (
@@ -70,26 +44,46 @@ const ErrorAlert = ({ error }: { error: PartnerError | null }) =>
     />
   ) : null;
 
+/** Cảnh báo chung khi cấp / thay: API Key mới vẫn bị từ chối nếu đại lý đang bị khoá hoặc IP Whitelist trống. */
+const ConnectionWarnings = ({ partner }: { partner: Partner }) => (
+  <>
+    {partner.connectionLocked && (
+      <Alert
+        className="mb-3"
+        type="warning"
+        showIcon
+        title="Kết nối của đại lý đang bị khoá: API Key mới cũng bị từ chối cho tới khi mở khoá."
+      />
+    )}
+    {partner.ipWhitelistEnabled && partner.allowedIps.length === 0 && (
+      <Alert
+        className="mb-3"
+        type="warning"
+        showIcon
+        title="IP Whitelist đang bật nhưng chưa có IP: mọi request của đại lý sẽ bị từ chối cho tới khi nhập IP máy chủ của đại lý."
+      />
+    )}
+  </>
+);
+
 interface CredentialModalShellProps {
   title: ReactNode;
   okText: string;
   danger?: boolean;
   pending: boolean;
   blocked?: boolean;
-  width?: number;
   onOk: () => void;
   onClose: () => void;
   children: ReactNode;
 }
 
-/** Không đóng được khi đang gửi (tránh mất client secret của yêu cầu đang chạy). */
+/** Không đóng được khi đang gửi (tránh mất Secret Key của yêu cầu đang chạy). */
 const CredentialModalShell = ({
   title,
   okText,
   danger,
   pending,
   blocked,
-  width = 560,
   onOk,
   onClose,
   children
@@ -97,7 +91,7 @@ const CredentialModalShell = ({
   <Modal
     open
     title={title}
-    width={width}
+    width={560}
     onCancel={pending ? undefined : onClose}
     closable={!pending}
     keyboard={!pending}
@@ -113,28 +107,29 @@ const CredentialModalShell = ({
   </Modal>
 );
 
-/* ---------- Cấp thông tin kết nối ---------- */
+/* ---------- Cấp API Key ---------- */
 
 interface IssueCredentialModalProps {
   partner: Partner;
   serverEnvironment: PartnerEnvironment;
-  ipAllowlistEnforced: boolean | undefined;
+  /** Số API Key còn dùng được ở môi trường này trước khi cấp. */
+  usableCount: number;
   onIssued: PartnerSecretSink;
   onClose: () => void;
 }
 
-type IssueFields = { allowedIps?: string; note?: string };
+type IssueFields = { expiresAt?: Dayjs | null; note?: string };
 
 export const IssueCredentialModal = ({
   partner,
   serverEnvironment,
-  ipAllowlistEnforced,
+  usableCount,
   onIssued,
   onClose
 }: IssueCredentialModalProps) => {
   const [form] = Form.useForm<IssueFields>();
   const [error, setError] = useState<PartnerError | null>(null);
-  // Secret đi thẳng vào state của trang (modal hiển thị một lần), modal này đóng ngay sau đó.
+  // Secret đi thẳng vào state của tab (modal hiển thị một lần), modal này đóng ngay sau đó.
   const issue = useIssuePartnerCredential(onIssued);
 
   const submit = async (values: IssueFields) => {
@@ -143,20 +138,25 @@ export const IssueCredentialModal = ({
       await issue.mutateAsync({
         partnerId: partner.id,
         dto: {
-          allowedIps: parseAllowlistInput(values.allowedIps).entries,
+          expiresAt: values.expiresAt ? toCredentialExpiry(values.expiresAt) : null,
           note: values.note?.trim() || null
         }
       });
       onClose();
     } catch (issueError) {
-      setError(classifyPartnerError(issueError, "Không cấp được thông tin kết nối"));
+      const classified = classifyPartnerError(issueError, "Không cấp được API Key");
+      if (classified.field === "expiresAt") {
+        form.setFields([{ name: "expiresAt", errors: [classified.message] }]);
+        return;
+      }
+      setError(classified);
     }
   };
 
   return (
     <CredentialModalShell
-      title={`Cấp thông tin kết nối cho ${partner.name}`}
-      okText="Cấp thông tin kết nối"
+      title={`Cấp API Key cho ${partner.name}`}
+      okText="Cấp API Key"
       pending={issue.isPending}
       onOk={() => form.submit()}
       onClose={onClose}
@@ -168,11 +168,17 @@ export const IssueCredentialModal = ({
           (môi trường của máy chủ đang kết nối)
         </span>
       </div>
-      <p className="mb-3 text-sm">
-        Hệ thống tạo Client ID và Client secret mới. Client secret chỉ hiện <b>một lần duy nhất</b>{" "}
-        ngay sau khi cấp: chuẩn bị kênh bàn giao bảo mật cho đại lý trước khi bấm cấp.
-      </p>
-      <AllowlistEnforcementNote enforced={ipAllowlistEnforced} />
+      <ul className="mb-3 list-disc space-y-1 pl-5 text-sm">
+        <li>
+          Hệ thống tạo một <b>API Key</b> và <b>Secret Key</b> mới. Secret Key chỉ hiện{" "}
+          <b>một lần duy nhất</b> ngay sau khi cấp: chuẩn bị kênh bàn giao bảo mật trước khi bấm.
+        </li>
+        <li>
+          API Key đang có vẫn dùng được (môi trường này đang có {usableCount}/
+          {MAX_ACTIVE_CREDENTIALS_PER_ENVIRONMENT} API Key hiệu lực).
+        </li>
+      </ul>
+      <ConnectionWarnings partner={partner} />
       <ErrorAlert error={error} />
       <Form<IssueFields>
         form={form}
@@ -181,12 +187,28 @@ export const IssueCredentialModal = ({
         disabled={issue.isPending}
       >
         <Form.Item<IssueFields>
-          name="allowedIps"
-          label="Danh sách IP được phép"
-          extra={ALLOWLIST_HINT}
-          rules={[allowlistRule]}
+          name="expiresAt"
+          label="Ngày hết hạn (không bắt buộc)"
+          extra={`Hết hiệu lực cuối ngày đã chọn (giờ Việt Nam), tối đa ${MAX_CREDENTIAL_LIFETIME_DAYS} ngày. Để trống = không thời hạn.`}
+          rules={[
+            {
+              validator: (_, value: Dayjs | null | undefined) =>
+                !value || isCredentialExpiryAllowed(value)
+                  ? Promise.resolve()
+                  : Promise.reject(
+                      new Error(
+                        `Chọn ngày từ hôm nay tới tối đa ${MAX_CREDENTIAL_LIFETIME_DAYS} ngày nữa`
+                      )
+                    )
+            }
+          ]}
         >
-          <Input.TextArea rows={4} placeholder={"203.0.113.10\n198.51.100.0/24"} />
+          <DatePicker
+            className="w-48!"
+            format="DD/MM/YYYY"
+            placeholder="Không thời hạn"
+            disabledDate={(current) => !isCredentialExpiryAllowed(current)}
+          />
         </Form.Item>
         <Form.Item<IssueFields> name="note" label="Ghi chú" className="mb-0" rules={noteRules}>
           <Input
@@ -199,12 +221,12 @@ export const IssueCredentialModal = ({
   );
 };
 
-/* ---------- Thay (xoay vòng) ---------- */
+/* ---------- Thay API Key ---------- */
 
 interface RotateCredentialModalProps {
   partner: Partner;
   credential: PartnerCredential;
-  /** Môi trường đã đủ 2 thông tin kết nối hiệu lực: chỉ thay được với 0 giờ chuyển tiếp (BE giới hạn). */
+  /** Môi trường đã đủ 2 API Key hiệu lực: chỉ thay được với 0 giờ chuyển tiếp (backend giới hạn). */
   limitReached?: boolean;
   onIssued: PartnerSecretSink;
   onClose: () => void;
@@ -235,37 +257,41 @@ export const RotateCredentialModal = ({
       });
       onClose();
     } catch (rotateError) {
-      setError(classifyPartnerError(rotateError, "Không thay được thông tin kết nối"));
+      setError(classifyPartnerError(rotateError, "Không thay được API Key"));
     }
   };
 
   return (
     <CredentialModalShell
-      title="Thay thông tin kết nối"
-      okText="Thay thông tin kết nối"
+      title="Thay API Key"
+      okText="Thay API Key"
       pending={rotate.isPending}
       blocked={!!error && isStalePartnerError(error)}
       onOk={() => form.submit()}
       onClose={onClose}
     >
       <p className="mb-2 text-sm">
-        Thay <b className="break-all">{credential.clientId}</b> của {partner.name} bằng một Client
-        ID và Client secret mới (giữ nguyên danh sách IP). Đại lý phải cập nhật <b>cả hai</b> giá
+        Thay <b className="break-all">{credential.apiKey}</b> (Credential #{credential.id}) của{" "}
+        {partner.name} bằng một API Key và Secret Key mới. Đại lý phải cập nhật <b>cả hai</b> giá
         trị mới.
       </p>
       <p className="mb-3 text-sm">
         {graceHours > 0
-          ? `Bản cũ còn dùng được thêm ${graceHours} giờ để đại lý chuyển sang bản mới, sau đó tự hết hạn.`
-          : "Bản cũ bị thu hồi ngay: mọi yêu cầu dùng bản cũ bị từ chối từ lúc này."}
+          ? `API Key cũ còn dùng được thêm ${graceHours} giờ để đại lý chuyển sang bản mới, sau đó tự hết hạn.`
+          : "API Key cũ bị thu hồi ngay: mọi request dùng bản cũ bị từ chối trên mọi server từ lúc này."}
+        {credential.expiresAt
+          ? ` API Key mới không có ngày hết hạn (bản hiện tại hết hạn ${formatPartnerDateTime(credential.expiresAt)}).`
+          : ""}
       </p>
       {limitReached && (
         <Alert
           className="mb-3"
           type="warning"
           showIcon
-          title="Môi trường này đã có 2 thông tin kết nối hiệu lực: chỉ thay được khi thu hồi bản cũ ngay (0 giờ chuyển tiếp). Muốn có thời gian chuyển tiếp, hãy thu hồi bớt một thông tin kết nối khác trước."
+          title={`Môi trường này đã có ${MAX_ACTIVE_CREDENTIALS_PER_ENVIRONMENT} API Key hiệu lực: chỉ thay được khi thu hồi bản cũ ngay (0 giờ chuyển tiếp). Muốn có thời gian chuyển tiếp, hãy thu hồi bớt một API Key khác trước.`}
         />
       )}
+      <ConnectionWarnings partner={partner} />
       <ErrorAlert error={error} />
       <Form<RotateFields>
         form={form}
@@ -277,7 +303,7 @@ export const RotateCredentialModal = ({
         <Form.Item<RotateFields>
           name="graceHours"
           label="Thời gian chuyển tiếp (giờ)"
-          extra={`0–${MAX_CREDENTIAL_GRACE_HOURS} giờ. Nhập 0 khi nghi lộ secret để thu hồi bản cũ ngay.`}
+          extra={`0–${MAX_CREDENTIAL_GRACE_HOURS} giờ. Nhập 0 khi nghi lộ Secret Key để thu hồi bản cũ ngay.`}
           rules={[{ required: true, message: "Vui lòng nhập số giờ" }]}
         >
           <InputNumber
@@ -304,14 +330,13 @@ export const RotateCredentialModal = ({
   );
 };
 
-/* ---------- Thu hồi một thông tin kết nối / Dừng khẩn cấp ---------- */
+/* ---------- Thu hồi API Key ---------- */
 
 interface RevokeCredentialModalProps {
   partner: Partner;
-  /** `null`: dừng khẩn cấp (thu hồi mọi thông tin kết nối còn hiệu lực). */
-  credential: PartnerCredential | null;
-  /** Số thông tin kết nối còn dùng được của môi trường đó sau khi thu hồi (chỉ khi thu hồi một). */
-  remainingUsable?: number;
+  credential: PartnerCredential;
+  /** Số API Key còn dùng được của môi trường đó sau khi thu hồi. */
+  remainingUsable: number;
   onClose: () => void;
 }
 
@@ -327,166 +352,62 @@ export const RevokeCredentialModal = ({
   const [form] = Form.useForm<RevokeFields>();
   const [error, setError] = useState<PartnerError | null>(null);
   const revoke = useRevokePartnerCredential();
-  const revokeAll = useRevokeAllPartnerCredentials();
-  const isEmergency = credential === null;
-  const pending = revoke.isPending || revokeAll.isPending;
 
   const submit = async ({ reason }: RevokeFields) => {
     setError(null);
-    const dto = { reason: reason.trim() };
     try {
-      if (credential) {
-        await revoke.mutateAsync({ partnerId: partner.id, credentialId: credential.id, dto });
-        message.success("Đã thu hồi thông tin kết nối");
-      } else {
-        await revokeAll.mutateAsync({ partnerId: partner.id, dto });
-        message.success(
-          `Đã dừng khẩn cấp: mọi thông tin kết nối của ${partner.name} đã bị thu hồi`
-        );
-      }
+      await revoke.mutateAsync({
+        partnerId: partner.id,
+        credentialId: credential.id,
+        dto: { reason: reason.trim() }
+      });
+      message.success("Đã thu hồi API Key");
       onClose();
     } catch (revokeError) {
-      setError(
-        classifyPartnerError(
-          revokeError,
-          isEmergency ? "Không dừng khẩn cấp được" : "Không thu hồi được thông tin kết nối"
-        )
-      );
+      setError(classifyPartnerError(revokeError, "Không thu hồi được API Key"));
     }
   };
 
   return (
     <CredentialModalShell
-      title={isEmergency ? `Dừng khẩn cấp đại lý ${partner.name}?` : "Thu hồi thông tin kết nối?"}
-      okText={isEmergency ? "Dừng khẩn cấp" : "Thu hồi"}
+      title="Thu hồi API Key?"
+      okText="Thu hồi"
       danger
-      pending={pending}
+      pending={revoke.isPending}
       blocked={!!error && isStalePartnerError(error)}
       onOk={() => form.submit()}
       onClose={onClose}
     >
-      {isEmergency ? (
-        <Alert
-          className="mb-3"
-          type="error"
-          showIcon
-          title="Thu hồi NGAY mọi thông tin kết nối còn hiệu lực của đại lý (mọi môi trường trong cơ sở dữ liệu này)."
-          description="Mọi yêu cầu của đại lý bị từ chối từ yêu cầu kế tiếp, kể cả xác nhận hoặc hủy đơn đang chờ. Không hoàn tác được: muốn bán lại phải cấp thông tin kết nối mới. Chỉ muốn ngừng nhận đơn mới mà vẫn xử lý đơn dở dang? Dùng “Tạm dừng” ở tab Thông tin."
-        />
-      ) : (
-        <>
-          <p className="mb-2 text-sm">
-            Thu hồi <b className="break-all">{credential.clientId}</b>: mọi yêu cầu dùng thông tin
-            kết nối này bị từ chối ngay. Không hoàn tác được.
-          </p>
-          {remainingUsable !== undefined && (
-            <Alert
-              className="mb-3"
-              type={remainingUsable > 0 ? "info" : "warning"}
-              showIcon
-              title={
-                remainingUsable > 0
-                  ? `Môi trường này còn ${remainingUsable} thông tin kết nối hiệu lực khác.`
-                  : "Sau khi thu hồi, đại lý không còn thông tin kết nối hiệu lực nào ở môi trường này."
-              }
-            />
-          )}
-        </>
-      )}
+      <p className="mb-2 text-sm">
+        Thu hồi <b className="break-all">{credential.apiKey}</b> (Credential #{credential.id}) của{" "}
+        {partner.name}. Credential bị thu hồi bị từ chối ngay trên mọi server. Không hoàn tác được.
+      </p>
+      <Alert
+        className="mb-3"
+        type={remainingUsable > 0 ? "info" : "warning"}
+        showIcon
+        title={
+          remainingUsable > 0
+            ? `Môi trường này còn ${remainingUsable} API Key hiệu lực khác.`
+            : "Sau khi thu hồi, đại lý không còn API Key hiệu lực nào ở môi trường này: mọi request đều bị từ chối."
+        }
+      />
       <ErrorAlert error={error} />
       <Form<RevokeFields>
         form={form}
         layout="vertical"
         onFinish={(values) => void submit(values)}
-        disabled={pending}
+        disabled={revoke.isPending}
       >
         <Form.Item<RevokeFields> name="reason" label="Lý do" rules={reasonRules}>
           <Input.TextArea
             rows={2}
             maxLength={PARTNER_REASON_MAX_LENGTH}
             showCount
-            placeholder={isEmergency ? "VD: Nghi lộ client secret" : "VD: Đại lý đổi máy chủ"}
+            placeholder="VD: Nghi lộ Secret Key"
           />
         </Form.Item>
         <TypedCodeField code={partner.code} />
-      </Form>
-    </CredentialModalShell>
-  );
-};
-
-/* ---------- Danh sách IP ---------- */
-
-interface AllowedIpsModalProps {
-  partner: Partner;
-  credential: PartnerCredential;
-  ipAllowlistEnforced: boolean | undefined;
-  onClose: () => void;
-}
-
-type AllowedIpsFields = { allowedIps?: string };
-
-export const AllowedIpsModal = ({
-  partner,
-  credential,
-  ipAllowlistEnforced,
-  onClose
-}: AllowedIpsModalProps) => {
-  const { message } = useAntdApp();
-  const [form] = Form.useForm<AllowedIpsFields>();
-  const [error, setError] = useState<PartnerError | null>(null);
-  const updateIps = useUpdatePartnerAllowedIps();
-
-  const submit = async (values: AllowedIpsFields) => {
-    setError(null);
-    try {
-      await updateIps.mutateAsync({
-        partnerId: partner.id,
-        credentialId: credential.id,
-        dto: { allowedIps: parseAllowlistInput(values.allowedIps).entries }
-      });
-      message.success("Đã lưu danh sách IP");
-      onClose();
-    } catch (saveError) {
-      const classified = classifyPartnerError(saveError, "Không lưu được danh sách IP");
-      if (classified.kind === "allowedIpsInvalid") {
-        form.setFields([{ name: "allowedIps", errors: [classified.message] }]);
-        return;
-      }
-      setError(classified);
-    }
-  };
-
-  return (
-    <CredentialModalShell
-      title="Sửa danh sách IP được phép"
-      okText="Lưu danh sách IP"
-      pending={updateIps.isPending}
-      blocked={!!error && isStalePartnerError(error)}
-      onOk={() => form.submit()}
-      onClose={onClose}
-    >
-      <p className="mb-3 text-sm">
-        Áp dụng cho <b className="break-all">{credential.clientId}</b> từ yêu cầu kế tiếp của đại
-        lý.
-      </p>
-      <AllowlistEnforcementNote enforced={ipAllowlistEnforced} />
-      <ErrorAlert error={error} />
-      <Form<AllowedIpsFields>
-        form={form}
-        layout="vertical"
-        initialValues={{ allowedIps: credential.allowedIps.join("\n") }}
-        onFinish={(values) => void submit(values)}
-        disabled={updateIps.isPending}
-      >
-        <Form.Item<AllowedIpsFields>
-          name="allowedIps"
-          label="Danh sách IP được phép"
-          extra={ALLOWLIST_HINT}
-          className="mb-0"
-          rules={[allowlistRule]}
-        >
-          <Input.TextArea rows={6} placeholder={"203.0.113.10\n198.51.100.0/24"} />
-        </Form.Item>
       </Form>
     </CredentialModalShell>
   );

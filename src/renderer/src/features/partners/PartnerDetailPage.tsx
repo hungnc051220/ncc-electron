@@ -5,26 +5,27 @@ import RefreshButton from "@renderer/components/RefreshButton";
 import { partnerKeys } from "@renderer/hooks/partners/keys";
 import { usePartnerConnectionInfo, usePartnerDetail } from "@renderer/hooks/partners/usePartners";
 import { usePermission } from "@renderer/permissions/usePermission";
+import type { Partner } from "@shared/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Result, Spin, type TabsProps } from "antd";
 import { ArrowLeft } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
-import PartnerActivityTab from "./components/PartnerActivityTab";
-import PartnerConnectionTab from "./components/PartnerConnectionTab";
 import PartnerFormModal from "./components/PartnerFormModal";
+import PartnerGuideTab from "./components/PartnerGuideTab";
 import PartnerInfoTab from "./components/PartnerInfoTab";
-import PartnerStatusModal from "./components/PartnerStatusModal";
-import { PartnerEnvironmentTag, PartnerStatusTag } from "./components/PartnerTags";
+import PartnerSecurityTab from "./components/PartnerSecurityTab";
+import PartnerStatusTab from "./components/PartnerStatusTab";
+import { PartnerEnvironmentTag, PartnerLockTag, PartnerStatusTag } from "./components/PartnerTags";
 import PartnerTransactionsTab from "./components/PartnerTransactionsTab";
 import {
   classifyPartnerError,
+  formatPartnerByline,
   PARTNERS_ROUTE,
-  resolvePartnerPermissions,
-  type PartnerStatusChange
+  resolvePartnerPermissions
 } from "./partner.utils";
 
-export const PARTNER_DETAIL_TABS = ["info", "connection", "transactions", "activity"] as const;
+export const PARTNER_DETAIL_TABS = ["info", "security", "status", "transactions", "guide"] as const;
 type PartnerDetailTab = (typeof PARTNER_DETAIL_TABS)[number];
 
 const isDetailTab = (value: string | null): value is PartnerDetailTab =>
@@ -35,9 +36,25 @@ const parsePartnerId = (value: string | undefined) => {
   return Number.isInteger(id) && id > 0 ? id : null;
 };
 
+/** Băng "Đã khoá kết nối" trên mọi tab: lý do, thời điểm, người khoá. */
+const LockBanner = ({ partner }: { partner: Partner }) => (
+  <Alert
+    type="error"
+    showIcon
+    title="Đã khoá kết nối: mọi request Partner API của đại lý đang bị từ chối trên tất cả server."
+    description={
+      <span>
+        {partner.connectionLockReason ? `Lý do: ${partner.connectionLockReason}. ` : ""}
+        Khoá lúc {formatPartnerByline(partner.connectionLockedAt, partner.connectionLockedBy)}. Mở
+        khoá ở tab “Hoạt động &amp; trạng thái”.
+      </span>
+    }
+  />
+);
+
 /**
- * Chi tiết đại lý: Thông tin, Kết nối API, Giao dịch, Lịch sử hoạt động. Tab đang mở nằm trong query `?tab=` (không
- * chứa dữ liệu nhạy cảm) để làm mới / quay lại giữ đúng tab.
+ * Chi tiết đại lý: Thông tin chung, Bảo mật kết nối, Hoạt động & trạng thái, Giao dịch, Hướng dẫn kết nối. Tab đang
+ * mở nằm trong query `?tab=` (không chứa dữ liệu nhạy cảm) để làm mới / quay lại giữ đúng tab.
  */
 const PartnerDetailPage = () => {
   const navigate = useNavigate();
@@ -52,7 +69,6 @@ const PartnerDetailPage = () => {
   const detail = usePartnerDetail(partnerId, permissions.canRead);
   const connectionInfo = usePartnerConnectionInfo(permissions.canRead);
   const [editing, setEditing] = useState(false);
-  const [statusChange, setStatusChange] = useState<PartnerStatusChange | null>(null);
   const partner = detail.data;
 
   const backToList = () => navigate(PARTNERS_ROUTE);
@@ -113,27 +129,30 @@ const PartnerDetailPage = () => {
     const tabs: TabsProps["items"] = [
       {
         key: "info",
-        label: "Thông tin",
+        label: "Thông tin chung",
         children: (
           <PartnerInfoTab
             partner={partner}
             permissions={permissions}
             onEdit={() => setEditing(true)}
-            onChangeStatus={setStatusChange}
           />
         )
       },
       {
-        key: "connection",
-        label: "Kết nối API",
+        key: "security",
+        label: "Bảo mật kết nối",
         children: (
-          <PartnerConnectionTab
+          <PartnerSecurityTab
             partner={partner}
             permissions={permissions}
             connectionInfo={connectionInfo.data}
-            connectionInfoError={connectionInfo.error}
           />
         )
+      },
+      {
+        key: "status",
+        label: "Hoạt động & trạng thái",
+        children: <PartnerStatusTab partner={partner} permissions={permissions} />
       },
       {
         key: "transactions",
@@ -141,9 +160,17 @@ const PartnerDetailPage = () => {
         children: <PartnerTransactionsTab partnerId={partner.id} canView={permissions.canView} />
       },
       {
-        key: "activity",
-        label: "Lịch sử hoạt động",
-        children: <PartnerActivityTab partner={partner} canView={permissions.canView} />
+        key: "guide",
+        label: "Hướng dẫn kết nối",
+        children: (
+          <PartnerGuideTab
+            partner={partner}
+            connectionInfo={connectionInfo.data}
+            loading={connectionInfo.isPending}
+            error={connectionInfo.error}
+            onRetry={() => void connectionInfo.refetch()}
+          />
+        )
       }
     ];
 
@@ -160,12 +187,14 @@ const PartnerDetailPage = () => {
           <h2 className="m-0 text-lg font-semibold">{partner.name}</h2>
           <span className="font-medium text-slate-500 dark:text-slate-400">{partner.code}</span>
           <PartnerStatusTag status={partner.status} />
+          {partner.connectionLocked && <PartnerLockTag />}
           {connectionInfo.data && (
             <span className="inline-flex items-center gap-1 text-sm">
               Máy chủ: <PartnerEnvironmentTag environment={connectionInfo.data.environment} />
             </span>
           )}
         </div>
+        {partner.connectionLocked && <LockBanner partner={partner} />}
         <div className="min-h-0 flex-1">
           <FullHeightTabs
             activeKey={activeTab}
@@ -174,13 +203,6 @@ const PartnerDetailPage = () => {
           />
         </div>
         {editing && <PartnerFormModal partner={partner} onClose={() => setEditing(false)} />}
-        {statusChange && (
-          <PartnerStatusModal
-            partner={partner}
-            change={statusChange}
-            onClose={() => setStatusChange(null)}
-          />
-        )}
       </>
     );
   };

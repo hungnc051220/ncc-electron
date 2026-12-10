@@ -70,16 +70,16 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     label: "Quản lý đại lý",
     route: "/partners",
     description:
-      "Đại lý bán vé qua Partner API: hồ sơ, giao dịch, lịch sử. Duyệt = kích hoạt, tạm dừng, cho hoạt động lại",
+      "Đại lý bán vé qua Partner API: thông tin chung, giao dịch, lịch sử. Duyệt = kích hoạt, tạm dừng / tiếp tục bán vé mới",
     actions: ["access", "list", "view", "create", "update", "approve"]
   },
   {
     key: "partner_credentials",
     module: "Hệ thống",
-    label: "Thông tin kết nối đại lý",
+    label: "Bảo mật kết nối đại lý",
     route: "/partners/credentials",
     description:
-      "Client ID, client secret và danh sách IP của đại lý. Thêm = cấp; Sửa = thay, sửa IP; Xóa = thu hồi, dừng khẩn cấp",
+      "API Key / Secret Key, IP Whitelist, giới hạn request, khoá kết nối. Chi tiết = xem API Key; Thêm = cấp API Key; Sửa = thay API Key, sửa IP Whitelist và giới hạn request, khoá / mở khoá kết nối; Xóa = thu hồi API Key",
     actions: ["view", "create", "update", "delete"]
   },
   {

@@ -4,7 +4,7 @@ import type {
   PartnerTransactionQuery
 } from "@shared/types";
 
-/** Chỉ metadata: phản hồi cấp/thay credential (có `clientSecret`) không bao giờ có query key. */
+/** Chỉ metadata: phản hồi cấp/thay API Key (có `secretKey`) không bao giờ có query key. */
 export const partnerKeys = {
   all: ["partners"] as const,
   page: (query: PartnerListQuery) => ["partners", "page", query] as const,

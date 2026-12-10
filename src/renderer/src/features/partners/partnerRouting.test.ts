@@ -33,7 +33,7 @@ describe("partner management wiring", () => {
       PERMISSION_CATALOG.find((item) => item.key === PARTNER_CREDENTIAL_PERMISSION_KEY)
     ).toMatchObject({
       module: "Hệ thống",
-      label: "Thông tin kết nối đại lý",
+      label: "Bảo mật kết nối đại lý",
       route: "/partners/credentials",
       actions: ["view", "create", "update", "delete"]
     });

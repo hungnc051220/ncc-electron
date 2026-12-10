@@ -24,7 +24,7 @@ export const usePartnerConnectionInfo = (enabled = true) =>
     enabled
   });
 
-/** Chi tiết luôn đọc mới (`version` dùng cho khóa lạc quan khi sửa / đổi trạng thái). */
+/** Chi tiết luôn đọc mới (`version` dùng cho khóa lạc quan khi sửa, đổi trạng thái, sửa bảo mật, khoá). */
 export const usePartnerDetail = (id: number | null, enabled = true) =>
   useQuery({
     queryKey: partnerKeys.detail(id ?? 0),
@@ -33,7 +33,7 @@ export const usePartnerDetail = (id: number | null, enabled = true) =>
     staleTime: 0
   });
 
-/** Credential của đại lý (metadata, không có secret). */
+/** API Key của đại lý (metadata, không có Secret Key). */
 export const usePartnerCredentials = (id: number, enabled = true) =>
   useQuery({
     queryKey: partnerKeys.credentials(id),

@@ -65,7 +65,7 @@ const PRICING_DATE_TYPE_LABELS: Record<string, string> = {
 const PARTNER_STATUS_LABELS: Record<string, string> = {
   PENDING_INTEGRATION: "Chờ tích hợp",
   ACTIVE: "Hoạt động",
-  SUSPENDED: "Tạm dừng"
+  SUSPENDED: "Tạm dừng bán vé mới"
 };
 
 /** Trường đã biết nhưng không hiển thị (kỹ thuật hoặc trùng thông tin): không bị báo "chưa hỗ trợ". */
@@ -677,9 +677,11 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       deleted: COMMON_FIELDS.deleted
     }
   },
-  // Quản lý đại lý: BE ghi StaffAuditLog model `Partner` (`partner-admin.service.ts`, EntityId = Id đại lý). CREATE
-  // là ảnh chụp thông tin (kèm `status` Chờ tích hợp); UPDATE chỉ các trường đổi; đổi trạng thái ghi `status` +
-  // `statusReason`.
+  // Quản lý đại lý: BE ghi StaffAuditLog model `Partner` (`partner-admin.service.ts`,
+  // `partner-connection-admin.service.ts`; EntityId = Id đại lý). CREATE là ảnh chụp "Thông tin chung" (kèm `status`
+  // Chờ tích hợp, `ipWhitelistEnabled`); UPDATE chỉ các trường đổi; đổi trạng thái ghi `status` + `statusReason`; sửa
+  // bảo mật ghi trường IP Whitelist / giới hạn đổi; khoá ghi `connectionLocked` + lý do + số đơn đang giữ ghế; mở khoá
+  // ghi `connectionLocked` + `unlockReason`. Danh sách (`licensedDomains`, `allowedIps`) là mảng JSON.
   Partner: {
     label: "Đại lý",
     sentenceLabel: "đại lý",
@@ -691,36 +693,54 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       name: field("Tên đại lý", "text", 2),
       status: field("Trạng thái", "status", 3, { valueLabels: PARTNER_STATUS_LABELS }),
       statusReason: field("Lý do đổi trạng thái", "text", 4),
-      contactName: field("Người liên hệ", "text", 5),
-      contactEmail: field("Email liên hệ", "text", 6),
-      contactPhone: field("Số điện thoại liên hệ", "text", 7),
-      note: field("Ghi chú", "text", 8)
+      connectionLocked: field("Khoá kết nối", "boolean", 5, {
+        booleanLabels: { true: "Đã khoá", false: "Không khoá" }
+      }),
+      connectionLockReason: field("Lý do khoá", "text", 6),
+      pendingOrderCount: field("Số đơn đang giữ ghế khi khoá", "number", 7, { afterOnly: true }),
+      unlockReason: field("Lý do mở khoá", "text", 8, { afterOnly: true }),
+      ipWhitelistEnabled: field("Bật IP Whitelist", "boolean", 9, {
+        booleanLabels: { true: "Bật", false: "Tắt" }
+      }),
+      allowedIps: field("Danh sách IP được phép", "list", 10),
+      ipWhitelistNote: field("Lý do ngoại lệ IP Whitelist", "text", 11),
+      rateLimitPerMinute: field("Giới hạn request/phút", "number", 12),
+      contactName: field("Người liên hệ", "text", 13),
+      contactEmail: field("Email liên hệ", "text", 14),
+      contactPhone: field("Số điện thoại liên hệ", "text", 15),
+      licensedDomains: field("Tên miền/ứng dụng được cấp phép", "list", 16),
+      redistributionAllowed: field("Cho phép phân phối lại", "boolean", 17),
+      redistributionNote: field("Căn cứ phê duyệt phân phối lại", "text", 18),
+      note: field("Ghi chú", "text", 19)
     }
   },
-  // Thông tin kết nối đại lý: BE ghi model `PartnerCredential` (`partner-credential-admin.service.ts`) với EntityId =
-  // Id ĐẠI LÝ (không phải Id credential, nên dòng đối tượng ghi "Đại lý"). Cấp: CREATE {credentialId, environment,
-  // allowedIps, note}; thay: CREATE {credentialId mới, replaces, graceHours, note}; thu hồi: UPDATE status → REVOKED
-  // kèm reason; sửa IP: UPDATE allowedIps. Không bao giờ có secret.
+  // API Key đại lý: BE ghi model `PartnerCredential` (`partner-credential-admin.service.ts`) với EntityId = Id ĐẠI LÝ;
+  // API Key được gọi theo `credentialId` ("Credential #31"), log không có giá trị API Key. Cấp: CREATE {credentialId,
+  // environment, expiresAt, note}; thay: CREATE {credentialId mới, environment, replaces, graceHours, note}; thu hồi:
+  // UPDATE {credentialId, status → REVOKED, reason}. Không bao giờ có Secret Key. `apiKey` giữ cho log cũ (bản dev).
   PartnerCredential: {
-    label: "Thông tin kết nối đại lý",
-    sentenceLabel: "thông tin kết nối đại lý",
+    label: "API Key đại lý",
+    sentenceLabel: "API Key đại lý",
     entityNamePaths: [],
+    snapshotEntityId: { path: "credentialId", label: "Credential" },
     allowCommonFields: false,
-    summaryIdentityLabel: "Đại lý",
+    summaryIdentityLabel: "API Key",
     summaryVisibleCount: 4,
     fields: {
-      credentialId: field("Mã thông tin kết nối", "number", 1),
-      environment: field("Môi trường", "status", 2, {
+      environment: field("Môi trường", "status", 1, {
         valueLabels: { SANDBOX: "Sandbox", PRODUCTION: "Production" }
       }),
-      replaces: field("Thay cho thông tin kết nối", "number", 3, { afterOnly: true }),
-      graceHours: field("Thời gian chuyển tiếp (giờ)", "number", 4, { afterOnly: true }),
-      status: field("Trạng thái", "status", 5, {
+      status: field("Trạng thái", "status", 2, {
         valueLabels: { ACTIVE: "Hiệu lực", REVOKED: "Đã thu hồi" }
       }),
-      reason: field("Lý do thu hồi", "text", 6, { afterOnly: true }),
-      allowedIps: field("Danh sách IP", "text", 7),
-      note: field("Ghi chú", "text", 8)
+      reason: field("Lý do thu hồi", "text", 3, { afterOnly: true }),
+      replaces: field("Thay thế cho", "text", 4, { afterOnly: true, entityIdLabel: "Credential" }),
+      graceHours: field("Thời gian chuyển tiếp (giờ)", "number", 5, { afterOnly: true }),
+      expiresAt: field("Hết hạn", "datetime", 6),
+      note: field("Ghi chú", "text", 7),
+      apiKey: field("API Key", "text", 8),
+      // Đã hiện ở dòng đối tượng ("Credential #31").
+      credentialId: field("Credential", "text", 9, HIDDEN)
     }
   },
   Customer: USER_ACCOUNT_MODEL_DEFINITION,

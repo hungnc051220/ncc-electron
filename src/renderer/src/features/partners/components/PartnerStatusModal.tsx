@@ -25,21 +25,27 @@ type FieldType = { reason?: string; confirmCode?: string };
 /** Ý nghĩa từng thao tác, đúng hành vi backend (Partner API V2). */
 const CHANGE_EXPLANATION: Record<PartnerStatusChange["kind"], string[]> = {
   activate: [
-    "Đại lý lấy được access token và gọi Partner API (xem suất chiếu, giữ ghế, tạo và xác nhận đơn) bằng thông tin kết nối còn hiệu lực của môi trường máy chủ này.",
-    "Khi còn “Chờ tích hợp”, máy chủ từ chối cấp token cho đại lý."
+    "Đại lý gọi được Partner API (xem suất chiếu, giữ ghế, tạo và xác nhận đơn) bằng API Key còn hiệu lực của môi trường máy chủ này.",
+    "Khi còn “Chờ tích hợp”, máy chủ từ chối mọi request của đại lý."
   ],
   suspend: [
-    "Tạm dừng là dừng có kiểm soát: đại lý KHÔNG tạo được đơn mới.",
-    "Đơn đã tạo vẫn xác nhận thanh toán, hủy và tra cứu được (tránh treo tiền của khách). Thông tin kết nối giữ nguyên; có thể cho hoạt động lại bất cứ lúc nào."
+    "Tạm dừng bán vé mới là dừng có kiểm soát: đại lý KHÔNG tạo được đơn mới.",
+    "Đơn đang giữ ghế vẫn xác nhận / huỷ được, tra cứu vẫn hoạt động (tránh treo tiền của khách). API Key giữ nguyên; có thể tiếp tục bán vé mới bất cứ lúc nào."
   ],
   resume: [
-    "Đại lý tạo được đơn mới trở lại bằng thông tin kết nối còn hiệu lực.",
-    "Thông tin kết nối đã thu hồi không dùng lại được: nếu đã dừng khẩn cấp, cần cấp thông tin kết nối mới."
+    "Đại lý tạo được đơn mới trở lại bằng API Key còn hiệu lực.",
+    "Nếu kết nối đang bị khoá, đại lý vẫn bị từ chối cho tới khi mở khoá kết nối."
   ]
 };
 
+const CHANGE_TITLE: Record<PartnerStatusChange["kind"], (name: string) => string> = {
+  activate: (name) => `Kích hoạt đại lý ${name}?`,
+  suspend: (name) => `Tạm dừng bán vé mới của đại lý ${name}?`,
+  resume: (name) => `Tiếp tục bán vé mới cho đại lý ${name}?`
+};
+
 /**
- * Đổi trạng thái (quyền "Duyệt"): Kích hoạt, Tạm dừng, Cho hoạt động lại. Tạm dừng bắt buộc nhập lý do (lưu cùng
+ * Đổi trạng thái (quyền "Duyệt"): Kích hoạt, Tạm dừng / Tiếp tục bán vé mới. Tạm dừng bắt buộc nhập lý do (lưu cùng
  * trạng thái và trong lịch sử hoạt động). Gửi `version` đang xem để không ghi đè thay đổi của người khác.
  */
 const PartnerStatusModal = ({ partner, change, onClose }: PartnerStatusModalProps) => {
@@ -63,14 +69,19 @@ const PartnerStatusModal = ({ partner, change, onClose }: PartnerStatusModalProp
       );
       onClose();
     } catch (saveError) {
-      setError(classifyPartnerError(saveError, `Không ${change.label.toLowerCase()} được đại lý`));
+      const classified = classifyPartnerError(saveError, "Không đổi được trạng thái đại lý");
+      if (classified.field === "reason") {
+        form.setFields([{ name: "reason", errors: [classified.message] }]);
+        return;
+      }
+      setError(classified);
     }
   };
 
   return (
     <Modal
       open
-      title={`${change.label} đại lý ${partner.name}?`}
+      title={CHANGE_TITLE[change.kind](partner.name)}
       width={560}
       onCancel={onClose}
       mask={{ closable: false }}
@@ -101,8 +112,8 @@ const PartnerStatusModal = ({ partner, change, onClose }: PartnerStatusModalProp
           className="mb-3"
           type="info"
           showIcon
-          title="Cần chặn ngay mọi truy cập (nghi lộ client secret)?"
-          description="Dùng “Dừng khẩn cấp” ở tab Kết nối API: thu hồi toàn bộ thông tin kết nối, mọi yêu cầu của đại lý (kể cả xác nhận đơn) bị từ chối ngay."
+          title="Cần chặn ngay mọi request (nghi lộ Secret Key)?"
+          description="Dùng “Khoá kết nối”: mọi request Partner API của đại lý bị từ chối ngay trên tất cả server."
         />
       )}
       {change.kind === "activate" && partner.activeCredentialCount === 0 && (
@@ -110,7 +121,15 @@ const PartnerStatusModal = ({ partner, change, onClose }: PartnerStatusModalProp
           className="mb-3"
           type="warning"
           showIcon
-          title="Đại lý chưa có thông tin kết nối còn hiệu lực: sau khi kích hoạt vẫn cần cấp thông tin kết nối ở tab Kết nối API."
+          title="Đại lý chưa có API Key còn hiệu lực: sau khi kích hoạt vẫn cần cấp API Key ở tab Bảo mật kết nối."
+        />
+      )}
+      {change.target === "ACTIVE" && partner.ipWhitelistEnabled && !partner.allowedIps.length && (
+        <Alert
+          className="mb-3"
+          type="warning"
+          showIcon
+          title="IP Whitelist đang trống: mọi request của đại lý bị từ chối cho tới khi nhập IP ở tab Bảo mật kết nối."
         />
       )}
       {error && (

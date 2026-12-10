@@ -31,7 +31,7 @@ const recordRequests = () => {
   return requests;
 };
 
-const credential = { id: 31, environment: "SANDBOX", clientId: "ncc_sbx_zalopay_3f9a12bc" };
+const credential = { id: 31, environment: "SANDBOX", apiKey: "ncc_sbx_zalopay_3f9a12bc" };
 
 describe("partnersApi", () => {
   let requests: ReturnType<typeof recordRequests>;
@@ -119,7 +119,10 @@ describe("partnersApi", () => {
       contactName: null,
       contactEmail: "tech@zalopay.example.vn",
       contactPhone: null,
-      note: null
+      note: null,
+      licensedDomains: ["zalopay.vn", "ZaloPay iOS"],
+      redistributionAllowed: true,
+      redistributionNote: "Hợp đồng phụ lục 02/2026"
     };
 
     await partnersApi.create({ code: "ZALOPAY", ...info });
@@ -139,25 +142,48 @@ describe("partnersApi", () => {
     expect(requests[2].body).toEqual({ version: 4, status: "SUSPENDED", reason: "Đối soát lệch" });
   });
 
+  it("saves connection security with PUT and locks / unlocks with POST + version", async () => {
+    server.use(
+      http.put(`${BASE}/8/security`, () => HttpResponse.json({ id: 8 })),
+      http.post(`${BASE}/8/lock`, () => HttpResponse.json({ id: 8 })),
+      http.post(`${BASE}/8/unlock`, () => HttpResponse.json({ id: 8 }))
+    );
+    const security = {
+      version: 5,
+      ipWhitelistEnabled: true,
+      allowedIps: ["203.0.113.10", "2001:db8::/48"],
+      ipWhitelistNote: null,
+      rateLimitPerMinute: 300
+    };
+
+    await partnersApi.updateSecurity({ id: 8, dto: security });
+    await partnersApi.lockConnection({ id: 8, dto: { version: 6, reason: "Nghi lộ Secret Key" } });
+    await partnersApi.unlockConnection({ id: 8, dto: { version: 7, reason: null } });
+
+    expect(requests.map((request) => [request.method, request.url.pathname, request.body])).toEqual(
+      [
+        ["PUT", "/api/pos/partners/8/security", security],
+        ["POST", "/api/pos/partners/8/lock", { version: 6, reason: "Nghi lộ Secret Key" }],
+        ["POST", "/api/pos/partners/8/unlock", { version: 7, reason: null }]
+      ]
+    );
+  });
+
   it("calls every credential route with its method and body", async () => {
     const credentials = `${BASE}/8/credentials`;
     server.use(
       http.get(credentials, () => HttpResponse.json({ serverEnvironment: "SANDBOX", items: [] })),
-      http.post(credentials, () => HttpResponse.json({ credential, clientSecret: SECRET })),
+      http.post(credentials, () => HttpResponse.json({ credential, secretKey: SECRET })),
       http.post(`${credentials}/31/rotate`, () =>
-        HttpResponse.json({ credential: { ...credential, id: 32 }, clientSecret: SECRET })
+        HttpResponse.json({ credential: { ...credential, id: 32 }, secretKey: SECRET })
       ),
-      http.post(`${credentials}/32/revoke`, () => HttpResponse.json(credential)),
-      http.post(`${credentials}/revoke-all`, () =>
-        HttpResponse.json({ serverEnvironment: "SANDBOX", items: [] })
-      ),
-      http.put(`${credentials}/32/allowed-ips`, () => HttpResponse.json(credential))
+      http.post(`${credentials}/32/revoke`, () => HttpResponse.json(credential))
     );
 
     await partnersApi.getCredentials(8);
     const issued = await partnersApi.issueCredential({
       partnerId: 8,
-      dto: { allowedIps: ["203.0.113.10"], note: null }
+      dto: { expiresAt: "2027-06-30T23:59:59+07:00", note: null }
     });
     const rotated = await partnersApi.rotateCredential({
       partnerId: 8,
@@ -167,34 +193,31 @@ describe("partnersApi", () => {
     await partnersApi.revokeCredential({
       partnerId: 8,
       credentialId: 32,
-      dto: { reason: "Lộ secret" }
-    });
-    await partnersApi.revokeAllCredentials({ partnerId: 8, dto: { reason: "Dừng khẩn cấp" } });
-    await partnersApi.updateAllowedIps({
-      partnerId: 8,
-      credentialId: 32,
-      dto: { allowedIps: ["198.51.100.0/24"] }
+      dto: { reason: "Lộ Secret Key" }
     });
 
-    expect(issued.clientSecret).toBe(SECRET);
+    expect(issued.secretKey).toBe(SECRET);
     expect(rotated.credential.id).toBe(32);
     expect(requests.map((request) => [request.method, request.url.pathname, request.body])).toEqual(
       [
         ["GET", "/api/pos/partners/8/credentials", undefined],
-        ["POST", "/api/pos/partners/8/credentials", { allowedIps: ["203.0.113.10"], note: null }],
+        [
+          "POST",
+          "/api/pos/partners/8/credentials",
+          { expiresAt: "2027-06-30T23:59:59+07:00", note: null }
+        ],
         [
           "POST",
           "/api/pos/partners/8/credentials/31/rotate",
           { graceHours: 24, note: "Thay định kỳ" }
         ],
-        ["POST", "/api/pos/partners/8/credentials/32/revoke", { reason: "Lộ secret" }],
-        ["POST", "/api/pos/partners/8/credentials/revoke-all", { reason: "Dừng khẩn cấp" }],
-        [
-          "PUT",
-          "/api/pos/partners/8/credentials/32/allowed-ips",
-          { allowedIps: ["198.51.100.0/24"] }
-        ]
+        ["POST", "/api/pos/partners/8/credentials/32/revoke", { reason: "Lộ Secret Key" }]
       ]
     );
+  });
+
+  it("no longer exposes the removed revoke-all and per-credential allowed-ips routes", () => {
+    expect(partnersApi).not.toHaveProperty("revokeAllCredentials");
+    expect(partnersApi).not.toHaveProperty("updateAllowedIps");
   });
 });

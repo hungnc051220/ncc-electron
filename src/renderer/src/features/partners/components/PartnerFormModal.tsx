@@ -4,30 +4,43 @@ import { useCreatePartner, useUpdatePartner } from "@renderer/hooks/partners/use
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
 import type { Partner } from "@shared/types";
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Form, Input, Modal } from "antd";
+import { Alert, Button, Form, Input, Modal, Select, Switch } from "antd";
 import { useState } from "react";
 import {
   classifyPartnerError,
+  MAX_LICENSED_DOMAINS,
+  LICENSED_DOMAIN_MAX_LENGTH,
+  normalizeLicensedDomains,
   normalizePartnerCode,
   PARTNER_CONTACT_EMAIL_MAX_LENGTH,
   PARTNER_CONTACT_NAME_MAX_LENGTH,
   PARTNER_NAME_MAX_LENGTH,
   PARTNER_NOTE_MAX_LENGTH,
   PARTNER_PHONE_PATTERN,
+  PARTNER_REASON_MAX_LENGTH,
   partnerReportLabel,
   toCreatePartnerDto,
   toUpdatePartnerDto,
+  validateLicensedDomains,
   validatePartnerCode,
   type PartnerError,
+  type PartnerFormField,
   type PartnerFormValues
 } from "../partner.utils";
 
 interface PartnerFormModalProps {
-  /** `null`: thêm đại lý mới; có giá trị: sửa thông tin (mã không đổi được). */
+  /** `null`: thêm đại lý mới; có giá trị: sửa thông tin chung (mã không đổi được). */
   partner: Partner | null;
   onClose: () => void;
   onCreated?: (partner: Partner) => void;
 }
+
+/** Ô có trong form này: lỗi backend của các ô này hiện ngay dưới ô. */
+const FORM_FIELDS = ["code", "name", "licensedDomains", "redistributionNote"] as const;
+type FormField = (typeof FORM_FIELDS)[number];
+
+const isFormField = (field: PartnerFormField | undefined): field is FormField =>
+  !!field && (FORM_FIELDS as readonly string[]).includes(field);
 
 const toFormValues = (partner: Partner | null): PartnerFormValues => ({
   code: partner?.code ?? "",
@@ -35,12 +48,15 @@ const toFormValues = (partner: Partner | null): PartnerFormValues => ({
   contactName: partner?.contactName ?? "",
   contactEmail: partner?.contactEmail ?? "",
   contactPhone: partner?.contactPhone ?? "",
-  note: partner?.note ?? ""
+  note: partner?.note ?? "",
+  licensedDomains: partner?.licensedDomains ?? [],
+  redistributionAllowed: partner?.redistributionAllowed ?? false,
+  redistributionNote: partner?.redistributionNote ?? ""
 });
 
 /**
- * Thêm / sửa thông tin đại lý. Sửa dùng `version` của bản đang mở (khóa lạc quan): nếu người khác vừa lưu, backend
- * trả PARTNER_VERSION_CONFLICT và form yêu cầu tải lại bản mới nhất thay vì ghi đè.
+ * Thêm / sửa "Thông tin chung" của đại lý. Sửa gửi đủ mọi trường kèm `version` của bản đang mở (khóa lạc quan): nếu
+ * người khác vừa lưu, backend trả PARTNER_VERSION_CONFLICT và form yêu cầu tải lại bản mới nhất thay vì ghi đè.
  */
 const PartnerFormModal = ({ partner, onClose, onCreated }: PartnerFormModalProps) => {
   const { message } = useAntdApp();
@@ -54,6 +70,7 @@ const PartnerFormModal = ({ partner, onClose, onCreated }: PartnerFormModalProps
   const isEdit = !!partner;
   const saving = createPartner.isPending || updatePartner.isPending;
   const name = Form.useWatch("name", form);
+  const redistributionAllowed = Form.useWatch("redistributionAllowed", form);
 
   const reloadLatest = async () => {
     if (!baseline) return;
@@ -80,7 +97,7 @@ const PartnerFormModal = ({ partner, onClose, onCreated }: PartnerFormModalProps
       saveError,
       isEdit ? "Không lưu được thông tin đại lý" : "Không thêm được đại lý"
     );
-    if (classified.field) {
+    if (isFormField(classified.field)) {
       form.setFields([{ name: classified.field, errors: [classified.message] }]);
       return;
     }
@@ -112,7 +129,7 @@ const PartnerFormModal = ({ partner, onClose, onCreated }: PartnerFormModalProps
     <Modal
       open
       title={isEdit ? `Sửa thông tin đại lý ${partner.code}` : "Thêm đại lý"}
-      width={600}
+      width={640}
       onCancel={onClose}
       mask={{ closable: false }}
       destroyOnHidden
@@ -221,6 +238,66 @@ const PartnerFormModal = ({ partner, onClose, onCreated }: PartnerFormModalProps
             <Input placeholder="VD: tech@daily.example.vn" />
           </Form.Item>
         </div>
+
+        <section className="mb-4 rounded-lg border border-slate-200 px-3 pt-2 dark:border-app-border">
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
+            <h3 className="m-0 text-sm font-semibold">Phạm vi được cấp phép</h3>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              Thông tin quản lý, không phải cơ chế xác thực
+            </span>
+          </div>
+          <Form.Item<PartnerFormValues>
+            name="licensedDomains"
+            label="Tên miền / ứng dụng được cấp phép"
+            normalize={(value: string[] | undefined) => normalizeLicensedDomains(value)}
+            rules={[
+              {
+                validator: (_, value: string[] | undefined) => {
+                  const problem = validateLicensedDomains(value);
+                  return problem ? Promise.reject(new Error(problem)) : Promise.resolve();
+                }
+              }
+            ]}
+            extra={`Gõ rồi nhấn Enter (hoặc dấu phẩy) để thêm; tối đa ${MAX_LICENSED_DOMAINS} mục, mỗi mục ${LICENSED_DOMAIN_MAX_LENGTH} ký tự; trùng lặp tự gộp.`}
+          >
+            <Select
+              mode="tags"
+              open={false}
+              suffix={null}
+              tokenSeparators={[",", ";", "\n"]}
+              placeholder="VD: daily.example.vn, Ứng dụng Đại lý (iOS/Android)"
+            />
+          </Form.Item>
+          <Form.Item<PartnerFormValues>
+            name="redistributionAllowed"
+            label="Cho phép phân phối lại"
+            valuePropName="checked"
+            extra="Đại lý bán lại dịch vụ cho bên thứ ba: chỉ bật khi NCC đã phê duyệt."
+          >
+            <Switch checkedChildren="Có" unCheckedChildren="Không" />
+          </Form.Item>
+          {redistributionAllowed && (
+            <Form.Item<PartnerFormValues>
+              name="redistributionNote"
+              label="Căn cứ phê duyệt phân phối lại"
+              rules={[
+                { required: true, whitespace: true, message: "Vui lòng nhập căn cứ phê duyệt" },
+                {
+                  max: PARTNER_REASON_MAX_LENGTH,
+                  message: `Tối đa ${PARTNER_REASON_MAX_LENGTH} ký tự`
+                }
+              ]}
+            >
+              <Input.TextArea
+                rows={2}
+                maxLength={PARTNER_REASON_MAX_LENGTH}
+                showCount
+                placeholder="VD: Phụ lục hợp đồng số 02/2026"
+              />
+            </Form.Item>
+          )}
+        </section>
+
         <Form.Item<PartnerFormValues>
           name="note"
           label="Ghi chú"

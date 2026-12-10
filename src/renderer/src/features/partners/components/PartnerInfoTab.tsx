@@ -1,47 +1,50 @@
 import { formatPaymentMethod } from "@renderer/lib/utils";
 import type { Partner } from "@shared/types";
-import { Alert, Button, Descriptions, Tooltip, type DescriptionsProps } from "antd";
+import { Button, Descriptions, Tag, Typography, type DescriptionsProps } from "antd";
 import { SquarePen } from "lucide-react";
-import {
-  formatPartnerDateTime,
-  getPartnerStatusChanges,
-  type PartnerPermissions,
-  type PartnerStatusChange
-} from "../partner.utils";
-import { PartnerStatusTag } from "./PartnerTags";
+import { formatPartnerByline, type PartnerPermissions } from "../partner.utils";
+import { PartnerLockTag, PartnerStatusTag } from "./PartnerTags";
+
+const { Text } = Typography;
 
 interface PartnerInfoTabProps {
   partner: Partner;
   permissions: PartnerPermissions;
   onEdit: () => void;
-  onChangeStatus: (change: PartnerStatusChange) => void;
 }
 
 const orDash = (value: string | null | undefined) => (value?.trim() ? value : "—");
 
-const byline = (at: string | null, by: string | null) =>
-  at ? `${formatPartnerDateTime(at)}${by ? ` · ${by}` : ""}` : "—";
+const LicensedDomains = ({ domains }: { domains: string[] }) =>
+  domains.length ? (
+    <div className="flex flex-wrap gap-1">
+      {domains.map((domain) => (
+        <Tag key={domain} className="m-0! max-w-full break-all whitespace-normal">
+          {domain}
+        </Tag>
+      ))}
+    </div>
+  ) : (
+    <Text type="secondary">Chưa khai báo</Text>
+  );
 
-/** Trạng thái và cách dừng bán: đúng hành vi backend Partner API V2. */
-const STOP_GUIDE = [
-  {
-    title: "Chờ tích hợp",
-    text: "Đã tạo hồ sơ, cấp được thông tin kết nối nhưng máy chủ chưa cấp token cho đại lý."
-  },
-  { title: "Hoạt động", text: "Đại lý gọi Partner API và tạo đơn bán vé." },
-  {
-    title: "Tạm dừng (dừng có kiểm soát)",
-    text: "Không nhận đơn mới; đơn đã tạo vẫn xác nhận, hủy, tra cứu được. Cho hoạt động lại bất cứ lúc nào."
-  },
-  {
-    title: "Dừng khẩn cấp (tab Kết nối API)",
-    text: "Thu hồi toàn bộ thông tin kết nối: mọi yêu cầu bị từ chối ngay, kể cả đơn đang chờ xác nhận. Không hoàn tác; muốn bán lại phải cấp thông tin kết nối mới."
-  }
-];
+const Redistribution = ({ partner }: { partner: Partner }) =>
+  partner.redistributionAllowed ? (
+    <div className="flex flex-col items-start gap-0.5">
+      <Tag className="m-0!" color="gold">
+        Được phép
+      </Tag>
+      <span className="whitespace-pre-wrap">Căn cứ: {orDash(partner.redistributionNote)}</span>
+    </div>
+  ) : (
+    <span>Không (mặc định)</span>
+  );
 
-const PartnerInfoTab = ({ partner, permissions, onEdit, onChangeStatus }: PartnerInfoTabProps) => {
-  const statusChanges = getPartnerStatusChanges(partner.status);
-
+/**
+ * Tab "Thông tin chung": hồ sơ đại lý, phạm vi được cấp phép (thông tin quản lý), kênh bán trên báo cáo. Đổi trạng
+ * thái / khoá kết nối nằm ở tab "Hoạt động & trạng thái".
+ */
+const PartnerInfoTab = ({ partner, permissions, onEdit }: PartnerInfoTabProps) => {
   const items: DescriptionsProps["items"] = [
     { key: "code", label: "Mã đại lý", children: <b>{partner.code}</b> },
     { key: "name", label: "Tên đại lý", children: partner.name },
@@ -51,12 +54,10 @@ const PartnerInfoTab = ({ partner, permissions, onEdit, onChangeStatus }: Partne
       span: "filled",
       children: (
         <div className="flex flex-col items-start gap-1">
-          <PartnerStatusTag status={partner.status} />
-          {partner.statusChangedAt && (
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              Đổi lúc {formatPartnerDateTime(partner.statusChangedAt)}
-            </span>
-          )}
+          <span className="flex flex-wrap items-center gap-1">
+            <PartnerStatusTag status={partner.status} />
+            {partner.connectionLocked && <PartnerLockTag />}
+          </span>
           {partner.statusReason && <span>Lý do: {partner.statusReason}</span>}
         </div>
       )
@@ -68,6 +69,25 @@ const PartnerInfoTab = ({ partner, permissions, onEdit, onChangeStatus }: Partne
       label: "Email liên hệ",
       span: "filled",
       children: <span className="break-all">{orDash(partner.contactEmail)}</span>
+    },
+    {
+      key: "licensedDomains",
+      label: "Tên miền / ứng dụng được cấp phép",
+      span: "filled",
+      children: (
+        <div className="flex flex-col gap-1">
+          <LicensedDomains domains={partner.licensedDomains ?? []} />
+          <Text type="secondary" className="text-xs">
+            Thông tin quản lý, không phải cơ chế xác thực.
+          </Text>
+        </div>
+      )
+    },
+    {
+      key: "redistribution",
+      label: "Phân phối lại",
+      span: "filled",
+      children: <Redistribution partner={partner} />
     },
     {
       key: "channel",
@@ -87,13 +107,15 @@ const PartnerInfoTab = ({ partner, permissions, onEdit, onChangeStatus }: Partne
       )
     },
     {
-      key: "credentials",
-      label: "Thông tin kết nối hiệu lực",
-      children: `${partner.activeCredentialCount} (mọi môi trường)`
+      key: "created",
+      label: "Tạo",
+      children: formatPartnerByline(partner.createdAt, partner.createdBy)
     },
-    { key: "version", label: "Phiên bản dữ liệu", children: partner.version },
-    { key: "created", label: "Tạo", children: byline(partner.createdAt, partner.createdBy) },
-    { key: "updated", label: "Cập nhật", children: byline(partner.updatedAt, partner.updatedBy) },
+    {
+      key: "updated",
+      label: "Cập nhật",
+      children: formatPartnerByline(partner.updatedAt, partner.updatedBy)
+    },
     {
       key: "note",
       label: "Ghi chú",
@@ -104,48 +126,19 @@ const PartnerInfoTab = ({ partner, permissions, onEdit, onChangeStatus }: Partne
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto pb-4">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {permissions.canUpdate && (
+      {permissions.canUpdate && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <Button icon={<SquarePen size={16} />} onClick={onEdit}>
             Sửa thông tin
           </Button>
-        )}
-        {statusChanges.map((change) => (
-          <Tooltip
-            key={change.kind}
-            title={permissions.canApprove ? undefined : "Cần quyền “Duyệt” của mục Quản lý đại lý"}
-          >
-            <Button
-              type={change.kind === "suspend" ? "default" : "primary"}
-              danger={change.kind === "suspend"}
-              disabled={!permissions.canApprove}
-              onClick={() => onChangeStatus(change)}
-            >
-              {change.label}
-            </Button>
-          </Tooltip>
-        ))}
-      </div>
+        </div>
+      )}
       <Descriptions
         bordered
         size="small"
         column={{ xs: 1, sm: 2 }}
         items={items}
-        styles={{ label: { width: 180 } }}
-      />
-      <Alert
-        type="info"
-        showIcon
-        title="Trạng thái và cách dừng bán"
-        description={
-          <ul className="m-0 list-disc space-y-1 pl-5">
-            {STOP_GUIDE.map((item) => (
-              <li key={item.title}>
-                <b>{item.title}:</b> {item.text}
-              </li>
-            ))}
-          </ul>
-        }
+        styles={{ label: { width: 190 } }}
       />
     </div>
   );

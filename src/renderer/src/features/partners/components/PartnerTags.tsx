@@ -3,7 +3,6 @@ import { Tag } from "antd";
 import {
   CREDENTIAL_STATE_COLOR,
   CREDENTIAL_STATE_LABEL,
-  getCredentialState,
   PARTNER_ENVIRONMENT_COLOR,
   PARTNER_ENVIRONMENT_LABEL,
   PARTNER_STATUS_COLOR,
@@ -30,11 +29,15 @@ export const PartnerEnvironmentTag = ({
     <Tag className="m-0!">Chưa cấu hình</Tag>
   );
 
-export const CredentialStateTag = ({ credential }: { credential: PartnerCredential }) => {
-  const state = getCredentialState(credential);
-  return (
-    <Tag className="m-0!" color={CREDENTIAL_STATE_COLOR[state]}>
-      {CREDENTIAL_STATE_LABEL[state]}
-    </Tag>
-  );
-};
+export const CredentialStateTag = ({ credential }: { credential: PartnerCredential }) => (
+  <Tag className="m-0!" color={CREDENTIAL_STATE_COLOR[credential.state] ?? "default"}>
+    {CREDENTIAL_STATE_LABEL[credential.state] ?? credential.state}
+  </Tag>
+);
+
+/** Khoá kết nối: mọi request Partner API của đại lý bị từ chối (khác "Tạm dừng bán vé mới"). */
+export const PartnerLockTag = () => (
+  <Tag className="m-0!" color="error">
+    Đã khoá kết nối
+  </Tag>
+);

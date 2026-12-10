@@ -22,10 +22,11 @@ import { Eye, PlusIcon, SquarePen } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import PartnerFormModal from "./components/PartnerFormModal";
-import { PartnerEnvironmentTag, PartnerStatusTag } from "./components/PartnerTags";
+import { PartnerEnvironmentTag, PartnerLockTag, PartnerStatusTag } from "./components/PartnerTags";
 import {
   classifyPartnerError,
   formatPartnerDateTime,
+  getUnavailableMessage,
   PARTNER_STATUS_LABEL,
   partnerDetailPath,
   resolvePartnerPermissions
@@ -45,7 +46,7 @@ const STATUS_FILTER_OPTIONS = [
 
 type FormDialog = { open: false } | { open: true; partner: Partner | null };
 
-/** Danh sách đại lý (Hệ thống › Quản lý đại lý). Thao tác thông tin kết nối chỉ có ở trang chi tiết. */
+/** Danh sách đại lý (Hệ thống › Quản lý đại lý). Bảo mật kết nối, khoá / mở khoá chỉ có ở trang chi tiết. */
 const PartnersPage = () => {
   const navigate = useNavigate();
   const { can } = usePermission();
@@ -96,7 +97,7 @@ const PartnersPage = () => {
     {
       title: "Tên đại lý",
       key: "name",
-      width: 190,
+      width: 170,
       render: (_, partner) => (
         <button
           type="button"
@@ -110,10 +111,11 @@ const PartnersPage = () => {
     {
       title: "Trạng thái",
       key: "status",
-      width: 130,
+      width: 150,
       render: (_, partner) => (
         <div className="flex flex-col items-start gap-1">
           <PartnerStatusTag status={partner.status} />
+          {partner.connectionLocked && <PartnerLockTag />}
           {partner.statusReason && (
             <Text type="secondary" className="text-xs" ellipsis={{ tooltip: partner.statusReason }}>
               {partner.statusReason}
@@ -125,7 +127,7 @@ const PartnersPage = () => {
     {
       title: "Người liên hệ",
       key: "contact",
-      width: 180,
+      width: 160,
       render: (_, partner) =>
         partner.contactName || partner.contactPhone || partner.contactEmail ? (
           <div className="flex min-w-0 flex-col">
@@ -145,15 +147,23 @@ const PartnersPage = () => {
         )
     },
     {
-      title: "Thông tin kết nối",
+      title: "API Key / truy cập",
       key: "credentials",
-      width: 130,
-      render: (_, partner) =>
-        partner.activeCredentialCount > 0 ? (
-          `${partner.activeCredentialCount} hiệu lực`
-        ) : (
-          <Text type="secondary">Chưa có</Text>
-        )
+      width: 150,
+      render: (_, partner) => (
+        <div className="flex flex-col">
+          {partner.activeCredentialCount > 0 ? (
+            <span>{partner.activeCredentialCount} hiệu lực</span>
+          ) : (
+            <Text type="secondary">Chưa có API Key</Text>
+          )}
+          <Text type="secondary" className="text-xs">
+            {partner.lastAccessAt
+              ? `Truy cập ${formatPartnerDateTime(partner.lastAccessAt)}`
+              : "Chưa có request"}
+          </Text>
+        </div>
+      )
     },
     {
       title: "Cập nhật",
@@ -266,9 +276,16 @@ const PartnersPage = () => {
                 <span className="inline-flex flex-wrap items-center gap-2">
                   Máy chủ đang kết nối:
                   <PartnerEnvironmentTag environment={connectionInfo.data.environment} />
-                  <span>Đại lý, thông tin kết nối và giao dịch dưới đây thuộc máy chủ này.</span>
+                  <span>Đại lý, API Key và giao dịch dưới đây thuộc máy chủ này.</span>
                 </span>
               }
+            />
+          )}
+          {connectionInfo.data && !connectionInfo.data.available && (
+            <Alert
+              type="warning"
+              showIcon
+              title={getUnavailableMessage(connectionInfo.data.unavailableReason)}
             />
           )}
           <div className="flex flex-wrap items-center gap-2">
