@@ -344,7 +344,7 @@ describe("partner connection security", () => {
 
   it("states the lock impact verbatim with the pending order count", () => {
     expect(partnerLockImpactText(3)).toBe(
-      "Mọi request Partner API của đại lý bị từ chối ngay trên tất cả server. Vé/đơn đã thanh toán KHÔNG bị huỷ, không hoàn tiền tự động. Hiện có 3 đơn đang giữ ghế: nếu khoá, đại lý không xác nhận được và các đơn này sẽ hết hạn theo thời gian giữ ghế. Khuyến nghị: Tạm dừng bán vé mới trước, chờ hết thời gian giữ ghế rồi mới khoá (trừ trường hợp khẩn cấp)."
+      "Mọi server từ chối request Partner API của đại lý chậm nhất sau 60 giây (thường ngay lập tức). Vé/đơn đã thanh toán KHÔNG bị huỷ, không hoàn tiền tự động. Hiện có 3 đơn đang giữ ghế: nếu khoá, đại lý không xác nhận được và các đơn này sẽ hết hạn theo thời gian giữ ghế. Khuyến nghị: Tạm dừng bán vé mới trước, chờ hết thời gian giữ ghế rồi mới khoá (trừ trường hợp khẩn cấp)."
     );
   });
 

@@ -593,7 +593,7 @@ describe("PartnerDetailPage", { timeout: 60_000 }, () => {
     fireEvent.click(await screen.findByText("Thu hồi", undefined, slow));
     const modal = await findModal("Thu hồi API Key?");
     expect(
-      within(modal).getByText(/Credential bị thu hồi bị từ chối ngay trên mọi server/)
+      within(modal).getByText(/Mọi server từ chối credential bị thu hồi chậm nhất sau 60 giây/)
     ).toBeInTheDocument();
     expect(
       within(modal).getByText(/không còn API Key hiệu lực nào ở môi trường này/)

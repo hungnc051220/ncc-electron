@@ -113,7 +113,7 @@ const PartnerStatusModal = ({ partner, change, onClose }: PartnerStatusModalProp
           type="info"
           showIcon
           title="Cần chặn ngay mọi request (nghi lộ Secret Key)?"
-          description="Dùng “Khoá kết nối”: mọi request Partner API của đại lý bị từ chối ngay trên tất cả server."
+          description="Dùng “Khoá kết nối”: mọi server từ chối request Partner API của đại lý chậm nhất sau 60 giây (thường ngay lập tức)."
         />
       )}
       {change.kind === "activate" && partner.activeCredentialCount === 0 && (

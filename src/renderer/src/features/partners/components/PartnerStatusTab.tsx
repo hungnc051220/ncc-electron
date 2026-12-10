@@ -41,7 +41,7 @@ const STOP_GUIDE = [
   },
   {
     title: "Khoá kết nối (khẩn cấp, quyền Sửa của Bảo mật kết nối đại lý)",
-    text: "Mọi request bị từ chối ngay trên tất cả server, kể cả xác nhận đơn đang giữ ghế. Không huỷ vé/đơn đã thanh toán, không hoàn tiền tự động. Mở khoá được."
+    text: "Mọi server từ chối mọi request chậm nhất sau 60 giây (thường ngay lập tức), kể cả xác nhận đơn đang giữ ghế. Không huỷ vé/đơn đã thanh toán, không hoàn tiền tự động. Mở khoá được."
   }
 ];
 

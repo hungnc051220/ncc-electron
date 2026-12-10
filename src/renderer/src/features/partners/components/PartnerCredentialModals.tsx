@@ -278,7 +278,7 @@ export const RotateCredentialModal = ({
       <p className="mb-3 text-sm">
         {graceHours > 0
           ? `API Key cũ còn dùng được thêm ${graceHours} giờ để đại lý chuyển sang bản mới, sau đó tự hết hạn.`
-          : "API Key cũ bị thu hồi ngay: mọi request dùng bản cũ bị từ chối trên mọi server từ lúc này."}
+          : "API Key cũ bị thu hồi ngay: mọi server từ chối request dùng bản cũ chậm nhất sau 60 giây (thường ngay lập tức)."}
         {credential.expiresAt
           ? ` API Key mới không có ngày hết hạn (bản hiện tại hết hạn ${formatPartnerDateTime(credential.expiresAt)}).`
           : ""}
@@ -380,7 +380,8 @@ export const RevokeCredentialModal = ({
     >
       <p className="mb-2 text-sm">
         Thu hồi <b className="break-all">{credential.apiKey}</b> (Credential #{credential.id}) của{" "}
-        {partner.name}. Credential bị thu hồi bị từ chối ngay trên mọi server. Không hoàn tác được.
+        {partner.name}. Mọi server từ chối credential bị thu hồi chậm nhất sau 60 giây (thường ngay
+        lập tức). Không hoàn tác được.
       </p>
       <Alert
         className="mb-3"
