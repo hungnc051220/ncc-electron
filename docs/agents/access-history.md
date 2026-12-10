@@ -54,6 +54,15 @@ BE ghi audit ở module `news` (`NEWS_AUDIT_MODEL = "News"`, hàm `toAuditValues
 
 `News` đặt `allowCommonFields: false` để chỉ hiện đúng các trường trên.
 
+## Model `Partner` và `PartnerCredential` (Quản lý đại lý)
+
+BE ghi audit ở module `partner-api` (`AUDIT_MODEL_PARTNER`, `AUDIT_MODEL_PARTNER_CREDENTIAL`). Cả hai model đặt `allowCommonFields: false`; mọi key BE ghi đều đã khai báo:
+
+- `Partner`: `code`, `name`, `status` (Chờ tích hợp / Hoạt động / Tạm dừng), `statusReason`, `contactName`, `contactEmail`, `contactPhone`, `note`.
+- `PartnerCredential`: `credentialId`, `environment`, `replaces`, `graceHours`, `status` (Hiệu lực / Đã thu hồi), `reason`, `allowedIps`, `note`. BE không bao giờ ghi client secret hay hash vào audit.
+
+Tab "Lịch sử hoạt động" trong chi tiết đại lý dùng lại `buildActivityViewModel`. Xem [Quản lý đại lý](partner-management/README.md).
+
 ## Khi thêm hoặc sửa model audit
 
 1. Đọc chỗ BE ghi audit để biết chính xác chuỗi `model` và các key trong `oldValues`/`newValues`.

@@ -61,6 +61,13 @@ const PRICING_DATE_TYPE_LABELS: Record<string, string> = {
   2: "Cuối tuần, ngày lễ"
 };
 
+/** Trạng thái đại lý (BE `PartnerStatus`), cùng nhãn với màn Quản lý đại lý. */
+const PARTNER_STATUS_LABELS: Record<string, string> = {
+  PENDING_INTEGRATION: "Chờ tích hợp",
+  ACTIVE: "Hoạt động",
+  SUSPENDED: "Tạm dừng"
+};
+
 /** Trường đã biết nhưng không hiển thị (kỹ thuật hoặc trùng thông tin): không bị báo "chưa hỗ trợ". */
 const HIDDEN: Partial<AuditFieldDefinition> = { visibleIn: [] };
 
@@ -668,6 +675,52 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
         }
       }),
       deleted: COMMON_FIELDS.deleted
+    }
+  },
+  // Quản lý đại lý: BE ghi StaffAuditLog model `Partner` (`partner-admin.service.ts`, EntityId = Id đại lý). CREATE
+  // là ảnh chụp thông tin (kèm `status` Chờ tích hợp); UPDATE chỉ các trường đổi; đổi trạng thái ghi `status` +
+  // `statusReason`.
+  Partner: {
+    label: "Đại lý",
+    sentenceLabel: "đại lý",
+    entityNamePaths: ["name", "code"],
+    allowCommonFields: false,
+    summaryVisibleCount: 3,
+    fields: {
+      code: field("Mã đại lý", "text", 1),
+      name: field("Tên đại lý", "text", 2),
+      status: field("Trạng thái", "status", 3, { valueLabels: PARTNER_STATUS_LABELS }),
+      statusReason: field("Lý do đổi trạng thái", "text", 4),
+      contactName: field("Người liên hệ", "text", 5),
+      contactEmail: field("Email liên hệ", "text", 6),
+      contactPhone: field("Số điện thoại liên hệ", "text", 7),
+      note: field("Ghi chú", "text", 8)
+    }
+  },
+  // Thông tin kết nối đại lý: BE ghi model `PartnerCredential` (`partner-credential-admin.service.ts`) với EntityId =
+  // Id ĐẠI LÝ (không phải Id credential, nên dòng đối tượng ghi "Đại lý"). Cấp: CREATE {credentialId, environment,
+  // allowedIps, note}; thay: CREATE {credentialId mới, replaces, graceHours, note}; thu hồi: UPDATE status → REVOKED
+  // kèm reason; sửa IP: UPDATE allowedIps. Không bao giờ có secret.
+  PartnerCredential: {
+    label: "Thông tin kết nối đại lý",
+    sentenceLabel: "thông tin kết nối đại lý",
+    entityNamePaths: [],
+    allowCommonFields: false,
+    summaryIdentityLabel: "Đại lý",
+    summaryVisibleCount: 4,
+    fields: {
+      credentialId: field("Mã thông tin kết nối", "number", 1),
+      environment: field("Môi trường", "status", 2, {
+        valueLabels: { SANDBOX: "Sandbox", PRODUCTION: "Production" }
+      }),
+      replaces: field("Thay cho thông tin kết nối", "number", 3, { afterOnly: true }),
+      graceHours: field("Thời gian chuyển tiếp (giờ)", "number", 4, { afterOnly: true }),
+      status: field("Trạng thái", "status", 5, {
+        valueLabels: { ACTIVE: "Hiệu lực", REVOKED: "Đã thu hồi" }
+      }),
+      reason: field("Lý do thu hồi", "text", 6, { afterOnly: true }),
+      allowedIps: field("Danh sách IP", "text", 7),
+      note: field("Ghi chú", "text", 8)
     }
   },
   Customer: USER_ACCOUNT_MODEL_DEFINITION,

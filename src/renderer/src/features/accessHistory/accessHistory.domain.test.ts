@@ -198,6 +198,8 @@ describe("access history registry", () => {
       "RevenueSplitConfig",
       "News",
       "Festival",
+      "Partner",
+      "PartnerCredential",
       "Customer",
       "User"
     ]);
@@ -1423,5 +1425,126 @@ describe("news activity (StaffAuditLog rows written by api/pos/news)", () => {
     ]) {
       expect(labels).not.toContain(hidden);
     }
+  });
+});
+
+describe("partner activity (StaffAuditLog rows written by the partner admin API)", () => {
+  // Dạng bản ghi của BE `partner-admin.service.ts` / `partner-credential-admin.service.ts` (EntityId = Id đại lý).
+  const base = {
+    id: 12001,
+    userId: 1,
+    username: "admin",
+    entityId: "12",
+    timestamp: "2026-12-10T09:00:00+07:00"
+  };
+  const codes = (result: ReturnType<typeof buildActivityViewModel>) =>
+    result.diagnostics.map((item) => item.code);
+
+  it("shows the snapshot of a created partner with its business labels", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      model: "Partner",
+      action: "CREATE",
+      oldValues: null,
+      newValues: JSON.stringify({
+        code: "ZALOPAY",
+        status: "PENDING_INTEGRATION",
+        name: "ZaloPay",
+        contactName: "Nguyễn Văn A",
+        contactEmail: "a@zalopay.example.vn",
+        contactPhone: "0901234567",
+        note: null
+      }),
+      changedFields: JSON.stringify([
+        "code",
+        "status",
+        "name",
+        "contactName",
+        "contactEmail",
+        "contactPhone",
+        "note"
+      ])
+    });
+
+    expect(result.modelLabel).toBe("Đại lý");
+    expect(result.title).toBe("Tạo đại lý");
+    expect(result.entityLabel).toBe("ZaloPay");
+    expect(codes(result)).not.toContain("UNKNOWN_MODEL");
+    expect(codes(result)).not.toContain("UNKNOWN_FIELDS");
+    const byLabel = Object.fromEntries(
+      result.snapshotItems.map((item) => [item.label, item.valueText])
+    );
+    expect(byLabel["Mã đại lý"]).toBe("ZALOPAY");
+    expect(byLabel["Trạng thái"]).toBe("Chờ tích hợp");
+    expect(byLabel["Email liên hệ"]).toBe("a@zalopay.example.vn");
+  });
+
+  it("labels a suspension with its reason", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      model: "Partner",
+      action: "UPDATE",
+      oldValues: JSON.stringify({ status: "ACTIVE", statusReason: null }),
+      newValues: JSON.stringify({ status: "SUSPENDED", statusReason: "Đối soát lệch" }),
+      changedFields: JSON.stringify(["status", "statusReason"])
+    });
+
+    expect(codes(result)).not.toContain("UNKNOWN_FIELDS");
+    const byLabel = Object.fromEntries(result.changes.map((change) => [change.label, change]));
+    expect(byLabel["Trạng thái"]).toMatchObject({ beforeText: "Hoạt động", afterText: "Tạm dừng" });
+    expect(byLabel["Lý do đổi trạng thái"]).toMatchObject({ afterText: "Đối soát lệch" });
+  });
+
+  it("names credential issue rows without ever showing a secret", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      model: "PartnerCredential",
+      action: "CREATE",
+      oldValues: null,
+      newValues: JSON.stringify({
+        credentialId: 31,
+        environment: "SANDBOX",
+        allowedIps: "203.0.113.10,198.51.100.0/24",
+        note: "Bàn giao kỹ thuật"
+      }),
+      changedFields: JSON.stringify(["credentialId", "environment", "allowedIps", "note"])
+    });
+
+    expect(result.modelLabel).toBe("Thông tin kết nối đại lý");
+    expect(result.title).toBe("Tạo thông tin kết nối đại lý");
+    expect(codes(result)).not.toContain("UNKNOWN_MODEL");
+    expect(codes(result)).not.toContain("UNKNOWN_FIELDS");
+    const byLabel = Object.fromEntries(
+      result.snapshotItems.map((item) => [item.label, item.valueText])
+    );
+    expect(byLabel["Môi trường"]).toBe("Sandbox");
+    expect(byLabel["Danh sách IP"]).toBe("203.0.113.10,198.51.100.0/24");
+    expect(getModelDefinition("PartnerCredential")?.summaryIdentityLabel).toBe("Đại lý");
+    expect(isSensitiveAuditField("clientSecret")).toBe(true);
+  });
+
+  it("shows a revocation as status change plus reason", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      model: "PartnerCredential",
+      action: "UPDATE",
+      oldValues: JSON.stringify({ credentialId: 31, status: "ACTIVE" }),
+      newValues: JSON.stringify({ credentialId: 31, status: "REVOKED", reason: "Lộ secret" }),
+      changedFields: JSON.stringify(["credentialId", "status", "reason"])
+    });
+
+    expect(codes(result)).not.toContain("UNKNOWN_FIELDS");
+    const byLabel = Object.fromEntries(result.changes.map((change) => [change.label, change]));
+    expect(byLabel["Trạng thái"]).toMatchObject({
+      beforeText: "Hiệu lực",
+      afterText: "Đã thu hồi"
+    });
+    expect(byLabel["Lý do thu hồi"]).toMatchObject({ afterText: "Lộ secret" });
+  });
+
+  it("is offered in the model filter", () => {
+    const values = FILTER_MODEL_OPTIONS.map((option) => option.value);
+    expect(values).toContain("Partner");
+    expect(values).toContain("PartnerCredential");
   });
 });
