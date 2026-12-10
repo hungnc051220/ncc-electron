@@ -85,8 +85,8 @@ export const CONNECTION_INFO: PartnerConnectionInfo = {
   available: true,
   unavailableReason: null,
   environment: "SANDBOX",
-  baseUrl: "https://partner-sandbox.example.com/api/partner-booking/v2",
-  specVersion: "2.0",
+  baseUrl: "https://partner-sandbox.example.com",
+  specVersion: "1.0",
   signatureAlgorithm: "NCC-HMAC-SHA256",
   maxClockSkewSeconds: 300,
   defaultRateLimitPerMinute: 120

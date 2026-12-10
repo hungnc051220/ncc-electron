@@ -632,7 +632,7 @@ describe("PartnerDetailPage", { timeout: 60_000 }, () => {
     expect(await screen.findByText(CONNECTION_INFO.baseUrl!, undefined, slow)).toBeInTheDocument();
     expect(screen.getByText("NCC-HMAC-SHA256")).toBeInTheDocument();
     expect(screen.getByText("300 giây (5 phút)")).toBeInTheDocument();
-    expect(screen.getByText("Phiên bản 2.0")).toBeInTheDocument();
+    expect(screen.getByText("Phiên bản 1.0")).toBeInTheDocument();
     expect(
       screen.getByText("Mặc định 120 request/phút · ZaloPay: 120 request/phút")
     ).toBeInTheDocument();
