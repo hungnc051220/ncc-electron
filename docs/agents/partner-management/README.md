@@ -81,20 +81,20 @@ STT, mã, tên (bấm mở chi tiết), trạng thái (+ lý do, tag "Đã khoá
 - Giới hạn backend: tối đa 2 API Key còn dùng được mỗi môi trường (bản đang chuyển tiếp vẫn tính). Đủ 2 thì nút Cấp khoá kèm lý do; Thay chỉ cho 0 giờ chuyển tiếp.
 - **Cấp**: ngày hết hạn không bắt buộc (trống = không thời hạn; chọn ngày → `<ngày>T23:59:59+07:00`, phải sau hiện tại và không quá 730 × 24 giờ, cùng phép tính với backend), ghi chú ≤ 500. Cảnh báo trước khi cấp nếu kết nối đang khoá hoặc whitelist bật mà trống.
 - **Thay** tạo **API Key mới + Secret Key mới** (đại lý phải cập nhật cả hai); bản cũ dùng thêm 0–168 giờ (mặc định 24); 0 giờ = thu hồi bản cũ ngay, phải gõ mã đại lý. Chỉ thay được bản đang hiệu lực, chưa bị thay, cùng môi trường máy chủ.
-- **Thu hồi**: bắt buộc lý do + gõ mã đại lý; bị từ chối ngay trên mọi server, không hoàn tác.
+- **Thu hồi**: bắt buộc lý do + gõ mã đại lý; mọi server từ chối credential đã thu hồi chậm nhất sau 60 giây (thường ngay lập tức: backend giữ bản xác thực trong bộ nhớ tối đa 60 giây), không hoàn tác.
 
 ### Hoạt động & trạng thái
 
 Thông tin: trạng thái bán vé (+ lý do), kết nối (Đang mở / Đã khoá + thời điểm, người, lý do), truy cập gần nhất (request xác thực thành công, chính xác tới 5 phút), "Đơn đang giữ ghế" (`<n> đơn chờ đại lý xác nhận`), số API Key hiệu lực (mọi môi trường). Bên dưới là hướng dẫn hai cách dừng bán và **Lịch sử hoạt động** của đại lý.
 
-| Trạng thái / thao tác                                                      | Hệ quả (đúng hành vi backend)                                                                                                                                                              |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Chờ tích hợp                                                               | Đã tạo hồ sơ, cấp được API Key nhưng máy chủ từ chối mọi request của đại lý cho tới khi kích hoạt                                                                                          |
-| Hoạt động                                                                  | Gọi Partner API, tạo đơn                                                                                                                                                                   |
-| **Tạm dừng bán vé mới** (dừng có kiểm soát, `partners.approve`)            | Không nhận đơn mới; đơn đang giữ ghế vẫn xác nhận / huỷ được, tra cứu vẫn chạy. "Tiếp tục bán vé mới" bất cứ lúc nào. Bắt buộc lý do + gõ mã đại lý                                        |
-| **Khoá kết nối** (khẩn cấp, `partner_credentials.update`, `POST :id/lock`) | Mọi request bị từ chối ngay trên tất cả server, kể cả xác nhận đơn đang giữ ghế. Không huỷ vé/đơn đã thanh toán, không hoàn tiền tự động. Mở khoá được (`POST :id/unlock`, lý do tuỳ chọn) |
+| Trạng thái / thao tác                                                      | Hệ quả (đúng hành vi backend)                                                                                                                                                                                          |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chờ tích hợp                                                               | Đã tạo hồ sơ, cấp được API Key nhưng máy chủ từ chối mọi request của đại lý cho tới khi kích hoạt                                                                                                                      |
+| Hoạt động                                                                  | Gọi Partner API, tạo đơn                                                                                                                                                                                               |
+| **Tạm dừng bán vé mới** (dừng có kiểm soát, `partners.approve`)            | Không nhận đơn mới; đơn đang giữ ghế vẫn xác nhận / huỷ được, tra cứu vẫn chạy. "Tiếp tục bán vé mới" bất cứ lúc nào. Bắt buộc lý do + gõ mã đại lý                                                                    |
+| **Khoá kết nối** (khẩn cấp, `partner_credentials.update`, `POST :id/lock`) | Mọi server từ chối mọi request chậm nhất sau 60 giây (thường ngay lập tức), kể cả xác nhận đơn đang giữ ghế. Không huỷ vé/đơn đã thanh toán, không hoàn tiền tự động. Mở khoá được (`POST :id/unlock`, lý do tuỳ chọn) |
 
-- Hộp khoá hiện nguyên văn `partnerLockImpactText(pendingOrderCount)` ("Mọi request Partner API của đại lý bị từ chối ngay trên tất cả server. Vé/đơn đã thanh toán KHÔNG bị huỷ, … Khuyến nghị: Tạm dừng bán vé mới trước, chờ hết thời gian giữ ghế rồi mới khoá (trừ trường hợp khẩn cấp).") với số đơn đang giữ ghế mới nhất (mở hộp là làm mới chi tiết); bắt buộc lý do + gõ mã đại lý.
+- Hộp khoá hiện nguyên văn `partnerLockImpactText(pendingOrderCount)` ("Mọi server từ chối request Partner API của đại lý chậm nhất sau 60 giây (thường ngay lập tức). Vé/đơn đã thanh toán KHÔNG bị huỷ, … Khuyến nghị: Tạm dừng bán vé mới trước, chờ hết thời gian giữ ghế rồi mới khoá (trừ trường hợp khẩn cấp).") với số đơn đang giữ ghế mới nhất (mở hộp là làm mới chi tiết); bắt buộc lý do + gõ mã đại lý.
 - Khi đang khoá, mọi tab hiện băng đỏ "Đã khoá kết nối: mọi request Partner API của đại lý đang bị từ chối trên tất cả server." kèm lý do, thời điểm, người khoá; tag "Đã khoá kết nối" ở tiêu đề và danh sách.
 - Hộp đổi trạng thái / khoá giữ `version` lúc mở (dữ liệu làm mới ngầm không "nuốt" thay đổi của người khác); xung đột → nạp lại.
 
@@ -132,6 +132,7 @@ Không đưa phần **Bảo mật kết nối** lên production khi lỗi **tự
   - L32–L37: `POST /api/pos/permissions/staff` nhận `userId` từ body (đọc được quyền của người khác).
 - Electron (chỉ là lớp giao diện, sửa ở đây **không** đóng được lỗi): `src/renderer/src/features/userRoles/UserRolesPage.tsx` L316 (`onUpdate` gửi toàn bộ ma trận) và L389–L392 (nút "Lưu thay đổi" không kiểm `user_roles.update`); `src/renderer/src/router.tsx` L102–L103 (route `/user-roles` chỉ cần `user_roles.access`).
 - Điều kiện mở: backend kiểm quyền phía server cho các route ghi quyền (và lấy `userId` từ token) + test; sau đó mới cấp `partner_credentials` cho nhóm phụ trách trên production. Task này **không** sửa trình phân quyền.
+- Bản sửa backend (10/12/2026, Draft PR vào `develop`, **chưa merge, chưa deploy** nên gate vẫn đóng): `bug/permission-self-grant` (G-1: route ghi quyền kiểm `user_roles.update`, chặn tự cấp và cấp vượt quyền mình có), `bug/permission-catalog-auth` (SEC-21), `bug/permission-staff-audit-log` (SEC-22: chỉ đọc quyền của chính mình), `bug/staff-role-assignment-guard` (API nhân viên kiểm `users.*` / `user_roles.update`). Trạng thái và thứ tự merge: `docs/agents/partner-management-v1/HANDOFF.md` của repo backend.
 
 ## Khoảng trống / quan sát backend (chưa xử lý, không tự bịa hành vi)
 
@@ -157,5 +158,5 @@ Không đưa phần **Bảo mật kết nối** lên production khi lỗi **tự
 
 ## Checkpoint
 
-- Nhánh local `feat/partner-management-v1` (tách từ `develop`), commit local, **chưa push, chưa PR**. Đã chuyển sang hợp đồng HMAC (API Key + Secret Key, IP Whitelist theo đại lý, giới hạn request, khoá kết nối, phạm vi cấp phép).
+- Nhánh `feat/partner-management-v1` (tách từ `develop`), push lên `origin` (hungnc051220/ncc-electron) và mở Draft PR vào `develop` ngày 10/12/2026; **chưa merge, chưa release**. Đã chuyển sang hợp đồng HMAC (API Key + Secret Key, IP Whitelist theo đại lý, giới hạn request, khoá kết nối, phạm vi cấp phép). Cần backend nhánh `feature/partner-management-v1` (repo backend).
 - Còn lại: smoke với backend thật (DB E2E reset), cấp quyền thử cho một nhóm QA, chụp màn 1024×768 sáng/tối; chờ đóng lỗi tự cấp quyền trước khi phát hành phần Bảo mật kết nối.
