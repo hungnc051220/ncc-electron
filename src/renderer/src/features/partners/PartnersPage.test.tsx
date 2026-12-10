@@ -51,8 +51,8 @@ beforeEach(async () => {
         partnerFixture(),
         partnerFixture({
           id: 9,
-          code: "MOVEEK",
-          name: "Moveek",
+          code: "SAMPLE_AGENT",
+          name: "Sample Agent",
           status: "PENDING_INTEGRATION",
           contactName: null,
           contactEmail: null,
@@ -75,7 +75,7 @@ describe("PartnersPage", { timeout: 60_000 }, () => {
     renderPage();
 
     expect(await screen.findByText("ZaloPay", undefined, slow)).toBeInTheDocument();
-    expect(screen.getByText("MOVEEK")).toBeInTheDocument();
+    expect(screen.getByText("SAMPLE_AGENT")).toBeInTheDocument();
     expect(screen.getByText("Hoạt động")).toBeInTheDocument();
     expect(screen.getByText("Chờ tích hợp")).toBeInTheDocument();
     expect(screen.getByText("1 hiệu lực")).toBeInTheDocument();
@@ -139,7 +139,7 @@ describe("PartnersPage", { timeout: 60_000 }, () => {
     grantPermissions(ALL_PARTNER_ACTIONS);
     server.use(
       http.post(BASE, () =>
-        HttpResponse.json(partnerFixture({ id: 12, code: "MOMO_2", name: "MoMo 2" }))
+        HttpResponse.json(partnerFixture({ id: 12, code: "SAMPLE_2", name: "Sample 2" }))
       )
     );
     renderPage();
@@ -148,16 +148,16 @@ describe("PartnersPage", { timeout: 60_000 }, () => {
     clickRoleButton(document.body, "Thêm đại lý");
     const modal = await findModal("Thêm đại lý");
     fireEvent.change(within(modal).getByLabelText("Mã đại lý"), { target: { value: "2go" } });
-    fireEvent.change(within(modal).getByLabelText("Tên đại lý"), { target: { value: "MoMo 2" } });
+    fireEvent.change(within(modal).getByLabelText("Tên đại lý"), { target: { value: "Sample 2" } });
     clickRoleButton(modal, "Thêm đại lý");
     expect(
       await within(modal).findByText("Mã đại lý phải bắt đầu bằng chữ cái (A–Z)", undefined, slow)
     ).toBeInTheDocument();
 
-    fireEvent.change(within(modal).getByLabelText("Mã đại lý"), { target: { value: "momo 2" } });
-    expect(within(modal).getByLabelText("Mã đại lý")).toHaveValue("MOMO2");
-    fireEvent.change(within(modal).getByLabelText("Mã đại lý"), { target: { value: "momo_2" } });
-    expect(within(modal).getByText("Báo cáo hiển thị: Đại lý MoMo 2")).toBeInTheDocument();
+    fireEvent.change(within(modal).getByLabelText("Mã đại lý"), { target: { value: "sample 2" } });
+    expect(within(modal).getByLabelText("Mã đại lý")).toHaveValue("SAMPLE2");
+    fireEvent.change(within(modal).getByLabelText("Mã đại lý"), { target: { value: "sample_2" } });
+    expect(within(modal).getByText("Báo cáo hiển thị: Đại lý Sample 2")).toBeInTheDocument();
     clickRoleButton(modal, "Thêm đại lý");
 
     expect(
@@ -165,8 +165,8 @@ describe("PartnersPage", { timeout: 60_000 }, () => {
     ).toBeInTheDocument();
     const create = requests.find((request) => request.method === "POST");
     expect(create?.body).toEqual({
-      code: "MOMO_2",
-      name: "MoMo 2",
+      code: "SAMPLE_2",
+      name: "Sample 2",
       contactName: null,
       contactEmail: null,
       contactPhone: null,

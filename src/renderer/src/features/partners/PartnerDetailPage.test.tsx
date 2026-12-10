@@ -377,7 +377,7 @@ describe("PartnerDetailPage", { timeout: 60_000 }, () => {
       target: { value: "Nghi lộ client secret" }
     });
     fireEvent.change(within(modal).getByLabelText("Mã đại lý xác nhận"), {
-      target: { value: "MOMO" }
+      target: { value: "SAI_MA" }
     });
     clickRoleButton(modal, "Dừng khẩn cấp");
     expect(

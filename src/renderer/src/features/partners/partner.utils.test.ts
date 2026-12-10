@@ -108,7 +108,7 @@ describe("partner form", () => {
   it("normalizes and validates the permanent code", () => {
     expect(normalizePartnerCode(" zalo pay ")).toBe("ZALOPAY");
     expect(validatePartnerCode("ZALOPAY")).toBeNull();
-    expect(validatePartnerCode("momo_2")).toBeNull();
+    expect(validatePartnerCode("sample_2")).toBeNull();
     expect(validatePartnerCode("")).toBe("Vui lòng nhập mã đại lý");
     expect(validatePartnerCode("Z")).toBe("Mã đại lý dài 2–30 ký tự");
     expect(validatePartnerCode("2GO")).toBe("Mã đại lý phải bắt đầu bằng chữ cái (A–Z)");

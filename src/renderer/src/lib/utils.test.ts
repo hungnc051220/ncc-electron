@@ -31,7 +31,7 @@ describe("payment method helpers", () => {
 
   it("labels partner (Partner API) orders by partner code", () => {
     expect(formatPaymentMethod("Payments.Partner.ZALOPAY")).toBe("Đại lý ZALOPAY");
-    expect(formatPaymentMethod("Payments.Partner.MOMO_2")).toBe("Đại lý MOMO_2");
+    expect(formatPaymentMethod("Payments.Partner.SAMPLE_2")).toBe("Đại lý SAMPLE_2");
     expect(partnerCodeOfPaymentMethod("Payments.Partner.ZALOPAY")).toBe("ZALOPAY");
   });
 

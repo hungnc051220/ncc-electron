@@ -66,10 +66,10 @@ const partner = (id: number, code: string, name: string, status: string) => ({
 
 const PARTNERS = [
   partner(8, "ZALOPAY", "ZaloPay", "ACTIVE"),
-  partner(9, "MOVEEK", "Moveek", "PENDING_INTEGRATION"),
+  partner(9, "SAMPLE_AGENT", "Sample Agent", "PENDING_INTEGRATION"),
   partner(
     10,
-    "VNPAY_TICKET_PARTNER_LONG",
+    "SAMPLE_TICKET_AGENT_LONG_CODE",
     "Đại lý vé có tên khá dài để thử xuống dòng",
     "SUSPENDED"
   )
