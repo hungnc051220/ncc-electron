@@ -6,6 +6,7 @@ import { getApiErrorMessage } from "@renderer/lib/apiError";
 import { useRolePermissions } from "@renderer/hooks/permissions/useRolePermissions";
 import { useUpdateRolePermissions } from "@renderer/hooks/permissions/useUpdateRolePermissions";
 import { PERMISSION_ACTION_LABELS } from "@renderer/permissions/definitions";
+import { usePermission } from "@renderer/permissions/usePermission";
 import { buildPermissionMatrix } from "@renderer/permissions/utils";
 import {
   BulkUpdateRolePermissionsRequest,
@@ -21,6 +22,13 @@ import { useAntdApp } from "@renderer/hooks/useAntdApp";
 
 const { Content } = Layout;
 type MenuItem = Required<MenuProps>["items"][number];
+
+/**
+ * Backend (G-1, PR #186): POST /api/pos/permissions/roles/update cần user_roles.update. Route /user-roles
+ * chỉ cần user_roles.access, nên tài khoản chỉ có quyền xem thấy màn ở chế độ chỉ xem. Lời nhắc hiện sẵn
+ * (không dùng Tooltip: nút bị vô hiệu không nhận hover, và màn POS có thể dùng cảm ứng).
+ */
+const READ_ONLY_HINT = "Chỉ xem: cần quyền Sửa để lưu thay đổi";
 
 type PermissionTreeRow = {
   id: string;
@@ -148,6 +156,8 @@ const getRowToggleState = (row: PermissionTreeRow) => {
 
 const UserRolesPage = () => {
   const { message } = useAntdApp();
+  const { can } = usePermission();
+  const canUpdate = can("user_roles", "update");
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [bodyData, setBodyData] = useState<PermissionMatrixRow[]>(buildPermissionMatrix());
@@ -269,6 +279,7 @@ const UserRolesPage = () => {
           <Checkbox
             checked={checked}
             indeterminate={indeterminate}
+            disabled={!canUpdate}
             onChange={(e) => onToggleAllActions(featureKeys, e.target.checked)}
           />
         );
@@ -291,7 +302,7 @@ const UserRolesPage = () => {
       render: (_, record) => (
         <Checkbox
           checked={record.values[action]}
-          disabled={!record.actions.includes(action)}
+          disabled={!canUpdate || !record.actions.includes(action)}
           indeterminate={
             record.isGroup && hasAnyDescendantValue(record, action) && !record.values[action]
           }
@@ -314,7 +325,7 @@ const UserRolesPage = () => {
   };
 
   const onUpdate = () => {
-    if (!selectedKey) return;
+    if (!selectedKey || !canUpdate) return;
 
     const payload: BulkUpdateRolePermissionsRequest = [
       {
@@ -384,13 +395,17 @@ const UserRolesPage = () => {
                       {data?.find((role) => role.id === Number(selectedKey))?.name}
                     </span>
                   </h4>
-                  <Button
-                    type="primary"
-                    onClick={onUpdate}
-                    loading={updateRolePermissions.isPending}
-                  >
-                    Lưu thay đổi
-                  </Button>
+                  <div className="flex items-center gap-3">
+                    {!canUpdate && <span className="text-xs text-gray-500">{READ_ONLY_HINT}</span>}
+                    <Button
+                      type="primary"
+                      onClick={onUpdate}
+                      disabled={!canUpdate}
+                      loading={updateRolePermissions.isPending}
+                    >
+                      Lưu thay đổi
+                    </Button>
+                  </div>
                 </div>
                 <Table
                   rowKey="id"
