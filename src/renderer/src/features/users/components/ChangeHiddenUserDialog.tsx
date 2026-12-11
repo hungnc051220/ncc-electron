@@ -22,15 +22,9 @@ const ChangeHiddenUserDialog = ({
   const changeStatusUser = useUpdateUser();
 
   const onOk = () => {
+    // Chỉ gửi trường cần đổi: `roleIds` của dòng danh sách (có thể đã lọc theo nhóm) sẽ thay mất các nhóm khác.
     changeStatusUser.mutate(
-      {
-        id: user.id,
-        dto: {
-          ...user,
-          roleIds: user.roleIds.split(",").map((item) => Number(item)),
-          isHidden: !user.isHidden
-        }
-      },
+      { id: user.id, dto: { isHidden: !user.isHidden } },
       {
         onSuccess: () => {
           message.success("Thay đổi ẩn/hiện người dùng thành công");
