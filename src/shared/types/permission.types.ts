@@ -42,6 +42,11 @@ export interface PermissionCatalogResponse {
 export interface RolePermissionResponse {
   roleId: number;
   roleName: string;
+  /**
+   * Nhóm hệ thống Admin toàn quyền (backend #186): có mọi quyền hiện tại và tương lai, bất kể
+   * `permissions`. Backend cũ không trả trường này: coi như `false`.
+   */
+  isFullAdmin?: boolean;
   permissions: PermissionAssignment[];
   updatedAt?: string;
   updatedBy?: string;
@@ -50,6 +55,11 @@ export interface RolePermissionResponse {
 export interface StaffPermissionResponse {
   userId: number;
   roleIds: number[];
+  /**
+   * Tài khoản Admin toàn quyền (backend #186): backend cho phép mọi key và action, kể cả key chưa có
+   * trong catalog. Backend cũ không trả trường này: coi như `false`.
+   */
+  isFullAdmin?: boolean;
   permissions: PermissionAssignment[];
 }
 
