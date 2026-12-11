@@ -8,9 +8,12 @@ export const useDeleteUser = () => {
   return useMutation({
     mutationFn: usersApi.delete,
 
-    onSuccess: () => {
+    onSuccess: (_data, id) => {
       queryClient.invalidateQueries({
         queryKey: usersKeys.all
+      });
+      queryClient.invalidateQueries({
+        queryKey: usersKeys.getDetail(id)
       });
     }
   });
