@@ -200,13 +200,16 @@ describe("partner general information", () => {
 });
 
 describe("partner API keys", () => {
-  it("rotates only an ACTIVE key of this server's environment; revokes any not revoked", () => {
+  it("rotates only an ACTIVE key of this server's environment; revokes any not revoked of that environment", () => {
     expect(getCredentialActions(credential(), "SANDBOX")).toEqual({
       canRotate: true,
       canRevoke: true
     });
-    expect(getCredentialActions(credential(), "PRODUCTION").canRotate).toBe(false);
-    expect(getCredentialActions(credential(), null).canRotate).toBe(false);
+    expect(getCredentialActions(credential(), "PRODUCTION")).toEqual({
+      canRotate: false,
+      canRevoke: false
+    });
+    expect(getCredentialActions(credential(), null)).toEqual({ canRotate: false, canRevoke: false });
     expect(
       getCredentialActions(
         credential({ state: "GRACE_PERIOD", replacedById: 32, expiresAt: "2026-12-11T09:00:00Z" }),

@@ -39,7 +39,7 @@ Sửa thông tin chung, đổi trạng thái, sửa bảo mật, khoá / mở kh
 
 ## Quyền
 
-Hai key trong `permissions/definitions.ts`, trùng hai dòng `PermissionCatalog` của migration backend (migration **không** cấp cho nhóm nào; quản trị tự cấp ở "Phân quyền"). Backend kiểm tra lại mọi route; ẩn / khoá nút ở Electron chỉ là tiện dụng.
+Hai key trong `permissions/definitions.ts`, trùng hai dòng `PermissionCatalog` của migration backend (migration **không** cấp cho nhóm nào). Từ bản sửa G-1 ngày 11/12/2026 của backend (#186, trần quyền), không ai cấp được qua "Phân quyền" một hành động mà chính mình chưa có, nên hai key mới phải được DBA seed bootstrap cho nhóm quản trị trên từng môi trường (mục F-2 trong `docs/agents/partner-management-v1/34-go-live-checklist.md` của backend). Sau đó quản trị cấp tiếp cho nhóm khác ở "Phân quyền", trong phạm vi hành động mình đang có (thiếu thì nhận `403 PERMISSION_ESCALATION_DENIED`). Backend kiểm tra lại mọi route; ẩn / khoá nút ở Electron chỉ là tiện dụng.
 
 | Key (nhãn ở Phân quyền)                          | Hành động                           | Ý nghĩa trên màn hình                                                         |
 | ------------------------------------------------ | ----------------------------------- | ----------------------------------------------------------------------------- |
@@ -81,7 +81,7 @@ STT, mã, tên (bấm mở chi tiết), trạng thái (+ lý do, tag "Đã khoá
 - Giới hạn backend: tối đa 2 API Key còn dùng được mỗi môi trường (bản đang chuyển tiếp vẫn tính). Đủ 2 thì nút Cấp khoá kèm lý do; Thay chỉ cho 0 giờ chuyển tiếp.
 - **Cấp**: ngày hết hạn không bắt buộc (trống = không thời hạn; chọn ngày → `<ngày>T23:59:59+07:00`, phải sau hiện tại và không quá 730 × 24 giờ, cùng phép tính với backend), ghi chú ≤ 500. Cảnh báo trước khi cấp nếu kết nối đang khoá hoặc whitelist bật mà trống.
 - **Thay** tạo **API Key mới + Secret Key mới** (đại lý phải cập nhật cả hai); bản cũ dùng thêm 0–168 giờ (mặc định 24); 0 giờ = thu hồi bản cũ ngay, phải gõ mã đại lý. Chỉ thay được bản đang hiệu lực, chưa bị thay, cùng môi trường máy chủ.
-- **Thu hồi**: bắt buộc lý do + gõ mã đại lý; mọi server từ chối credential đã thu hồi chậm nhất sau 60 giây (thường ngay lập tức: backend giữ bản xác thực trong bộ nhớ tối đa 60 giây), không hoàn tác.
+- **Thu hồi**: chỉ bản cùng môi trường máy chủ (backend trả `PARTNER_CREDENTIAL_ENVIRONMENT_MISMATCH` với bản của môi trường khác, nên Electron ẩn nút; thu hồi ở máy chủ của môi trường đó); bắt buộc lý do + gõ mã đại lý; mọi server từ chối credential đã thu hồi chậm nhất sau 60 giây (thường ngay lập tức: backend giữ bản xác thực trong bộ nhớ tối đa 60 giây), không hoàn tác.
 
 ### Hoạt động & trạng thái
 
@@ -132,7 +132,16 @@ Không đưa phần **Bảo mật kết nối** lên production khi lỗi **tự
   - L32–L37: `POST /api/pos/permissions/staff` nhận `userId` từ body (đọc được quyền của người khác).
 - Electron (chỉ là lớp giao diện, sửa ở đây **không** đóng được lỗi): `src/renderer/src/features/userRoles/UserRolesPage.tsx` L316 (`onUpdate` gửi toàn bộ ma trận) và L389–L392 (nút "Lưu thay đổi" không kiểm `user_roles.update`); `src/renderer/src/router.tsx` L102–L103 (route `/user-roles` chỉ cần `user_roles.access`).
 - Điều kiện mở: backend kiểm quyền phía server cho các route ghi quyền (và lấy `userId` từ token) + test; sau đó mới cấp `partner_credentials` cho nhóm phụ trách trên production. Task này **không** sửa trình phân quyền.
-- Bản sửa backend (10/12/2026, Draft PR vào `develop`, **chưa merge, chưa deploy** nên gate vẫn đóng): `bug/permission-self-grant` (G-1: route ghi quyền kiểm `user_roles.update`, chặn tự cấp và cấp vượt quyền mình có), `bug/permission-catalog-auth` (SEC-21), `bug/permission-staff-audit-log` (SEC-22: chỉ đọc quyền của chính mình), `bug/staff-role-assignment-guard` (API nhân viên kiểm `users.*` / `user_roles.update`). Trạng thái và thứ tự merge: `docs/agents/partner-management-v1/HANDOFF.md` của repo backend.
+- Bản sửa backend (Draft PR vào `develop`, **chưa merge, chưa deploy** nên gate vẫn đóng):
+  - #186 `bug/permission-self-grant` (G-1). Route ghi quyền cần `user_roles.update`. Bản 11/12 thêm trần quyền: chỉ bật hoặc tắt được hành động mình đang có, trên mọi nhóm và người dùng (`403 PERMISSION_SELF_GRANT_DENIED` / `PERMISSION_ESCALATION_DENIED`), và chặn tự bỏ `user_roles.update` (`PERMISSION_SELF_LOCKOUT_DENIED`).
+  - #187 `bug/permission-catalog-auth` (SEC-21).
+  - #188 `bug/permission-staff-audit-log` (SEC-22: chỉ đọc quyền của chính mình).
+  - #189 `bug/staff-role-assignment-guard` (API nhân viên kiểm `users.*` / `user_roles.update`).
+  - #190 `bug/staff-api-partner-token` (SEC-01, phần N2).
+  - #192 `bug/staff-reset-password-otp` (SEC-03).
+  - #198 `bug/staff-search-sort-role-filter` (SEC-23).
+
+  Phía Electron: #19 (nút "Lưu thay đổi" của màn Phân quyền cần `user_roles.update`) và #20 (giữ đủ nhóm khi sửa / ẩn nhân viên). Trạng thái và thứ tự merge: `docs/agents/partner-management-v1/HANDOFF.md` và `37-pr-integration-release-plan.md` của repo backend.
 
 ## Khoảng trống / quan sát backend (chưa xử lý, không tự bịa hành vi)
 

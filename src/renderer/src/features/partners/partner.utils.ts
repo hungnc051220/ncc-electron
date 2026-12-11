@@ -288,7 +288,10 @@ export const CREDENTIAL_STATE_COLOR: Record<PartnerCredentialState, string> = {
 export interface CredentialActions {
   /** Thay: chỉ API Key đang hiệu lực (chưa bị thay), thuộc môi trường của máy chủ này. */
   canRotate: boolean;
-  /** Thu hồi: mọi API Key chưa thu hồi (kể cả đang chuyển tiếp / hết hạn). */
+  /**
+   * Thu hồi: API Key chưa thu hồi (kể cả đang chuyển tiếp / hết hạn) thuộc môi trường của máy chủ này. Backend từ chối
+   * bản của môi trường khác (`PARTNER_CREDENTIAL_ENVIRONMENT_MISMATCH`): thu hồi ở máy chủ của môi trường đó.
+   */
   canRevoke: boolean;
 }
 
@@ -297,7 +300,7 @@ export const getCredentialActions = (
   serverEnvironment: PartnerEnvironment | null
 ): CredentialActions => ({
   canRotate: credential.state === "ACTIVE" && credential.environment === serverEnvironment,
-  canRevoke: credential.status === "ACTIVE"
+  canRevoke: credential.status === "ACTIVE" && credential.environment === serverEnvironment
 });
 
 /** Số API Key còn dùng được của một môi trường (giới hạn 2 / môi trường, bản đang chuyển tiếp vẫn tính). */
