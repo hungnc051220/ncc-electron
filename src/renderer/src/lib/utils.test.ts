@@ -5,6 +5,7 @@ import {
   compareNullableText,
   compareText,
   formatPaymentMethod,
+  partnerCodeOfPaymentMethod,
   resolvePaymentType
 } from "./utils";
 
@@ -26,6 +27,21 @@ describe("payment method helpers", () => {
   it("keeps unknown methods readable", () => {
     expect(formatPaymentMethod("Payments.Other")).toBe("Other");
     expect(formatPaymentMethod(undefined)).toBe("--");
+  });
+
+  it("labels partner (Partner API) orders by partner code", () => {
+    expect(formatPaymentMethod("Payments.Partner.ZALOPAY")).toBe("Đại lý ZALOPAY");
+    expect(formatPaymentMethod("Payments.Partner.SAMPLE_2")).toBe("Đại lý SAMPLE_2");
+    expect(partnerCodeOfPaymentMethod("Payments.Partner.ZALOPAY")).toBe("ZALOPAY");
+  });
+
+  it("does not treat malformed partner methods as partner channels", () => {
+    expect(partnerCodeOfPaymentMethod("Payments.Partner.zalopay")).toBeNull();
+    expect(partnerCodeOfPaymentMethod("Payments.Partner.")).toBeNull();
+    expect(partnerCodeOfPaymentMethod("Payments.VNPay")).toBeNull();
+    expect(partnerCodeOfPaymentMethod(null)).toBeNull();
+    expect(formatPaymentMethod("Payments.Partner.zalopay")).toBe("Partner.zalopay");
+    expect(formatPaymentMethod("Payments.VNPay")).toBe("Quét VNPayQR");
   });
 });
 

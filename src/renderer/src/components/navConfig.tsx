@@ -47,6 +47,13 @@ export const navConfig: NavConfigItem[] = [
         to: "/smartpos-terminals"
       },
       {
+        label: "Quản lý đại lý",
+        key: "partners",
+        permissionKey: "partners",
+        to: "/partners",
+        matchPaths: ["/partners", "/partners/:id"]
+      },
+      {
         label: "Cài đặt",
         key: "settings",
         to: "/settings",

@@ -64,6 +64,25 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     actions: ["access", "list", "create", "update"]
   },
   {
+    // Cùng dòng PermissionCatalog của migration backend 20261210_01 (không tự cấp cho nhóm nào).
+    key: "partners",
+    module: "Hệ thống",
+    label: "Quản lý đại lý",
+    route: "/partners",
+    description:
+      "Đại lý bán vé qua Partner API: thông tin chung, giao dịch, lịch sử. Duyệt = kích hoạt, tạm dừng / tiếp tục bán vé mới",
+    actions: ["access", "list", "view", "create", "update", "approve"]
+  },
+  {
+    key: "partner_credentials",
+    module: "Hệ thống",
+    label: "Bảo mật kết nối đại lý",
+    route: "/partners/credentials",
+    description:
+      "API Key / Secret Key, IP Whitelist, giới hạn request, khoá kết nối. Chi tiết = xem API Key; Thêm = cấp API Key; Sửa = thay API Key, sửa IP Whitelist và giới hạn request, khoá / mở khoá kết nối; Xóa = thu hồi API Key",
+    actions: ["view", "create", "update", "delete"]
+  },
+  {
     key: "settings_interface",
     module: "Hệ thống",
     label: "Cấu hình giao diện",

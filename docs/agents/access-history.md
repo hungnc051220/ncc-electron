@@ -9,6 +9,9 @@ Màn **Lịch sử hoạt động** đọc bản ghi `StaffAuditLog` từ BE và
 - `MODEL_REGISTRY_VALUE[<Model>]`: model audit (đúng chuỗi `model` BE ghi) → `label`, `sentenceLabel`, `entityNamePaths` (trường lấy tên đối tượng) và `fields`.
 - `field(label, kind, priority, options)`: khai báo một trường. `kind` là `text`/`number`/`boolean`/`date`/`datetime`/… ; `priority` nhỏ hiện trước.
 - `HIDDEN` (`{ visibleIn: [] }`): trường có trong log nhưng không hiện trên màn. Dùng cho trường người vận hành không thao tác được hoặc không cần biết.
+- `kind: "list"`: giá trị là mảng, hiện các phần tử nối bằng dấu phẩy (vd danh sách IP, tên miền được cấp phép).
+- `entityIdLabel` (trường): giá trị là Id của một đối tượng khác, hiện "<Nhãn> #<Id>" (vd `replaces` của `PartnerCredential` → "Credential #31").
+- `snapshotEntityId` (model): khi `EntityId` của log không phải Id của đối tượng (vd `PartnerCredential` ghi Id đại lý), nhãn đối tượng lấy từ một trường trong bản ghi và hiện "<Nhãn> #<giá trị>" (`credentialId` → "Credential #31").
 - `changedText` / `presentText`: trường có giá trị người vận hành không đọc được (vd nội dung HTML). Khi Cập nhật chỉ hiện câu `changedText` (vd "Nội dung: Đã chỉnh sửa nội dung") thay cho "trước → sau"; khi Thêm mới/Xóa hiện `presentText` thay cho giá trị.
 - `COMMON_FIELDS`: trường dùng chung cho mọi model (trừ model đặt `allowCommonFields: false`).
 - Trường không có trong registry và không phải trường kỹ thuật → màn báo "Có n thông tin chưa được hỗ trợ". Model không có trong registry → hiện "Dữ liệu hệ thống". Hai thông báo này nghĩa là registry còn thiếu, phải bổ sung, không được che đi.
@@ -53,6 +56,15 @@ BE ghi audit ở module `news` (`NEWS_AUDIT_MODEL = "News"`, hàm `toAuditValues
 | `orderNo`, `allowComments`, `isFocus`, `metaTitle`, `metaDescription`, `metaKeywords` |                           | Ẩn: màn Bài viết không cho sửa                                                                                  |
 
 `News` đặt `allowCommonFields: false` để chỉ hiện đúng các trường trên.
+
+## Model `Partner` và `PartnerCredential` (Quản lý đại lý)
+
+BE ghi audit ở module `partner-api` (`AUDIT_MODEL_PARTNER`, `AUDIT_MODEL_PARTNER_CREDENTIAL`) với `EntityId` = Id **đại lý** cho cả hai model. Cả hai model đặt `allowCommonFields: false`; mọi key BE ghi đều đã khai báo:
+
+- `Partner` ("Đại lý"): `code`, `name`, `status` (Chờ tích hợp / Hoạt động / Tạm dừng bán vé mới), `statusReason`, `connectionLocked` (Đã khoá / Không khoá), `connectionLockReason`, `pendingOrderCount` và `unlockReason` (chỉ có ở giá trị sau khi khoá / mở khoá), `ipWhitelistEnabled` (Bật / Tắt), `allowedIps` (danh sách), `ipWhitelistNote`, `rateLimitPerMinute`, `contactName`, `contactEmail`, `contactPhone`, `licensedDomains` (danh sách), `redistributionAllowed`, `redistributionNote`, `note`.
+- `PartnerCredential` ("API Key đại lý"): đối tượng hiện là **"Credential #<credentialId>"** (`snapshotEntityId`; `credentialId` ẩn khỏi danh sách trường). Cấp: CREATE `{ credentialId, environment, expiresAt, note }`; thay: CREATE thêm `replaces` ("Thay thế cho: Credential #<id cũ>") và `graceHours`; thu hồi: UPDATE `oldValues { credentialId, status }` → `newValues { credentialId, status: "REVOKED", reason }`. BE không ghi API Key, Secret Key hay bản mã hoá vào audit: API Key chỉ xem ở tab "Bảo mật kết nối" (mỗi API Key có dòng "Credential #<id>" để đối chiếu). Trường `apiKey` vẫn khai báo (nhãn "API Key") để bản ghi cũ (nếu có, ghi trước khi BE bỏ trường này) không bị báo "chưa được hỗ trợ"; log mới không có. Mọi trường khớp `/secret/` (vd `secretKey`, `secretCiphertext`) là trường nhạy cảm, hiện "[Đã ẩn]".
+
+Tab "Lịch sử hoạt động" (trong "Hoạt động & trạng thái" của chi tiết đại lý) dùng lại `buildActivityViewModel`; FE gán Id đại lý cho từng dòng vì `PartnerActivityDto` không có `entityId`. Xem [Quản lý đại lý](partner-management/README.md).
 
 ## Khi thêm hoặc sửa model audit
 

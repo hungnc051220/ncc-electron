@@ -284,6 +284,13 @@ const stringifyDisplayValue = (value: unknown) => {
   }
 };
 
+/** Mảng → "a, b"; mảng rỗng → "Chưa thiết lập"; chuỗi (dữ liệu cũ) giữ nguyên. */
+const formatAuditList = (value: unknown) => {
+  if (!Array.isArray(value)) return stringifyDisplayValue(value) || EMPTY_AUDIT_VALUE_LABEL;
+  const items = value.map(stringifyDisplayValue).filter(Boolean);
+  return items.length ? items.join(", ") : EMPTY_AUDIT_VALUE_LABEL;
+};
+
 export const formatAuditValueDetailed = (
   value: unknown,
   definition?: AuditFieldDefinition,
@@ -291,6 +298,8 @@ export const formatAuditValueDetailed = (
 ): FormattedAuditValue => {
   if (isEmptyAuditValue(value)) return { text: EMPTY_AUDIT_VALUE_LABEL };
   if (!definition) return { text: stringifyDisplayValue(value) || EMPTY_AUDIT_VALUE_LABEL };
+  if (definition.entityIdLabel)
+    return { text: `${definition.entityIdLabel} #${stringifyDisplayValue(value)}` };
 
   switch (definition.kind) {
     case "date":
@@ -312,6 +321,8 @@ export const formatAuditValueDetailed = (
           (booleanValue ? "Có" : "Không")
       };
     }
+    case "list":
+      return { text: formatAuditList(value) };
     case "relation":
       return formatRelation(value, definition.relation, context.references);
     case "ticketPrice":

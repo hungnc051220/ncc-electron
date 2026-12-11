@@ -198,6 +198,8 @@ describe("access history registry", () => {
       "RevenueSplitConfig",
       "News",
       "Festival",
+      "Partner",
+      "PartnerCredential",
       "Customer",
       "User"
     ]);
@@ -1423,5 +1425,246 @@ describe("news activity (StaffAuditLog rows written by api/pos/news)", () => {
     ]) {
       expect(labels).not.toContain(hidden);
     }
+  });
+});
+
+describe("partner activity (StaffAuditLog rows written by the partner admin API)", () => {
+  // Dạng bản ghi của BE `partner-admin.service.ts`, `partner-connection-admin.service.ts`,
+  // `partner-credential-admin.service.ts` (EntityId = Id đại lý, kể cả dòng API Key).
+  const base = {
+    id: 12001,
+    userId: 1,
+    username: "admin",
+    entityId: "12",
+    timestamp: "2026-12-10T09:00:00+07:00"
+  };
+  const codes = (result: ReturnType<typeof buildActivityViewModel>) =>
+    result.diagnostics.map((item) => item.code);
+  const changesByLabel = (result: ReturnType<typeof buildActivityViewModel>) =>
+    Object.fromEntries(result.changes.map((change) => [change.label, change]));
+  const snapshotByLabel = (result: ReturnType<typeof buildActivityViewModel>) =>
+    Object.fromEntries(result.snapshotItems.map((item) => [item.label, item.valueText]));
+
+  it("shows the snapshot of a created partner with its business labels", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      model: "Partner",
+      action: "CREATE",
+      oldValues: null,
+      newValues: JSON.stringify({
+        code: "ZALOPAY",
+        status: "PENDING_INTEGRATION",
+        name: "ZaloPay",
+        contactName: "Nguyễn Văn A",
+        contactEmail: "a@zalopay.example.vn",
+        contactPhone: "0901234567",
+        note: null,
+        licensedDomains: ["zalopay.vn", "ZaloPay iOS"],
+        redistributionAllowed: false,
+        redistributionNote: null,
+        ipWhitelistEnabled: true
+      }),
+      changedFields: JSON.stringify([
+        "code",
+        "status",
+        "name",
+        "contactName",
+        "contactEmail",
+        "contactPhone",
+        "note",
+        "licensedDomains",
+        "redistributionAllowed",
+        "redistributionNote",
+        "ipWhitelistEnabled"
+      ])
+    });
+
+    expect(result.modelLabel).toBe("Đại lý");
+    expect(result.title).toBe("Tạo đại lý");
+    expect(result.entityLabel).toBe("ZaloPay");
+    expect(codes(result)).not.toContain("UNKNOWN_MODEL");
+    expect(codes(result)).not.toContain("UNKNOWN_FIELDS");
+    const byLabel = snapshotByLabel(result);
+    expect(byLabel["Mã đại lý"]).toBe("ZALOPAY");
+    expect(byLabel["Trạng thái"]).toBe("Chờ tích hợp");
+    expect(byLabel["Email liên hệ"]).toBe("a@zalopay.example.vn");
+    expect(byLabel["Tên miền/ứng dụng được cấp phép"]).toBe("zalopay.vn, ZaloPay iOS");
+    expect(byLabel["Cho phép phân phối lại"]).toBe("Không");
+    expect(byLabel["Bật IP Whitelist"]).toBe("Bật");
+  });
+
+  it("labels a suspension of new sales with its reason", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      model: "Partner",
+      action: "UPDATE",
+      oldValues: JSON.stringify({ status: "ACTIVE", statusReason: null }),
+      newValues: JSON.stringify({ status: "SUSPENDED", statusReason: "Đối soát lệch" }),
+      changedFields: JSON.stringify(["status", "statusReason"])
+    });
+
+    expect(codes(result)).not.toContain("UNKNOWN_FIELDS");
+    const byLabel = changesByLabel(result);
+    expect(byLabel["Trạng thái"]).toMatchObject({
+      beforeText: "Hoạt động",
+      afterText: "Tạm dừng bán vé mới"
+    });
+    expect(byLabel["Lý do đổi trạng thái"]).toMatchObject({ afterText: "Đối soát lệch" });
+  });
+
+  it("shows IP Whitelist lists and the rate limit of a security change", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      model: "Partner",
+      action: "UPDATE",
+      oldValues: JSON.stringify({ allowedIps: ["203.0.113.10"], rateLimitPerMinute: null }),
+      newValues: JSON.stringify({
+        allowedIps: ["203.0.113.10", "2001:db8::/48"],
+        rateLimitPerMinute: 300
+      }),
+      changedFields: JSON.stringify(["allowedIps", "rateLimitPerMinute"])
+    });
+
+    expect(codes(result)).not.toContain("UNKNOWN_FIELDS");
+    const byLabel = changesByLabel(result);
+    expect(byLabel["Danh sách IP được phép"]).toMatchObject({
+      beforeText: "203.0.113.10",
+      afterText: "203.0.113.10, 2001:db8::/48"
+    });
+    expect(byLabel["Giới hạn request/phút"]).toMatchObject({ afterText: "300" });
+  });
+
+  it("shows a connection lock with its reason and the pending orders at that time", () => {
+    const lock = buildActivityViewModel({
+      ...base,
+      model: "Partner",
+      action: "UPDATE",
+      oldValues: JSON.stringify({ connectionLocked: false }),
+      newValues: JSON.stringify({
+        connectionLocked: true,
+        connectionLockReason: "Nghi lộ Secret Key",
+        pendingOrderCount: 3
+      }),
+      changedFields: JSON.stringify([
+        "connectionLocked",
+        "connectionLockReason",
+        "pendingOrderCount"
+      ])
+    });
+    const unlock = buildActivityViewModel({
+      ...base,
+      model: "Partner",
+      action: "UPDATE",
+      oldValues: JSON.stringify({
+        connectionLocked: true,
+        connectionLockReason: "Nghi lộ Secret Key"
+      }),
+      newValues: JSON.stringify({ connectionLocked: false, unlockReason: "Đã thay API Key" }),
+      changedFields: JSON.stringify(["connectionLocked", "connectionLockReason", "unlockReason"])
+    });
+
+    expect(codes(lock)).not.toContain("UNKNOWN_FIELDS");
+    expect(codes(unlock)).not.toContain("UNKNOWN_FIELDS");
+    expect(changesByLabel(lock)["Khoá kết nối"]).toMatchObject({
+      beforeText: "Không khoá",
+      afterText: "Đã khoá"
+    });
+    expect(changesByLabel(lock)["Lý do khoá"]).toMatchObject({ afterText: "Nghi lộ Secret Key" });
+    expect(changesByLabel(lock)["Số đơn đang giữ ghế khi khoá"]).toMatchObject({ afterText: "3" });
+    expect(changesByLabel(unlock)["Khoá kết nối"]).toMatchObject({
+      beforeText: "Đã khoá",
+      afterText: "Không khoá"
+    });
+    expect(changesByLabel(unlock)["Lý do mở khoá"]).toMatchObject({
+      afterText: "Đã thay API Key"
+    });
+  });
+
+  it("names an issued API key “Credential #Id” and never shows a secret", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      model: "PartnerCredential",
+      action: "CREATE",
+      oldValues: null,
+      newValues: JSON.stringify({
+        credentialId: 31,
+        environment: "SANDBOX",
+        expiresAt: "2027-06-30T16:59:59.000Z",
+        note: "Bàn giao kỹ thuật"
+      }),
+      changedFields: JSON.stringify(["credentialId", "environment", "expiresAt", "note"])
+    });
+
+    expect(result.modelLabel).toBe("API Key đại lý");
+    expect(result.title).toBe("Tạo API Key đại lý");
+    expect(result.entityLabel).toBe("Credential #31");
+    expect(result.entityLabelSource).toBe("snapshot");
+    expect(shouldShowSummaryIdentity("PartnerCredential", "CREATE")).toBe(true);
+    expect(getModelDefinition("PartnerCredential")?.summaryIdentityLabel).toBe("API Key");
+    expect(codes(result)).not.toContain("UNKNOWN_MODEL");
+    expect(codes(result)).not.toContain("UNKNOWN_FIELDS");
+    const byLabel = snapshotByLabel(result);
+    expect(byLabel["Môi trường"]).toBe("Sandbox");
+    expect(byLabel["Hết hạn"]).toContain("30/06/2027");
+    expect(byLabel["Ghi chú"]).toBe("Bàn giao kỹ thuật");
+    expect(Object.keys(byLabel)).not.toContain("Credential");
+    expect(isSensitiveAuditField("secretKey")).toBe(true);
+    expect(isSensitiveAuditField("secretCiphertext")).toBe(true);
+  });
+
+  it("shows a rotation as the new credential replacing the old one", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      model: "PartnerCredential",
+      action: "CREATE",
+      oldValues: null,
+      newValues: JSON.stringify({
+        credentialId: 32,
+        environment: "SANDBOX",
+        replaces: 31,
+        graceHours: 24,
+        note: null
+      }),
+      changedFields: JSON.stringify([
+        "credentialId",
+        "environment",
+        "replaces",
+        "graceHours",
+        "note"
+      ])
+    });
+
+    expect(result.entityLabel).toBe("Credential #32");
+    expect(codes(result)).not.toContain("UNKNOWN_FIELDS");
+    const byLabel = snapshotByLabel(result);
+    expect(byLabel["Thay thế cho"]).toBe("Credential #31");
+    expect(byLabel["Thời gian chuyển tiếp (giờ)"]).toBe("24");
+  });
+
+  it("shows a revocation as status change plus reason on “Credential #Id”", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      model: "PartnerCredential",
+      action: "UPDATE",
+      oldValues: JSON.stringify({ credentialId: 31, status: "ACTIVE" }),
+      newValues: JSON.stringify({ credentialId: 31, status: "REVOKED", reason: "Lộ Secret Key" }),
+      changedFields: JSON.stringify(["credentialId", "status", "reason"])
+    });
+
+    expect(result.entityLabel).toBe("Credential #31");
+    expect(codes(result)).not.toContain("UNKNOWN_FIELDS");
+    const byLabel = changesByLabel(result);
+    expect(byLabel["Trạng thái"]).toMatchObject({
+      beforeText: "Hiệu lực",
+      afterText: "Đã thu hồi"
+    });
+    expect(byLabel["Lý do thu hồi"]).toMatchObject({ afterText: "Lộ Secret Key" });
+    expect(Object.keys(byLabel)).not.toContain("Credential");
+  });
+
+  it("is offered in the model filter", () => {
+    const values = FILTER_MODEL_OPTIONS.map((option) => option.value);
+    expect(values).toContain("Partner");
+    expect(values).toContain("PartnerCredential");
   });
 });

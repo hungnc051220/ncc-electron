@@ -72,7 +72,9 @@ export type AuditValueKind =
   | "relation"
   | "ticketPrice"
   | "status"
-  | "json";
+  | "json"
+  /** Danh sách chuỗi (mảng JSON, vd danh sách IP): hiện các mục cách nhau bởi dấu phẩy. */
+  | "list";
 
 export type AuditDetailContext = "create" | "update" | "delete" | "summary";
 
@@ -110,6 +112,8 @@ export interface AuditFieldDefinition {
   changedText?: string;
   /** Như `changedText`, cho Thêm mới/Xóa: hiện câu này thay cho giá trị khi trường có dữ liệu. */
   presentText?: string;
+  /** Giá trị là Id của một đối tượng: hiện "Nhãn #Id" (vd `replaces` = 31 → "Credential #31"). */
+  entityIdLabel?: string;
 }
 
 export interface AuditModelDefinition {
@@ -125,6 +129,11 @@ export interface AuditModelDefinition {
    * event order), used instead of "Label #id" when the payload has no name.
    */
   entityIdLabels?: Record<string, string>;
+  /**
+   * Đối tượng nằm trong dữ liệu ghi log (không phải EntityId), hiện "Nhãn #Id": vd `PartnerCredential` có EntityId =
+   * Id đại lý, còn API Key là `credentialId` trong giá trị → "Credential #31".
+   */
+  snapshotEntityId?: { path: string; label: string };
   /**
    * Hiện dòng "đối tượng" ở cột Nội dung thay đổi cho mọi thao tác (mặc định chỉ khi Cập nhật), với nhãn này
    * (vd "Suất chiếu"), cho bản ghi mà nội dung không tự nói đang áp dụng cho đối tượng nào.

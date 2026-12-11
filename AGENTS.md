@@ -116,6 +116,7 @@ Người dùng làm việc trên nhiều máy (công ty, nhà…). Mọi ngữ c
 - [UI patterns](.codex/context/ui-patterns.md)
 - [Data flow](.codex/context/data-flow.md)
 - [Lịch sử hoạt động: registry, trường kỹ thuật, model Bài viết](docs/agents/access-history.md)
+- [Quản lý đại lý (Partner API, HMAC): quyền, bảo mật kết nối, Secret Key chỉ hiện một lần, điều kiện phát hành](docs/agents/partner-management/README.md)
 - [Project decisions memory](.codex/memory/project-decisions.md)
 
 ## Skill Nội Bộ

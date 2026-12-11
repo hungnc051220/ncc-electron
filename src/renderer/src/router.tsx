@@ -22,6 +22,8 @@ import InvoicesPage from "./features/invoices/InvoicesPage";
 import Login from "./features/Login";
 import MachineSerialsPage from "./features/machineSerials/MachineSerialsPage";
 import SmartPosTerminalsPage from "./features/smartposTerminals/SmartPosTerminalsPage";
+import PartnerDetailPage from "./features/partners/PartnerDetailPage";
+import PartnersPage from "./features/partners/PartnersPage";
 import ManufacturersPage from "./features/manufacturers/ManufacturersPage";
 import MonthlyReportPage from "./features/monthlyReport/MonthlyReportPage";
 import OnlineSeatBookingDetailPage from "./features/onlineSeatBooking/OnlineSeatBookingDetailPage";
@@ -107,6 +109,14 @@ export const router = createHashRouter([
           {
             path: "/smartpos-terminals",
             element: withAccess("smartpos_terminals", <SmartPosTerminalsPage />)
+          },
+          {
+            path: "/partners",
+            element: withAccess("partners", <PartnersPage />)
+          },
+          {
+            path: "/partners/:id",
+            element: withAccess("partners", <PartnerDetailPage />)
           },
           {
             path: "/settings",
