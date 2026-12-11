@@ -378,9 +378,10 @@ const applyVouchers = async (page: Page, vouchers: { code: string; quantity?: nu
   return remainingText;
 };
 
+/** Phương thức QR trên Bottom Action Bar là radio (từ b625e08, thiết kế lại thanh thao tác; trước đó là checkbox). */
 const qrOption = (page: Page, method: string) =>
-  page.getByRole("checkbox", { name: method === VIETQR ? "Quét VietQR" : "Quét VNPayQR" });
-/** Tick ô QR; nhóm ô bị khóa trong lúc màn bán vé đồng bộ ghế/báo giá: thử lại tới khi ô được chọn. */
+  page.getByRole("radio", { name: method === VIETQR ? "Quét VietQR" : "Quét VNPayQR" });
+/** Chọn QR; nhóm phương thức bị khóa trong lúc màn bán vé đồng bộ ghế/báo giá: thử lại tới khi được chọn. */
 const checkQr = (page: Page, method: string) =>
   expect(async () => {
     const option = qrOption(page, method);
@@ -768,7 +769,8 @@ const leaveWaitingQrOrder = async (pos: Pos, seat: string) => {
 };
 /** Chế độ "Hủy vé": bấm ghế của đơn, mở "Hủy toàn bộ đơn vé?", chọn lý do; trả về hộp thoại. */
 const openCancelDialog = async (page: Page, seat: string, orderId: number) => {
-  await page.getByRole("checkbox", { name: "Hủy vé", exact: true }).check();
+  // Chế độ hủy là công tắc (Switch, role=switch) từ b625e08; trước đó là checkbox.
+  await page.getByRole("switch", { name: "Hủy vé", exact: true }).check();
   await page.locator(`[data-seat-code="${seat}"]`).click();
   await page.getByRole("button", { name: "Hủy vé", exact: true }).click();
   const dialog = page.locator(".ant-modal").filter({ hasText: "Hủy toàn bộ đơn vé?" });
@@ -1168,11 +1170,12 @@ test("P6-E2E-28 [E05 N6] Redis hồi phục: Tạo lại QR cùng đơn → mộ
   await printButton(pos.page).click();
   // Chờ hết lượt tự thử lại (4 create-qr) và thông báo cuối: trước đó nút Tạo lại QR đang loading và bỏ qua click,
   // còn lượt tự thử lại kế tiếp sẽ tự tạo được QR khi Redis hồi phục (thì bấm đúp không được kiểm tra).
-  await expect(qrUnavailable(pos.page)).toContainText("Máy chủ tạm thời chưa tạo được QR", {
+  // Chú thích cuối của màn QR (PAPER_VOUCHER_QR_CAPTIONS, từ c671f55) giống P6-E2E-13; "Đang tạo lại QR…" là lúc còn tự thử lại.
+  await expect(qrUnavailable(pos.page)).toContainText("Máy chủ tạm thời lỗi", {
     timeout: 30000
   });
   await expect.poll(() => createQrCalls(pos!)).toBe(4);
-  await expect(qrUnavailable(pos.page)).not.toContainText("Đang tự tạo lại");
+  await expect(qrUnavailable(pos.page)).not.toContainText("Đang tạo lại QR");
   const [orderId] = qaOrderIds();
 
   await qaApi("POST", "/__qa/api/faults", { clear: true });

@@ -99,7 +99,17 @@ export const resolvePaymentType = (value?: string | null): PaymentType | undefin
   )?.[0];
 };
 
+/** Phương thức thanh toán của đơn đại lý (Partner API): `Payments.Partner.<CODE>`. */
+const PARTNER_PAYMENT_METHOD_PATTERN = /^Payments\.Partner\.([A-Z][A-Z0-9_]{1,29})$/;
+
+/** Mã đại lý của phương thức `Payments.Partner.<CODE>` (cùng quy tắc backend), `null` với kênh khác. */
+export const partnerCodeOfPaymentMethod = (value?: string | null): string | null =>
+  value?.trim().match(PARTNER_PAYMENT_METHOD_PATTERN)?.[1] ?? null;
+
 export const formatPaymentMethod = (value?: string | null) => {
+  const partnerCode = partnerCodeOfPaymentMethod(value);
+  if (partnerCode) return `Đại lý ${partnerCode}`;
+
   const paymentType = resolvePaymentType(value);
   const normalizedValue = value?.replace(/^Payments\./, "").trim();
 

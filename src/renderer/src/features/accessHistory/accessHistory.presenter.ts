@@ -245,6 +245,28 @@ const getEntityLabel = (
     return { label: entityName.trim(), source: "snapshot" as const };
   }
 
+  const snapshotEntity = definition?.snapshotEntityId;
+  const snapshotEntityId = snapshotEntity
+    ? snapshots
+        .map(
+          (snapshot) =>
+            canonicalizeFlatFields(snapshot, record.model)[
+              getCanonicalFieldPath(snapshotEntity.path, record.model)
+            ]
+        )
+        .find(
+          (value) =>
+            (typeof value === "number" && Number.isFinite(value)) ||
+            (typeof value === "string" && value.trim())
+        )
+    : undefined;
+  if (snapshotEntity && snapshotEntityId !== undefined) {
+    return {
+      label: `${snapshotEntity.label} #${String(snapshotEntityId).trim()}`,
+      source: "snapshot" as const
+    };
+  }
+
   const referenceKey = getAuditEntityReferenceKey(record.model, record.entityId);
   const currentReference = referenceKey ? references.entity?.[referenceKey] : undefined;
   if (currentReference) {

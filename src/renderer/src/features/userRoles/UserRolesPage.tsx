@@ -6,6 +6,7 @@ import { getApiErrorMessage } from "@renderer/lib/apiError";
 import { useRolePermissions } from "@renderer/hooks/permissions/useRolePermissions";
 import { useUpdateRolePermissions } from "@renderer/hooks/permissions/useUpdateRolePermissions";
 import { PERMISSION_ACTION_LABELS } from "@renderer/permissions/definitions";
+import { usePermission } from "@renderer/permissions/usePermission";
 import { buildPermissionMatrix } from "@renderer/permissions/utils";
 import {
   BulkUpdateRolePermissionsRequest,
@@ -15,12 +16,30 @@ import {
 } from "@shared/types";
 import { useQueryClient } from "@tanstack/react-query";
 import type { MenuProps, TableProps } from "antd";
-import { Button, Checkbox, Layout, Menu, Table } from "antd";
+import { Alert, Button, Checkbox, Layout, Menu, Table } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
 
 const { Content } = Layout;
 type MenuItem = Required<MenuProps>["items"][number];
+
+/**
+ * Backend (G-1, PR #186): POST /api/pos/permissions/roles/update cần user_roles.update. Route /user-roles
+ * chỉ cần user_roles.access, nên tài khoản chỉ có quyền xem thấy màn ở chế độ chỉ xem. Lời nhắc hiện sẵn
+ * (không dùng Tooltip: nút bị vô hiệu không nhận hover, và màn POS có thể dùng cảm ứng).
+ */
+const READ_ONLY_HINT = "Chỉ xem: cần quyền Sửa để lưu thay đổi";
+
+/**
+ * Nhóm hệ thống Admin toàn quyền (`isFullAdmin` của POST /api/pos/permissions/roles, backend #186): có mọi
+ * quyền hiện tại và tương lai, bất kể dữ liệu đã lưu của nhóm. Ma trận hiện đã cấp đủ, chỉ đọc và không lưu.
+ */
+const FULL_ADMIN_ROLE_NOTICE =
+  "Nhóm Admin toàn quyền có mọi quyền hiện tại và tương lai. Ma trận chỉ để tham khảo, không sửa hoặc lưu được.";
+
+const TABLE_SCROLL_Y = "calc(100vh - 265px)";
+/** Thông báo Admin toàn quyền (Alert một dòng 40px + mb-3 12px) đẩy bảng xuống. */
+const TABLE_SCROLL_Y_WITH_NOTICE = "calc(100vh - 317px)";
 
 type PermissionTreeRow = {
   id: string;
@@ -139,6 +158,17 @@ const buildTreeRows = (rows: PermissionMatrixRow[]): PermissionTreeRow[] => {
   });
 };
 
+/** Admin toàn quyền: mọi action của mọi tính năng đều được cấp. */
+const grantAllActions = (rows: PermissionMatrixRow[]): PermissionMatrixRow[] =>
+  rows.map((row) => {
+    const values = { ...row.values };
+    row.actions.forEach((action) => {
+      values[action] = true;
+    });
+
+    return { ...row, values };
+  });
+
 const getRowToggleState = (row: PermissionTreeRow) => {
   const checked = row.actions.length > 0 && row.actions.every((action) => row.values[action]);
   const indeterminate = row.actions.some((action) => row.values[action]) && !checked;
@@ -148,6 +178,8 @@ const getRowToggleState = (row: PermissionTreeRow) => {
 
 const UserRolesPage = () => {
   const { message } = useAntdApp();
+  const { can } = usePermission();
+  const canUpdate = can("user_roles", "update");
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [bodyData, setBodyData] = useState<PermissionMatrixRow[]>(buildPermissionMatrix());
@@ -163,6 +195,16 @@ const UserRolesPage = () => {
   );
   const updateRolePermissions = useUpdateRolePermissions();
 
+  // keepPreviousData: vừa đổi nhóm thì `rolePermissions` vẫn là của nhóm trước cho đến khi tải xong.
+  const selectedRolePermissions = rolePermissions?.find(
+    (role) => role.roleId === Number(selectedKey)
+  );
+  // Backend cũ không trả `isFullAdmin`: chỉ `true` mới là nhóm Admin toàn quyền.
+  const isFullAdminRole = selectedRolePermissions?.isFullAdmin === true;
+  const canEditMatrix = canUpdate && !isFullAdminRole;
+  // Chỉ lưu khi đã tải quyền của đúng nhóm đang chọn (không gửi ma trận của nhóm trước sang nhóm mới).
+  const canSave = canEditMatrix && !!selectedRolePermissions;
+
   useEffect(() => {
     if (!selectedKey && data?.length) {
       setSelectedKey(data[0].id.toString());
@@ -170,10 +212,11 @@ const UserRolesPage = () => {
   }, [data, selectedKey]);
 
   useEffect(() => {
-    if (rolePermissions?.[0]) {
-      setBodyData(buildPermissionMatrix(rolePermissions[0].permissions));
-    }
-  }, [rolePermissions]);
+    if (!selectedRolePermissions) return;
+
+    const matrix = buildPermissionMatrix(selectedRolePermissions.permissions);
+    setBodyData(selectedRolePermissions.isFullAdmin === true ? grantAllActions(matrix) : matrix);
+  }, [selectedRolePermissions]);
 
   const items: MenuItem[] = [
     {
@@ -269,6 +312,7 @@ const UserRolesPage = () => {
           <Checkbox
             checked={checked}
             indeterminate={indeterminate}
+            disabled={!canEditMatrix}
             onChange={(e) => onToggleAllActions(featureKeys, e.target.checked)}
           />
         );
@@ -288,22 +332,27 @@ const UserRolesPage = () => {
       key: action,
       align: "center",
       width: 80,
-      render: (_, record) => (
-        <Checkbox
-          checked={record.values[action]}
-          disabled={!record.actions.includes(action)}
-          indeterminate={
-            record.isGroup && hasAnyDescendantValue(record, action) && !record.values[action]
-          }
-          onChange={(e) =>
-            onTogglePermission(
-              record.isGroup ? getLeafPermissionKeys(record) : [record.key],
-              action,
-              e.target.checked
-            )
-          }
-        />
-      )
+      render: (_, record) => {
+        // Nhóm Admin toàn quyền: không để ô trống (action không áp dụng) trông như quyền chưa cấp.
+        if (isFullAdminRole && !record.actions.includes(action)) return null;
+
+        return (
+          <Checkbox
+            checked={record.values[action]}
+            disabled={!canEditMatrix || !record.actions.includes(action)}
+            indeterminate={
+              record.isGroup && hasAnyDescendantValue(record, action) && !record.values[action]
+            }
+            onChange={(e) =>
+              onTogglePermission(
+                record.isGroup ? getLeafPermissionKeys(record) : [record.key],
+                action,
+                e.target.checked
+              )
+            }
+          />
+        );
+      }
     })
   );
 
@@ -314,7 +363,7 @@ const UserRolesPage = () => {
   };
 
   const onUpdate = () => {
-    if (!selectedKey) return;
+    if (!selectedKey || !canSave) return;
 
     const payload: BulkUpdateRolePermissionsRequest = [
       {
@@ -384,14 +433,21 @@ const UserRolesPage = () => {
                       {data?.find((role) => role.id === Number(selectedKey))?.name}
                     </span>
                   </h4>
-                  <Button
-                    type="primary"
-                    onClick={onUpdate}
-                    loading={updateRolePermissions.isPending}
-                  >
-                    Lưu thay đổi
-                  </Button>
+                  <div className="flex items-center gap-3">
+                    {!canUpdate && <span className="text-xs text-gray-500">{READ_ONLY_HINT}</span>}
+                    <Button
+                      type="primary"
+                      onClick={onUpdate}
+                      disabled={!canSave}
+                      loading={updateRolePermissions.isPending}
+                    >
+                      Lưu thay đổi
+                    </Button>
+                  </div>
                 </div>
+                {isFullAdminRole && (
+                  <Alert className="mb-3" type="info" showIcon title={FULL_ADMIN_ROLE_NOTICE} />
+                )}
                 <Table
                   rowKey="id"
                   dataSource={treeData}
@@ -399,7 +455,10 @@ const UserRolesPage = () => {
                   bordered
                   size="small"
                   pagination={false}
-                  scroll={{ x: "max-content", y: "calc(100vh - 265px)" }}
+                  scroll={{
+                    x: "max-content",
+                    y: isFullAdminRole ? TABLE_SCROLL_Y_WITH_NOTICE : TABLE_SCROLL_Y
+                  }}
                   expandable={{
                     defaultExpandAllRows: true
                   }}

@@ -24,6 +24,12 @@ export interface UserDto {
   isHidden?: boolean;
 }
 
+/**
+ * PATCH /api/pos/staff/:id: mọi trường đều tùy chọn. Không gửi `roleIds` (hoặc gửi mảng rỗng) thì backend giữ
+ * nguyên nhóm; có `roleIds` thì backend thay toàn bộ nhóm của người dùng bằng danh sách đó.
+ */
+export type UserUpdateDto = Partial<UserDto>;
+
 export interface UserChangePasswordDto {
   password: string;
   new_password: string;
@@ -69,7 +75,7 @@ export const usersApi = {
     const res = await api.post("/api/pos/staff", dto);
     return res.data;
   },
-  update: async (id: number, dto: UserDto) => {
+  update: async (id: number, dto: UserUpdateDto) => {
     const res = await api.patch(`/api/pos/staff/${id}`, dto);
     return res.data;
   },
