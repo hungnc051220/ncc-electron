@@ -502,8 +502,6 @@ export const partnerLockImpactText = (pendingOrderCount: number) =>
 /* ---------- Hướng dẫn kết nối ---------- */
 
 export const PARTNER_UNAVAILABLE_MESSAGE: Record<PartnerUnavailableReason, string> = {
-  DISABLED:
-    "Partner API đang tắt trên máy chủ này (PARTNER_API_V2_ENABLED): đại lý chưa gọi được API.",
   ENVIRONMENT_NOT_SET:
     "Máy chủ chưa cấu hình môi trường Partner API (PARTNER_API_ENVIRONMENT): chưa cấp được API Key, đại lý chưa gọi được API.",
   ENCRYPTION_KEYS_INVALID:
