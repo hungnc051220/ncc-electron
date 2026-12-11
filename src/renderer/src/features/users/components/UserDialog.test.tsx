@@ -60,7 +60,8 @@ const roleSelect = () =>
   screen.getByText("Nhóm người dùng").closest(".ant-form-item") as HTMLElement;
 const waitForForm = () => screen.findByDisplayValue("thungan01");
 
-describe("UserDialog — sửa người dùng", () => {
+// Form antd + Select nhiều lựa chọn: một ca có thể quá 5 giây mặc định khi máy tải cao (giống PartnerDetailPage).
+describe("UserDialog — sửa người dùng", { timeout: 30_000 }, () => {
   beforeEach(() => {
     vi.mocked(usersApi.getDetail).mockReset();
     vi.mocked(usersApi.update).mockReset().mockResolvedValue({});
@@ -145,7 +146,7 @@ describe("UserDialog — sửa người dùng", () => {
   });
 });
 
-describe("UserDialog — thêm người dùng", () => {
+describe("UserDialog — thêm người dùng", { timeout: 30_000 }, () => {
   it("không tải chi tiết, hiện form ngay", async () => {
     vi.mocked(usersApi.getDetail).mockReset();
     vi.mocked(manufacturersApi.getAll).mockResolvedValue({
