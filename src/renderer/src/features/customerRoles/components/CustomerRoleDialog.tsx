@@ -2,6 +2,7 @@ import { CustomerRoleDto } from "@renderer/api/customerRoles.api";
 import { getApiErrorMessage } from "@renderer/lib/apiError";
 import { useCreateCustomerRole } from "@renderer/hooks/customerRoles/useCreateCustomerRole";
 import { useUpdateCustomerRole } from "@renderer/hooks/customerRoles/useUpdateCustomerRole";
+import { usePermission } from "@renderer/permissions/usePermission";
 import { CustomerRoleProps } from "@shared/types";
 import { Checkbox, Form, Input, Modal } from "antd";
 import type { FormProps } from "antd";
@@ -21,6 +22,9 @@ const CustomerRoleDialog = ({
   editingCustomerRole
 }: CustomerRoleDialogProps) => {
   const { message } = useAntdApp();
+  // Backend #189: POST/PATCH /api/pos/customer-role cần user_roles.update (403 STAFF_PERMISSION_DENIED).
+  const { can } = usePermission();
+  const canManage = can("user_roles", "update");
 
   const [form] = Form.useForm<FieldType>();
   const isEdit = !!editingCustomerRole;
@@ -43,6 +47,8 @@ const CustomerRoleDialog = ({
   const onCancel = () => onOpenChange(false);
 
   const onFinish: FormProps<FieldType>["onFinish"] = (values) => {
+    if (!canManage) return;
+
     if (!isEdit) {
       createCustomerRole.mutate(values, {
         onSuccess: () => {
@@ -80,6 +86,7 @@ const CustomerRoleDialog = ({
       onOk={() => form.submit()}
       onCancel={onCancel}
       okButtonProps={{
+        disabled: !canManage,
         loading: createCustomerRole.isPending || updateCustomerRole.isPending
       }}
       cancelButtonProps={{
