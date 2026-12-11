@@ -352,7 +352,10 @@ describe("partner connection security", () => {
   });
 
   it("explains why Partner API is unavailable on this server", () => {
-    expect(getUnavailableMessage("DISABLED")).toContain("PARTNER_API_V2_ENABLED");
+    // Backend cũ (trước ADR-29) còn trả "DISABLED": câu chung, không nhắc biến đã bỏ.
+    expect(getUnavailableMessage("DISABLED")).toBe(
+      "Partner API chưa sẵn sàng trên máy chủ này: đại lý chưa gọi được API."
+    );
     expect(getUnavailableMessage("ENVIRONMENT_NOT_SET")).toContain("PARTNER_API_ENVIRONMENT");
     expect(getUnavailableMessage("ENCRYPTION_KEYS_INVALID")).toContain(
       "PARTNER_SECRET_ENCRYPTION_KEYS"

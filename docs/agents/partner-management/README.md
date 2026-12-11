@@ -61,7 +61,7 @@ Hai key trong `permissions/definitions.ts`, trùng hai dòng `PermissionCatalog`
 
 ### Danh sách
 
-STT, mã, tên (bấm mở chi tiết), trạng thái (+ lý do, tag "Đã khoá kết nối"), người liên hệ, "API Key / truy cập" (số API Key hiệu lực hoặc "Chưa có API Key"; "Truy cập <giờ>" hoặc "Chưa có request"), cập nhật; menu ⋯: Xem chi tiết / Sửa thông tin. `scroll.x = 960` (tổng độ rộng cột), vừa 1024×768: không cuộn ngang trang lẫn bảng. Băng môi trường máy chủ (Sandbox / Production) và cảnh báo khi `connection-info.available = false` (lý do theo `unavailableReason`: `DISABLED`, `ENVIRONMENT_NOT_SET`, `ENCRYPTION_KEYS_INVALID`, `TRUSTED_PROXIES_INVALID`).
+STT, mã, tên (bấm mở chi tiết), trạng thái (+ lý do, tag "Đã khoá kết nối"), người liên hệ, "API Key / truy cập" (số API Key hiệu lực hoặc "Chưa có API Key"; "Truy cập <giờ>" hoặc "Chưa có request"), cập nhật; menu ⋯: Xem chi tiết / Sửa thông tin. `scroll.x = 960` (tổng độ rộng cột), vừa 1024×768: không cuộn ngang trang lẫn bảng. Băng môi trường máy chủ (Sandbox / Production) và cảnh báo khi `connection-info.available = false` (lý do theo `unavailableReason`: `ENVIRONMENT_NOT_SET`, `ENCRYPTION_KEYS_INVALID`, `TRUSTED_PROXIES_INVALID`).
 
 ### Thông tin chung (thêm / sửa)
 

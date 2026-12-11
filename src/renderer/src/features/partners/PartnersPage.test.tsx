@@ -106,7 +106,7 @@ describe("PartnersPage", { timeout: 60_000 }, () => {
         HttpResponse.json({
           ...CONNECTION_INFO,
           available: false,
-          unavailableReason: "DISABLED",
+          unavailableReason: "ENVIRONMENT_NOT_SET",
           baseUrl: null
         })
       )
@@ -117,7 +117,7 @@ describe("PartnersPage", { timeout: 60_000 }, () => {
     expect(screen.getByText("Tạm dừng bán vé mới")).toBeInTheDocument();
     expect(
       await screen.findByText(
-        "Partner API đang tắt trên máy chủ này (PARTNER_API_V2_ENABLED): đại lý chưa gọi được API.",
+        "Máy chủ chưa cấu hình môi trường Partner API (PARTNER_API_ENVIRONMENT): chưa cấp được API Key, đại lý chưa gọi được API.",
         undefined,
         slow
       )

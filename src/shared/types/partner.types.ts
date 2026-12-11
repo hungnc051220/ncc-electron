@@ -22,9 +22,11 @@ export type PartnerCredentialState = "ACTIVE" | "GRACE_PERIOD" | "EXPIRED" | "RE
 
 export type PartnerOrderStatus = "PENDING" | "CONFIRMED" | "CANCELLED" | "EXPIRED";
 
-/** Lý do Partner API không nhận request trên máy chủ này (`connection-info`); `null` khi đang chạy. */
+/**
+ * Lý do Partner API không nhận request trên máy chủ này (`connection-info`); `null` khi đang chạy. Không còn công tắc
+ * bật/tắt toàn cục (backend ADR-29): thiếu cấu hình bắt buộc thì đóng, còn lại kiểm soát theo từng đại lý.
+ */
 export type PartnerUnavailableReason =
-  | "DISABLED"
   | "ENVIRONMENT_NOT_SET"
   | "ENCRYPTION_KEYS_INVALID"
   | "TRUSTED_PROXIES_INVALID";
