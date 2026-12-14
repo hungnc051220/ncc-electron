@@ -1,4 +1,5 @@
 import { api } from "@renderer/api/client";
+import { fetchAllPages } from "@renderer/lib/fetchAllPages";
 import { ApiResponse, SeatTypeProps } from "@shared/types";
 import queryString from "query-string";
 
@@ -41,6 +42,9 @@ export const seatTypesApi = {
 
     return res.data;
   },
+  /** Toàn bộ loại ghế (mọi trang). */
+  getAllPages: (): Promise<SeatTypeProps[]> =>
+    fetchAllPages(seatTypesApi.getAll, { getKey: (item) => item.id }),
   getDetail: async (id: number): Promise<SeatTypeProps> => {
     const res = await api.get(`/api/pos/position/${id}`);
     return res.data;
