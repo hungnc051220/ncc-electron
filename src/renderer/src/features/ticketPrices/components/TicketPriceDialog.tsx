@@ -7,7 +7,7 @@ import { formatter } from "@renderer/lib/utils";
 import { TicketPriceProps } from "@shared/types";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import type { FormProps } from "antd";
-import { DatePicker, Form, Input, InputNumber, Modal, Select } from "antd";
+import { Alert, DatePicker, Form, Input, InputNumber, Modal, Select } from "antd";
 import { useMemo } from "react";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
 import type { Dayjs } from "dayjs";
@@ -21,13 +21,39 @@ type FieldType = {
   pricingDate?: Dayjs;
 };
 
+/** Giá trị điền sẵn khi thêm giá từ một ô trống của ma trận; người dùng vẫn phải bấm lưu. */
+export interface TicketPriceDialogDefaults {
+  versionCode: string;
+  daypartId: number;
+  positionId: number;
+  /** YYYY-MM-DD: ngày áp dụng khi thêm từ chế độ giá theo ngày cụ thể. */
+  pricingDay?: string;
+  daypartLabel?: string;
+  positionLabel?: string;
+}
+
 interface TicketPriceDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingTicketPrice?: TicketPriceProps | null;
+  defaults?: TicketPriceDialogDefaults | null;
 }
 
-const TicketPriceDialog = ({ open, onOpenChange, editingTicketPrice }: TicketPriceDialogProps) => {
+/** Thêm option đang chọn khi trang đầu của danh mục chưa có nó, để Select hiện tên thay vì id. */
+const withSelectedOption = (
+  options: { value: number; label: string }[],
+  selected?: { value: number; label?: string }
+) =>
+  selected?.label && !options.some((option) => option.value === selected.value)
+    ? [{ value: selected.value, label: selected.label }, ...options]
+    : options;
+
+const TicketPriceDialog = ({
+  open,
+  onOpenChange,
+  editingTicketPrice,
+  defaults
+}: TicketPriceDialogProps) => {
   const { message } = useAntdApp();
 
   const [form] = Form.useForm();
@@ -68,33 +94,65 @@ const TicketPriceDialog = ({ open, onOpenChange, editingTicketPrice }: TicketPri
     }
   });
 
+  const selectedDaypart = useMemo(
+    () =>
+      editingTicketPrice
+        ? { value: editingTicketPrice.daypartId, label: editingTicketPrice.daypart?.name }
+        : defaults
+          ? { value: defaults.daypartId, label: defaults.daypartLabel }
+          : undefined,
+    [editingTicketPrice, defaults]
+  );
+  const selectedPosition = useMemo(
+    () =>
+      editingTicketPrice
+        ? { value: editingTicketPrice.positionId, label: editingTicketPrice.position?.name }
+        : defaults
+          ? { value: defaults.positionId, label: defaults.positionLabel }
+          : undefined,
+    [editingTicketPrice, defaults]
+  );
+
   const daypartOptions = useMemo(() => {
-    return (
+    return withSelectedOption(
       dayparts?.pages.flatMap((page) =>
         page.data.map((item) => ({
           value: item.id,
           label: item.name
         }))
-      ) ?? []
+      ) ?? [],
+      selectedDaypart
     );
-  }, [dayparts]);
+  }, [dayparts, selectedDaypart]);
 
   const seatTypesOptions = useMemo(() => {
-    return (
+    return withSelectedOption(
       seatTypes?.pages.flatMap((page) =>
         page.data.map((item) => ({
           value: item.id,
           label: item.name
         }))
-      ) ?? []
+      ) ?? [],
+      selectedPosition
     );
-  }, [seatTypes]);
+  }, [seatTypes, selectedPosition]);
+
+  const pricingDate = Form.useWatch("pricingDate", form) as Dayjs | null | undefined;
 
   const onOk = () => form.submit();
   const onCancel = () => onOpenChange(false);
 
-  const getInitialValues = (): FieldType | undefined => {
-    if (!editingTicketPrice) return undefined;
+  const getInitialValues = (): Partial<FieldType> | undefined => {
+    if (!editingTicketPrice) {
+      if (!defaults) return undefined;
+      return {
+        versionCode: defaults.versionCode,
+        daypartId: defaults.daypartId,
+        positionId: defaults.positionId,
+        // Trưa giờ máy: ngày gửi lên không lệch sang ngày khác khi đổi múi giờ.
+        pricingDate: defaults.pricingDay ? dayjs(defaults.pricingDay).hour(12) : undefined
+      };
+    }
     return {
       versionCode: editingTicketPrice.versionCode,
       daypartId: editingTicketPrice.daypartId,
@@ -201,9 +259,23 @@ const TicketPriceDialog = ({ open, onOpenChange, editingTicketPrice }: TicketPri
             }}
           />
         </Form.Item>
-        <Form.Item<FieldType> name="pricingDate" label="Ngày áp dụng">
+        <Form.Item<FieldType>
+          name="pricingDate"
+          label="Ngày áp dụng"
+          tooltip="Để trống: giá mặc định cho mọi ngày chiếu. Chọn ngày: giá chỉ áp dụng cho suất chiếu diễn ra đúng ngày đó (không phải ngày bắt đầu hiệu lực, ngày bán vé hay ngày tạo suất chiếu) và được ưu tiên hơn giá mặc định."
+        >
           <DatePicker className="w-full" format="DD/MM/YYYY" placeholder="Chọn ngày áp dụng" />
         </Form.Item>
+        <Alert
+          className="mb-4"
+          type={pricingDate ? "warning" : "info"}
+          showIcon
+          title={
+            pricingDate
+              ? `Giá riêng: chỉ áp dụng cho suất chiếu ngày ${pricingDate.format("DD/MM/YYYY")}.`
+              : "Giá mặc định: áp dụng cho mọi ngày chiếu không có giá riêng."
+          }
+        />
         <Form.Item<FieldType>
           name="price"
           label="Giá vé"

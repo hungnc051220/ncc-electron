@@ -1,4 +1,5 @@
 import { api } from "@renderer/api/client";
+import { fetchAllPages } from "@renderer/lib/fetchAllPages";
 import { ApiResponse, DayPartProps } from "@shared/types";
 import queryString from "query-string";
 
@@ -39,6 +40,9 @@ export const showTimeSlotsApi = {
 
     return res.data;
   },
+  /** Toàn bộ khung giờ chưa xóa (mọi trang). */
+  getAllPages: (): Promise<DayPartProps[]> =>
+    fetchAllPages(showTimeSlotsApi.getAll, { getKey: (item) => item.id }),
   getDetail: async (id: number): Promise<DayPartProps> => {
     const res = await api.get(`/api/pos/day-part/${id}`);
     return res.data;

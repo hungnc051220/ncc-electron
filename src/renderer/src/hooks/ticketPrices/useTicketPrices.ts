@@ -1,11 +1,10 @@
 import { ticketPricesApi } from "@renderer/api/ticketPrices.api";
-import { UsersQuery } from "@renderer/api/users.api";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ticketPricesKeys } from "./keys";
 
-export const useTicketPrices = (params: UsersQuery) =>
+/** Toàn bộ cấu hình giá vé thường (tải hết các trang), để nhóm thành ma trận ở frontend. */
+export const useAllTicketPrices = () =>
   useQuery({
-    queryKey: ticketPricesKeys.getAll(params),
-    queryFn: () => ticketPricesApi.getAll(params),
-    placeholderData: keepPreviousData
+    queryKey: ticketPricesKeys.allPages,
+    queryFn: ticketPricesApi.getAllPages
   });

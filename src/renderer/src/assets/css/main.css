@@ -76,6 +76,198 @@
   }
 }
 
+/* Ma trận giá vé thường (Danh sách giá vé): hàng nhóm phiên bản/loại ngày và ô giá. Layer components đứng
+   sau layer antd nên ghi đè nền/padding ô của antd mà không cần !important. */
+@layer components {
+  .ticket-price-matrix {
+    --tpm-version-bg: color-mix(in srgb, var(--color-primary) 10%, var(--app-bg-container));
+    --tpm-normal-bg: color-mix(in srgb, #0ea5e9 7%, var(--app-bg-container));
+    --tpm-normal-accent: #0284c7;
+    --tpm-holiday-bg: color-mix(in srgb, #f97316 8%, var(--app-bg-container));
+    --tpm-holiday-accent: #ea580c;
+    --tpm-cell-hover: color-mix(in srgb, var(--color-primary) 7%, transparent);
+    --tpm-muted: #94a3b8;
+  }
+
+  .dark .ticket-price-matrix {
+    --tpm-version-bg: color-mix(in srgb, var(--color-primary) 26%, var(--app-bg-container));
+    --tpm-normal-bg: color-mix(in srgb, #0ea5e9 13%, var(--app-bg-container));
+    --tpm-normal-accent: #38bdf8;
+    --tpm-holiday-bg: color-mix(in srgb, #f97316 14%, var(--app-bg-container));
+    --tpm-holiday-accent: #fb923c;
+    --tpm-cell-hover: color-mix(in srgb, var(--color-primary) 22%, transparent);
+    --tpm-muted: #64748b;
+  }
+
+  .ticket-price-matrix .tpm-group-td {
+    padding-block: 6px;
+  }
+
+  /* Hàng nhóm liền một dải: ẩn đường kẻ dọc giữa ô nhãn (cố định) và ô nền phía sau. */
+  .ticket-price-matrix td.tpm-group-label {
+    white-space: nowrap;
+    border-inline-end-color: transparent;
+  }
+
+  .ticket-price-matrix td.tpm-row-version {
+    padding-block: 8px;
+    background: var(--tpm-version-bg);
+  }
+
+  .ticket-price-matrix td.tpm-row-date-normal {
+    background: var(--tpm-normal-bg);
+    --tpm-date-accent: var(--tpm-normal-accent);
+  }
+
+  .ticket-price-matrix td.tpm-row-date-holiday {
+    background: var(--tpm-holiday-bg);
+    --tpm-date-accent: var(--tpm-holiday-accent);
+  }
+
+  .ticket-price-matrix .tpm-date-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--tpm-date-accent, var(--tpm-muted));
+    flex-shrink: 0;
+  }
+
+  .ticket-price-matrix .tpm-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .ticket-price-matrix .tpm-toggle:hover {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  .ticket-price-matrix .tpm-toggle:focus-visible,
+  .ticket-price-matrix .tpm-cell-action:focus-visible,
+  .ticket-price-matrix .tpm-cell-more:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+  }
+
+  .ticket-price-matrix td.tpm-price-td {
+    padding: 0;
+  }
+
+  .ticket-price-matrix .tpm-cell-wrap {
+    position: relative;
+    height: 100%;
+  }
+
+  .ticket-price-matrix .tpm-cell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    width: 100%;
+    min-height: 46px;
+    padding: 0 12px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    background: transparent;
+    transition: background-color 120ms ease;
+  }
+
+  .ticket-price-matrix .tpm-cell-action {
+    cursor: pointer;
+  }
+
+  .ticket-price-matrix .tpm-cell-action:hover,
+  .ticket-price-matrix .tpm-cell-wrap:hover .tpm-cell {
+    background: var(--tpm-cell-hover);
+  }
+
+  .ticket-price-matrix .tpm-cell-price {
+    font-weight: 500;
+  }
+
+  .ticket-price-matrix .tpm-cell-dup {
+    padding: 0 5px;
+    border-radius: 999px;
+    font-weight: 600;
+    color: #b45309;
+    background: color-mix(in srgb, #f59e0b 18%, transparent);
+  }
+
+  .dark .ticket-price-matrix .tpm-cell-dup {
+    color: #fbbf24;
+  }
+
+  .ticket-price-matrix .tpm-cell-more {
+    position: absolute;
+    top: 50%;
+    left: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    color: var(--tpm-muted);
+    background: transparent;
+    cursor: pointer;
+    opacity: 0;
+    transform: translateY(-50%);
+    transition: opacity 120ms ease;
+  }
+
+  .ticket-price-matrix .tpm-cell-wrap:hover .tpm-cell-more,
+  .ticket-price-matrix .tpm-cell-wrap:focus-within .tpm-cell-more,
+  .ticket-price-matrix .tpm-cell-more.ant-dropdown-open {
+    opacity: 1;
+  }
+
+  .ticket-price-matrix .tpm-cell-more:hover {
+    color: var(--color-primary);
+    background: var(--tpm-cell-hover);
+  }
+
+  .ticket-price-matrix .tpm-cell-empty {
+    display: grid;
+    justify-items: end;
+    color: var(--tpm-muted);
+  }
+
+  .ticket-price-matrix .tpm-cell-dash,
+  .ticket-price-matrix .tpm-cell-add {
+    grid-area: 1 / 1;
+    transition: opacity 120ms ease;
+  }
+
+  .ticket-price-matrix .tpm-cell-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-weight: 500;
+    color: var(--color-primary);
+    opacity: 0;
+  }
+
+  .dark .ticket-price-matrix .tpm-cell-add {
+    color: #a5b4fc;
+  }
+
+  .ticket-price-matrix .tpm-cell-action:hover .tpm-cell-add,
+  .ticket-price-matrix .tpm-cell-action:focus-visible .tpm-cell-add {
+    opacity: 1;
+  }
+
+  .ticket-price-matrix .tpm-cell-action:hover .tpm-cell-dash,
+  .ticket-price-matrix .tpm-cell-action:focus-visible .tpm-cell-dash {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .seat-conflict-flash {
     animation: none;
