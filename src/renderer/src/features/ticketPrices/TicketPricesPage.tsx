@@ -1,28 +1,24 @@
-import Icon, { EditOutlined, MoreOutlined } from "@ant-design/icons";
+import Icon, { EditOutlined } from "@ant-design/icons";
 import AppBreadcrumb from "@renderer/components/AppBreadcrumb";
-import AutoHeightTable from "@renderer/components/AutoHeightTable";
 import PageHeader from "@renderer/components/PageHeader";
 import RefreshButton from "@renderer/components/RefreshButton";
-import { useTicketPrices } from "@renderer/hooks/ticketPrices/useTicketPrices";
+import { useAllSeatTypes } from "@renderer/hooks/seatTypes/useAllSeatTypes";
+import { useAllShowTimeSlots } from "@renderer/hooks/showTimeSlots/useAllShowTimeSlots";
+import { useAllTicketPrices } from "@renderer/hooks/ticketPrices/useTicketPrices";
 import { useU22PriceConfig } from "@renderer/hooks/ticketPrices/useU22PriceConfig";
-import {
-  formatMoney,
-  formatNumber,
-  compareText,
-  compareNumber,
-  compareDate
-} from "@renderer/lib/utils";
+import { formatMoney } from "@renderer/lib/utils";
 import { usePermission } from "@renderer/permissions/usePermission";
 import { TicketPriceProps } from "@shared/types";
-import type { PaginationProps, TableProps, TabsProps } from "antd";
-import { Button, Dropdown, Tabs } from "antd";
-import { PlusIcon, SquarePen, Trash2 } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import type { TabsProps } from "antd";
+import { Button, Tabs } from "antd";
+import { PlusIcon } from "lucide-react";
+import { useCallback, useState } from "react";
 import DeleteTicketPriceDialog from "./components/DeleteTicketPriceDialog";
-import TicketPriceDialog from "./components/TicketPriceDialog";
+import TicketPriceDialog, { type TicketPriceDialogDefaults } from "./components/TicketPriceDialog";
 import U22PriceEditDialog from "./components/u22/U22PriceEditDialog";
 import U22PriceTab from "./components/u22/U22PriceTab";
-import dayjs from "dayjs";
+import { formatPricingDay, getDateTypeLabel, toPricingDay } from "./priceMatrix/priceMatrix";
+import RegularPriceMatrix, { type CreatePriceTarget } from "./priceMatrix/RegularPriceMatrix";
 
 type TicketPricesTab = "prices" | "u22";
 
@@ -31,36 +27,80 @@ const TAB_ITEMS: TabsProps["items"] = [
   { key: "u22", label: "Giá vé U22" }
 ];
 
+/**
+ * Mô tả đủ để người dùng biết đang xóa đúng ô nào,
+ * vd. "2D · Ngày thường · Trước 12h · Ghế thường · giá mặc định · 80.000 ₫".
+ */
+const describeTicketPrice = (item: TicketPriceProps) => {
+  const day = toPricingDay(item.pricingDate);
+  return [
+    item.versionCode,
+    item.daypart?.dateTypeId ? getDateTypeLabel(item.daypart.dateTypeId) : undefined,
+    item.daypart?.name,
+    item.position?.name,
+    day ? `ngày ${formatPricingDay(day)}` : "giá mặc định",
+    formatMoney(item.price)
+  ]
+    .filter(Boolean)
+    .join(" · ");
+};
+
 const TicketPricesPage = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [current, setCurrent] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
   const [selectedTicketPrice, setSelectedTicketPrice] = useState<TicketPriceProps | null>(null);
+  const [createDefaults, setCreateDefaults] = useState<TicketPriceDialogDefaults | null>(null);
   const [activeTab, setActiveTab] = useState<TicketPricesTab>("prices");
   const [u22DialogOpen, setU22DialogOpen] = useState(false);
 
-  const params = useMemo(
-    () => ({
-      current,
-      pageSize
-    }),
-    [current, pageSize]
-  );
-
-  const { data: ticketPrices, isFetching, refetch } = useTicketPrices(params);
+  const ticketPrices = useAllTicketPrices();
+  const dayparts = useAllShowTimeSlots();
+  const seatTypes = useAllSeatTypes();
   const u22Config = useU22PriceConfig(activeTab === "u22");
   const { can } = usePermission();
   const canCreate = can("ticket_prices", "create");
   const canUpdate = can("ticket_prices", "update");
   const canDelete = can("ticket_prices", "delete");
 
+  const pricesFetching = ticketPrices.isFetching || dayparts.isFetching || seatTypes.isFetching;
+
+  const { refetch: refetchPrices } = ticketPrices;
+  const { refetch: refetchDayparts } = dayparts;
+  const { refetch: refetchSeatTypes } = seatTypes;
+  const refreshPrices = useCallback(() => {
+    refetchPrices();
+    refetchDayparts();
+    refetchSeatTypes();
+  }, [refetchPrices, refetchDayparts, refetchSeatTypes]);
+
   const handleAdd = useCallback(() => {
     setSelectedTicketPrice(null);
+    setCreateDefaults(null);
     setDialogOpen(true);
   }, []);
 
+  const handleCreateFromCell = useCallback(
+    (target: CreatePriceTarget) => {
+      setSelectedTicketPrice(null);
+      setCreateDefaults({
+        versionCode: target.versionCode,
+        daypartId: target.daypartId,
+        positionId: target.positionId,
+        pricingDay: target.pricingDay,
+        daypartLabel:
+          dayparts.data?.find((item) => item.id === target.daypartId)?.name ??
+          ticketPrices.data?.find((item) => item.daypartId === target.daypartId)?.daypart?.name,
+        positionLabel:
+          seatTypes.data?.find((item) => item.id === target.positionId)?.name ??
+          ticketPrices.data?.find((item) => item.positionId === target.positionId)?.position?.name
+      });
+      setDialogOpen(true);
+    },
+    [dayparts.data, seatTypes.data, ticketPrices.data]
+  );
+
   const handleEdit = useCallback((item: TicketPriceProps) => {
+    setCreateDefaults(null);
     setSelectedTicketPrice(item);
     setDialogOpen(true);
   }, []);
@@ -74,6 +114,7 @@ const TicketPricesPage = () => {
     setDialogOpen(open);
     if (!open) {
       setSelectedTicketPrice(null);
+      setCreateDefaults(null);
     }
   }, []);
 
@@ -84,98 +125,6 @@ const TicketPricesPage = () => {
     }
   }, []);
 
-  const actionItems = [
-    ...(canUpdate ? [{ key: "1", icon: <SquarePen size={16} />, label: "Cập nhật" }] : []),
-    ...(canDelete ? [{ key: "2", icon: <Trash2 size={16} />, label: "Xóa", danger: true }] : [])
-  ];
-
-  const columns: TableProps<TicketPriceProps>["columns"] = [
-    {
-      title: "STT",
-      key: "no",
-      align: "center",
-      render: (_, __, index) => (current - 1) * pageSize + index + 1,
-      width: 50,
-      fixed: "left"
-    },
-    {
-      title: "Mã phiên bản",
-      key: "versionCode",
-      dataIndex: "versionCode",
-      width: 150,
-      sorter: (a, b) => compareText(a.versionCode, b.versionCode)
-    },
-    {
-      title: "Loại ghế",
-      key: "position",
-      dataIndex: "position",
-      sorter: (a, b) => compareText(a.position?.name, b.position?.name),
-      render: (_, record) => record.position?.name
-    },
-    {
-      title: "Ca chiếu",
-      key: "daypart",
-      dataIndex: "daypart",
-      sorter: (a, b) => compareText(a.daypart?.name, b.daypart?.name),
-      render: (_, record) => record.daypart?.name
-    },
-    {
-      title: "Giá vé",
-      key: "price",
-      dataIndex: "price",
-      sorter: (a, b) => compareNumber(a.price, b.price),
-      render: (price) => formatMoney(price),
-      align: "right",
-      width: 200
-    },
-    {
-      title: "Ngày áp dụng",
-      key: "pricingDate",
-      dataIndex: "pricingDate",
-      sorter: (a, b) => compareDate(a.pricingDate, b.pricingDate),
-      render: (pricingDate) => pricingDate && dayjs(pricingDate).format("DD/MM/YYYY")
-    },
-    ...(actionItems.length
-      ? [
-          {
-            title: "",
-            key: "operation",
-            width: 50,
-            render: (_: unknown, record: TicketPriceProps) => (
-              <Dropdown
-                menu={{
-                  items: actionItems,
-                  onClick: (e) => {
-                    if (e.key === "1") {
-                      handleEdit(record);
-                    }
-                    if (e.key === "2") {
-                      handleDelete(record);
-                    }
-                  }
-                }}
-                arrow
-                trigger={["click"]}
-              >
-                <MoreOutlined />
-              </Dropdown>
-            ),
-            align: "center" as const,
-            fixed: "right" as const
-          }
-        ]
-      : [])
-  ];
-
-  const onChange = (page: number) => {
-    setCurrent(page);
-  };
-
-  const onShowSizeChange: PaginationProps["onShowSizeChange"] = (current, pageSize) => {
-    setCurrent(current);
-    setPageSize(pageSize);
-  };
-
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden px-4 pt-4">
       <PageHeader
@@ -183,7 +132,7 @@ const TicketPricesPage = () => {
         right={
           <>
             {activeTab === "prices" ? (
-              <RefreshButton loading={isFetching} onRefresh={() => refetch()} />
+              <RefreshButton loading={pricesFetching} onRefresh={refreshPrices} />
             ) : (
               <RefreshButton loading={u22Config.isFetching} onRefresh={() => u22Config.refetch()} />
             )}
@@ -216,24 +165,21 @@ const TicketPricesPage = () => {
           onRetry={() => u22Config.refetch()}
         />
       ) : (
-        <AutoHeightTable
-          rowKey={(record) => record.id}
-          dataSource={ticketPrices?.data || []}
-          columns={columns}
-          bordered
-          size="small"
-          loading={isFetching}
-          pagination={{
-            current,
-            onChange,
-            total: ticketPrices?.total || 0,
-            size: "middle",
-            pageSize,
-            pageSizeOptions: [20, 50, 100],
-            showSizeChanger: true,
-            onShowSizeChange,
-            showTotal: (total) => `Tổng ${formatNumber(total)} bản ghi`
-          }}
+        <RegularPriceMatrix
+          records={ticketPrices.data ?? []}
+          dayparts={dayparts.data}
+          seatTypes={seatTypes.data}
+          loading={pricesFetching}
+          error={ticketPrices.error}
+          hasData={!!ticketPrices.data}
+          onRetry={() => refetchPrices()}
+          catalogError={dayparts.isError || seatTypes.isError}
+          canCreate={canCreate}
+          canUpdate={canUpdate}
+          canDelete={canDelete}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+          onCreate={handleCreateFromCell}
         />
       )}
 
@@ -246,6 +192,7 @@ const TicketPricesPage = () => {
           open={dialogOpen}
           onOpenChange={handleDialogClose}
           editingTicketPrice={selectedTicketPrice}
+          defaults={createDefaults}
         />
       )}
       {selectedTicketPrice && deleteDialogOpen && (
@@ -253,7 +200,7 @@ const TicketPricesPage = () => {
           open={deleteDialogOpen}
           onOpenChange={handleDeleteDialogClose}
           id={selectedTicketPrice.id}
-          name={selectedTicketPrice.versionCode}
+          name={describeTicketPrice(selectedTicketPrice)}
         />
       )}
     </div>
