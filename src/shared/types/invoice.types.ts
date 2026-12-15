@@ -2,6 +2,7 @@ import { OrderResponseProps } from "./order.types";
 
 export interface InvoiceProps {
   id: number;
+  orderId: number;
   partyA: string;
   address: string;
   taxCode: string;
@@ -19,11 +20,25 @@ export interface InvoiceProps {
   updatedAt: string;
   invoiceType: "personal" | "business";
   contractCode?: string;
+  /** Yêu cầu "Lấy hóa đơn": now = tự xuất khi thanh toán, later = chờ kế toán xuất; null = luồng xuất tay cũ. */
+  issueMode?: InvoiceIssueMode | null;
+  /** Lý do lần xuất tự động gần nhất thất bại (thông báo của Viettel hoặc của hệ thống). */
+  errorMessage?: string | null;
   order: OrderResponseProps;
+}
+
+export type InvoiceIssueMode = "now" | "later";
+
+/** `GET /api/pos/invoices/pending`: yêu cầu chờ kế toán xuất (cũ nhất trước, tối đa 500 dòng). */
+export interface PendingInvoiceList {
+  total: number;
+  items: InvoiceProps[];
 }
 
 export enum InvoiceStatus {
   NEW = "new",
   PROCESSING = "processing",
-  COMPLETED = "completed"
+  COMPLETED = "completed",
+  /** Xuất tự động thất bại: kế toán sửa thông tin rồi xuất lại. */
+  FAILED = "failed"
 }

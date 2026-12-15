@@ -27,11 +27,12 @@ const UpdateStatusInvoiceDialog = ({
   const onCancel = () => onOpenChange(false);
 
   const getInitialValues = (): UpdateStatusInvoiceDto | undefined => {
-    if (!editingItem) {
+    // "Lỗi" không có trong danh sách chọn: để trống cho người dùng chọn trạng thái mới.
+    if (!editingItem || editingItem.status === InvoiceStatus.FAILED) {
       return undefined;
     }
 
-    return { status: editingItem.status };
+    return { status: editingItem.status as UpdateStatusInvoiceDto["status"] };
   };
 
   const onFinish: FormProps<UpdateStatusInvoiceDto>["onFinish"] = (

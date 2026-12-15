@@ -13,9 +13,10 @@ import {
   formatMoney
 } from "@renderer/lib/utils";
 import { usePermission } from "@renderer/permissions/usePermission";
+import { usePendingInvoices } from "@renderer/hooks/invoices/usePendingInvoices";
 import { InvoiceProps, InvoiceStatus } from "@shared/types";
-import type { PaginationProps, TableProps } from "antd";
-import { Button, Dropdown } from "antd";
+import type { PaginationProps, TableProps, TabsProps } from "antd";
+import { Badge, Button, Dropdown, Tabs } from "antd";
 import { DownloadIcon, Eye, RefreshCcw, SquarePen } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import InvoiceDialog from "./components/InvoiceDialog";
@@ -24,6 +25,10 @@ import UpdateStatusInvoiceDialog from "./components/UpdateStatusInvoiceDialog";
 import dayjs from "dayjs";
 import OrderDetailDialog from "../orderHistory/components/OrderDetailDialog";
 import { exportInvoicesExcel, fetchAllInvoicesForExport } from "./components/exportInvoicesExcel";
+import PendingInvoicesTable from "./components/PendingInvoicesTable";
+import { getIssueModeLabel } from "./invoiceRequest.utils";
+
+type InvoicesTab = "all" | "pending";
 
 const InvoicesPage = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -34,6 +39,7 @@ const InvoicesPage = () => {
   const [dialogViewOrderDetailOpen, setDialogViewOrderDetailOpen] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [activeTab, setActiveTab] = useState<InvoicesTab>("all");
   const { message } = useAntdApp();
 
   const params = useMemo(
@@ -45,9 +51,23 @@ const InvoicesPage = () => {
   );
 
   const { data: invoices, isFetching, refetch } = useInvoices(params);
+  const pendingInvoices = usePendingInvoices();
   const { can } = usePermission();
   const canView = can("invoices", "view");
   const canUpdate = can("invoices", "update");
+
+  const tabItems: TabsProps["items"] = [
+    { key: "all", label: "Tất cả hóa đơn" },
+    {
+      key: "pending",
+      label: (
+        <span className="inline-flex items-center gap-2">
+          Chờ xuất
+          <Badge count={pendingInvoices.data?.total ?? 0} size="small" />
+        </span>
+      )
+    }
+  ];
 
   const handleViewOrderDetail = useCallback((item: InvoiceProps) => {
     if (!item.order?.id) {
@@ -194,6 +214,13 @@ const InvoicesPage = () => {
       render: (value: string) => (value === "personal" ? "Cá nhân" : "Đơn vị")
     },
     {
+      title: "Chế độ xuất",
+      key: "issueMode",
+      dataIndex: "issueMode",
+      sorter: (a, b) => compareText(getIssueModeLabel(a.issueMode), getIssueModeLabel(b.issueMode)),
+      render: (value: InvoiceProps["issueMode"]) => getIssueModeLabel(value)
+    },
+    {
       title: "Mã vé",
       key: "barCode",
       dataIndex: "order",
@@ -312,7 +339,7 @@ const InvoicesPage = () => {
         left={<AppBreadcrumb />}
         right={
           <>
-            {canView && (
+            {canView && activeTab === "all" && (
               <Button
                 variant="solid"
                 color="green"
@@ -324,30 +351,54 @@ const InvoicesPage = () => {
                 Xuất Excel
               </Button>
             )}
-            <RefreshButton loading={isFetching} onRefresh={() => refetch()} />
+            {activeTab === "all" ? (
+              <RefreshButton loading={isFetching} onRefresh={() => refetch()} />
+            ) : (
+              <RefreshButton
+                loading={pendingInvoices.isFetching}
+                onRefresh={() => pendingInvoices.refetch()}
+              />
+            )}
           </>
         }
       />
 
-      <AutoHeightTable
-        rowKey={(record) => record.id}
-        dataSource={invoices?.data || []}
-        columns={columns}
-        bordered
-        size="small"
-        loading={isFetching}
-        pagination={{
-          current,
-          onChange,
-          total: invoices?.total || 0,
-          size: "middle",
-          pageSize,
-          pageSizeOptions: [20, 50, 100],
-          showSizeChanger: true,
-          onShowSizeChange,
-          showTotal: (total) => `Tổng ${formatNumber(total)} bản ghi`
-        }}
+      <Tabs
+        activeKey={activeTab}
+        items={tabItems}
+        onChange={(key) => setActiveTab(key as InvoicesTab)}
+        className="shrink-0"
+        tabBarStyle={{ marginBottom: 0 }}
       />
+
+      {activeTab === "pending" ? (
+        <PendingInvoicesTable
+          canView={canView}
+          canUpdate={canUpdate}
+          onViewOrder={handleViewOrderDetail}
+          onEdit={handleEdit}
+        />
+      ) : (
+        <AutoHeightTable
+          rowKey={(record) => record.id}
+          dataSource={invoices?.data || []}
+          columns={columns}
+          bordered
+          size="small"
+          loading={isFetching}
+          pagination={{
+            current,
+            onChange,
+            total: invoices?.total || 0,
+            size: "middle",
+            pageSize,
+            pageSizeOptions: [20, 50, 100],
+            showSizeChanger: true,
+            onShowSizeChange,
+            showTotal: (total) => `Tổng ${formatNumber(total)} bản ghi`
+          }}
+        />
+      )}
 
       {dialogOpen && (
         <InvoiceDialog
