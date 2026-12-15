@@ -1,5 +1,5 @@
 /**
- * E2E "Cấu hình phụ thu vé" + báo cáo phân chia doanh thu + Lịch sử hoạt động: Electron thật → NestJS local
+ * E2E "Cấu hình phân chia doanh thu" (trước 15/12/2026: "Cấu hình phụ thu vé") + báo cáo phân chia doanh thu + Lịch sử hoạt động: Electron thật → NestJS local
  * (`scripts/dev/run-local.js`) → `CinemaTicketDev`. Chụp màn hình giao diện thật ở 1024×768 và 1920×1080 (sáng/tối).
  *
  * Opt-in, chỉ chạy với backend loopback. Cần `npm run build` trước (Electron chạy bản `out/`).
@@ -121,19 +121,19 @@ const openRevenueSharing = async (page: Page) => {
   expect((await listed).ok()).toBe(true);
 };
 
-/** Menu "Quản lý danh sách": "Cấu hình phụ thu vé" nằm ngay dưới "Danh sách giá vé", mở trang riêng. */
+/** Menu "Quản lý danh sách": "Cấu hình phân chia doanh thu" nằm ngay dưới "Danh sách giá vé", mở trang riêng. */
 const openSurchargeConfigFromMenu = async (page: Page) => {
   await page.getByRole("menuitem", { name: "Quản lý danh sách" }).click();
   const items = page.locator(".ant-menu-submenu-popup .ant-menu-item");
-  await expect(items.filter({ hasText: "Cấu hình phụ thu vé" })).toBeVisible();
+  await expect(items.filter({ hasText: "Cấu hình phân chia doanh thu" })).toBeVisible();
   const labels = (await items.allInnerTexts()).map((text) => text.trim());
   const priceIndex = labels.indexOf("Danh sách giá vé");
   expect(priceIndex).toBeGreaterThanOrEqual(0);
-  expect(labels[priceIndex + 1]).toBe("Cấu hình phụ thu vé");
+  expect(labels[priceIndex + 1]).toBe("Cấu hình phân chia doanh thu");
   const loaded = page.waitForResponse((response) =>
     response.url().includes("/api/pos/revenue-split-config")
   );
-  await items.filter({ hasText: "Cấu hình phụ thu vé" }).click();
+  await items.filter({ hasText: "Cấu hình phân chia doanh thu" }).click();
   expect((await loaded).status()).toBe(200);
   await expect(page).toHaveURL(/#\/ticket-surcharge-config/);
   await expect(page.getByTestId("revenue-split-group")).toBeVisible();
@@ -155,10 +155,10 @@ const openActivityLogFiltered = async (page: Page) => {
   // Danh sách ảo của Select: đi xuống bằng phím đến lựa chọn (như người dùng), không phụ thuộc vị trí.
   const active = page.locator(".ant-select-dropdown:visible .ant-select-item-option-active");
   for (let step = 0; step < 60; step++) {
-    if ((await active.textContent())?.trim() === "Cấu hình phụ thu vé") break;
+    if ((await active.textContent())?.trim() === "Cấu hình phân chia doanh thu") break;
     await page.keyboard.press("ArrowDown");
   }
-  await expect(active).toHaveText("Cấu hình phụ thu vé");
+  await expect(active).toHaveText("Cấu hình phân chia doanh thu");
   await page.keyboard.press("Enter");
   const listed = page.waitForResponse(
     (response) =>
@@ -182,7 +182,7 @@ const pickStartDay = async (page: Page, day: string) => {
   await expect(input).toHaveValue(toDisplayDay(day));
 };
 
-test("cấu hình phụ thu vé: lên lịch, hủy lịch, lịch sử hoạt động (sáng/tối, 1024×768 + 1920×1080)", async () => {
+test("cấu hình phân chia doanh thu: lên lịch, hủy lịch, lịch sử hoạt động (sáng/tối, 1024×768 + 1920×1080)", async () => {
   test.setTimeout(400_000);
   const tomorrow = vnDay(1);
   for (const theme of ["dark", "light"] as const) {
@@ -217,7 +217,9 @@ test("cấu hình phụ thu vé: lên lịch, hủy lịch, lịch sử hoạt �
         // Lượt chỉ xem: kiểm tra hộp xác nhận cả U22 (không lưu, giá bán U22 không đổi).
         await setSwitch(page, "Phụ thu cho vé U22", true);
         await page.getByRole("button", { name: "Lưu cấu hình" }).click();
-        const dialog = page.locator(".ant-modal").filter({ hasText: "Lưu cấu hình phụ thu vé?" });
+        const dialog = page
+          .locator(".ant-modal")
+          .filter({ hasText: "Lưu cấu hình phân chia doanh thu?" });
         await expect(dialog.getByTestId("surcharge-config-changes")).toContainText(
           "Thao tác: Lên lịch áp dụng"
         );
@@ -230,7 +232,9 @@ test("cấu hình phụ thu vé: lên lịch, hủy lịch, lịch sử hoạt �
       }
 
       await page.getByRole("button", { name: "Lưu cấu hình" }).click();
-      const dialog = page.locator(".ant-modal").filter({ hasText: "Lưu cấu hình phụ thu vé?" });
+      const dialog = page
+        .locator(".ant-modal")
+        .filter({ hasText: "Lưu cấu hình phân chia doanh thu?" });
       await expect(dialog.getByTestId("surcharge-config-changes")).toContainText(
         `Ngày bắt đầu áp dụng`
       );
@@ -239,7 +243,7 @@ test("cấu hình phụ thu vé: lên lịch, hủy lịch, lịch sử hoạt �
       );
       await shotAllSizes(session, `04-confirm-${theme}`);
       await dialog.getByRole("button", { name: "Lưu" }).click();
-      await expect(page.getByText("Đã lưu cấu hình phụ thu vé.")).toBeVisible();
+      await expect(page.getByText("Đã lưu cấu hình phân chia doanh thu.")).toBeVisible();
       await expect(page.getByTestId("revenue-split-status")).toHaveText(
         `Chờ áp dụng từ ${toDisplayDay(tomorrow)}`
       );
@@ -250,7 +254,7 @@ test("cấu hình phụ thu vé: lên lịch, hủy lịch, lịch sử hoạt �
       await page.getByRole("button", { name: "Lưu cấu hình" }).click();
       const cancelDialog = page
         .locator(".ant-modal")
-        .filter({ hasText: "Lưu cấu hình phụ thu vé?" });
+        .filter({ hasText: "Lưu cấu hình phân chia doanh thu?" });
       await expect(cancelDialog.getByTestId("surcharge-config-changes")).toContainText(
         "Thao tác: Hủy lịch chờ áp dụng"
       );

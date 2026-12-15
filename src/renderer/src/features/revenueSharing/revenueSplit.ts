@@ -68,7 +68,7 @@ export const validateBaseTicketPrice = (
   return null;
 };
 
-/** Giá trị đang sửa của "Cấu hình phụ thu vé": phân chia doanh thu (+ ngày bắt đầu) và công tắc U22. */
+/** Giá trị đang sửa của "Cấu hình phân chia doanh thu": phân chia doanh thu (+ ngày bắt đầu) và công tắc U22. */
 export interface SurchargeConfigValues {
   enabled: boolean;
   baseTicketPrice: number | null;

@@ -1,4 +1,5 @@
-// Menu "Cấu hình phụ thu vé" (Quản lý danh sách): hai nhóm độc lập trong một cấu hình có phiên bản (RevenueSplitConfig):
+// Menu "Cấu hình phân chia doanh thu" (Quản lý danh sách, route /ticket-surcharge-config, trước 15/12/2026 tên
+// "Cấu hình phụ thu vé"): hai nhóm độc lập trong một cấu hình có phiên bản (RevenueSplitConfig):
 // 1. phân chia doanh thu phụ thu (báo cáo, có ngày bắt đầu áp dụng), 2. phụ thu cho vé U22 (giá bán, áp dụng ngay).
 // Quyền riêng `ticket_surcharge_config` (access: xem, update: lưu).
 import AppBreadcrumb from "@renderer/components/AppBreadcrumb";
@@ -118,7 +119,7 @@ const TicketSurchargeConfigPage = () => {
         u22SurchargeEnabled: values.u22SurchargeEnabled,
         expectedVersionId: config?.current?.id ?? null
       });
-      message.success("Đã lưu cấu hình phụ thu vé.");
+      message.success("Đã lưu cấu hình phân chia doanh thu.");
     } catch (saveError) {
       if (getApiErrorCode(saveError) === REVENUE_SPLIT_CONFIG_CHANGED) {
         message.warning(
@@ -127,11 +128,14 @@ const TicketSurchargeConfigPage = () => {
         refetch();
         return;
       }
-      message.error(getSafeApiErrorMessage(saveError, "Lưu cấu hình phụ thu vé thất bại"));
+      message.error(getSafeApiErrorMessage(saveError, "Lưu cấu hình phân chia doanh thu thất bại"));
     }
   };
 
-  const confirmSave = (values: SurchargeConfigValues, title = "Lưu cấu hình phụ thu vé?") => {
+  const confirmSave = (
+    values: SurchargeConfigValues,
+    title = "Lưu cấu hình phân chia doanh thu?"
+  ) => {
     const pendingChanges = changesOf(values);
     if (!pendingChanges.length) return;
     modal.confirm({
@@ -177,8 +181,11 @@ const TicketSurchargeConfigPage = () => {
           <Alert
             type="error"
             showIcon
-            title="Không tải được cấu hình phụ thu vé"
-            description={getSafeApiErrorMessage(error, "Không tải được cấu hình phụ thu vé")}
+            title="Không tải được cấu hình phân chia doanh thu"
+            description={getSafeApiErrorMessage(
+              error,
+              "Không tải được cấu hình phân chia doanh thu"
+            )}
             action={
               <Button size="small" onClick={() => refetch()}>
                 Thử lại

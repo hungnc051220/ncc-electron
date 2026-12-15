@@ -194,7 +194,7 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
   {
     key: "ticket_surcharge_config",
     module: "Quản lý danh sách",
-    label: "Cấu hình phụ thu vé",
+    label: "Cấu hình phân chia doanh thu",
     route: "/ticket-surcharge-config",
     description:
       "Phân chia doanh thu phụ thu theo giá vé gốc (báo cáo) và phụ thu phim dài cho vé U22 (giá bán)",
