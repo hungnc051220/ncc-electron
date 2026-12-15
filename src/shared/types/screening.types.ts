@@ -105,7 +105,6 @@ export interface FilmInfo {
   numberOfViews: number;
   isHot: number;
   ageAbove: number;
-  proposedPrice: number;
   trailerOnHomePage: boolean;
   orderNo: number;
   sellOnlineBefore: number;
@@ -270,6 +269,54 @@ export interface PlanPricingProps {
   dayPartToTime?: string;
   /** Phiên bản giá FE gửi lại khi lưu suất để backend phát hiện giá đã lỗi thời (409 `PRICING_STALE`). */
   pricingVersion?: string;
+  /**
+   * Cách backend tính giá bảng: `CONFIG` = giá vé cơ bản + phụ thu theo "Cấu hình phụ thu vé"; `LEGACY` = cơ chế cũ
+   * (giá bảng + giá cộng thêm của phim, công tắc phụ thu đang tắt). Backend cũ không trả → `undefined`.
+   */
+  surchargeMode?: TicketSurchargeMode;
+  surchargeConfigVersion?: number | null;
+  /** Mã loại ghế → chi tiết giá 1 vé (chỉ khi `CONFIG`). FE chỉ hiển thị, không tự cộng phụ thu. */
+  priceBreakdown?: Record<string, PlanPriceBreakdown> | null;
+}
+
+export type TicketSurchargeMode = "CONFIG" | "LEGACY";
+
+/** Chi tiết giá 1 vé của một loại ghế do backend tính (ghế đôi: phụ thu ghế = nửa phụ thu cả cặp). */
+export interface PlanPriceBreakdown {
+  seatKind: "NORMAL" | "VIP" | "COUPLE" | null;
+  /** `false`: loại ghế giữ giá riêng (Hạng A–D…), không cộng phụ thu. */
+  surchargeApplicable: boolean;
+  basePrice: number;
+  seatSurcharge: number;
+  versionSurcharge: number;
+  durationSurcharge: number;
+  totalSurcharge: number;
+  finalPrice: number;
+}
+
+/** Các giá trị cấu hình được của `GET/PUT /api/pos/ticket-surcharge/config` (VNĐ/vé; ghế đôi: VNĐ/cặp 2 vé). */
+export interface TicketSurchargeValues {
+  isEnabled: boolean;
+  normalSeatSurcharge: number;
+  vipSeatSurcharge: number;
+  coupleSeatSurcharge: number;
+  normal3DSurcharge: number;
+  holiday3DSurcharge: number;
+  /** Phút. */
+  longFilmMinDuration: number;
+  longFilmSurcharge: number;
+}
+
+export interface TicketSurchargeConfig extends TicketSurchargeValues {
+  version: number;
+  updatedUser: string;
+  /** ISO 8601 UTC */
+  updatedOnUtc: string;
+}
+
+/** Body `PUT /api/pos/ticket-surcharge/config`: đủ giá trị + `version` đã đọc (409 nếu người khác vừa lưu). */
+export interface UpdateTicketSurchargeConfigDto extends TicketSurchargeValues {
+  version: number;
 }
 
 /** Nguồn giá khi lập suất: theo bảng giá, giá nhập tay (sửa ô giá) hoặc Đồng giá (checkbox Đồng giá). */

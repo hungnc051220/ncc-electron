@@ -34,6 +34,7 @@ import {
   getPricingStaleDetails,
   resolvePriceMode
 } from "./planPricing";
+import PlanPriceBreakdown from "./PlanPriceBreakdown";
 import { getU22CheckboxState, getU22PolicyInvalidMessage } from "./u22Screening";
 
 const MIN_SCREENING_BREAK_MINUTES = 5;
@@ -858,6 +859,7 @@ const AddSchedulingDialog = ({
                   title={pricingReason}
                 />
               )}
+              {!isPlanPricingPlaceholder && <PlanPriceBreakdown pricing={planPricing} />}
               {(priceMode === "MANUAL" || isSamePrice) && (
                 <div className="flex flex-wrap items-center gap-2">
                   <Typography.Text type="secondary">
@@ -897,7 +899,7 @@ const AddSchedulingDialog = ({
               type="warning"
               showIcon
               title="Ca chiếu chưa được lưu."
-              description="Giá bạn đã dùng không còn khớp với giá bảng hiện hành (ngày lễ, khung giờ hoặc bảng giá vừa thay đổi). Hãy kiểm tra giá mới rồi bấm Lưu để xác nhận; hệ thống không tự lưu lại bằng giá cũ."
+              description="Giá bạn đã dùng không còn khớp với giá bảng hiện hành (ngày lễ, khung giờ, bảng giá hoặc cấu hình phụ thu vé vừa thay đổi). Hãy kiểm tra giá mới rồi bấm Lưu để xác nhận; hệ thống không tự lưu lại bằng giá cũ."
             />
             {stalePricing.details.current && getPlanPricingReason(stalePricing.details.current) && (
               <Typography.Text>

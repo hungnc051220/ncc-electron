@@ -5,6 +5,7 @@ import RefreshButton from "@renderer/components/RefreshButton";
 import { useAllSeatTypes } from "@renderer/hooks/seatTypes/useAllSeatTypes";
 import { useAllShowTimeSlots } from "@renderer/hooks/showTimeSlots/useAllShowTimeSlots";
 import { useAllTicketPrices } from "@renderer/hooks/ticketPrices/useTicketPrices";
+import { useTicketSurchargeSettings } from "@renderer/hooks/ticketPrices/useTicketSurchargeSettings";
 import { useU22PriceConfig } from "@renderer/hooks/ticketPrices/useU22PriceConfig";
 import { formatMoney } from "@renderer/lib/utils";
 import { usePermission } from "@renderer/permissions/usePermission";
@@ -14,17 +15,19 @@ import { Button, Tabs } from "antd";
 import { PlusIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import DeleteTicketPriceDialog from "./components/DeleteTicketPriceDialog";
+import TicketSurchargeTab from "./components/surcharge/TicketSurchargeTab";
 import TicketPriceDialog, { type TicketPriceDialogDefaults } from "./components/TicketPriceDialog";
 import U22PriceEditDialog from "./components/u22/U22PriceEditDialog";
 import U22PriceTab from "./components/u22/U22PriceTab";
 import { formatPricingDay, getDateTypeLabel, toPricingDay } from "./priceMatrix/priceMatrix";
 import RegularPriceMatrix, { type CreatePriceTarget } from "./priceMatrix/RegularPriceMatrix";
 
-type TicketPricesTab = "prices" | "u22";
+type TicketPricesTab = "prices" | "u22" | "surcharge";
 
 const TAB_ITEMS: TabsProps["items"] = [
   { key: "prices", label: "Giá vé thường" },
-  { key: "u22", label: "Giá vé U22" }
+  { key: "u22", label: "Giá vé U22" },
+  { key: "surcharge", label: "Cấu hình phụ thu vé" }
 ];
 
 /**
@@ -57,6 +60,7 @@ const TicketPricesPage = () => {
   const dayparts = useAllShowTimeSlots();
   const seatTypes = useAllSeatTypes();
   const u22Config = useU22PriceConfig(activeTab === "u22");
+  const surchargeSettings = useTicketSurchargeSettings(activeTab === "surcharge");
   const { can } = usePermission();
   const canCreate = can("ticket_prices", "create");
   const canUpdate = can("ticket_prices", "update");
@@ -131,10 +135,17 @@ const TicketPricesPage = () => {
         left={<AppBreadcrumb />}
         right={
           <>
-            {activeTab === "prices" ? (
+            {activeTab === "prices" && (
               <RefreshButton loading={pricesFetching} onRefresh={refreshPrices} />
-            ) : (
+            )}
+            {activeTab === "u22" && (
               <RefreshButton loading={u22Config.isFetching} onRefresh={() => u22Config.refetch()} />
+            )}
+            {activeTab === "surcharge" && (
+              <RefreshButton
+                loading={surchargeSettings.isFetching}
+                onRefresh={() => surchargeSettings.refetch()}
+              />
             )}
             {activeTab === "prices" && canCreate && (
               <Button type="primary" onClick={handleAdd} icon={<Icon component={PlusIcon} />}>
@@ -157,14 +168,16 @@ const TicketPricesPage = () => {
         items={TAB_ITEMS}
       />
 
-      {activeTab === "u22" ? (
+      {activeTab === "surcharge" && <TicketSurchargeTab canUpdate={canUpdate} />}
+      {activeTab === "u22" && (
         <U22PriceTab
           config={u22Config.data}
           isLoading={u22Config.isLoading}
           error={u22Config.error}
           onRetry={() => u22Config.refetch()}
         />
-      ) : (
+      )}
+      {activeTab === "prices" && (
         <RegularPriceMatrix
           records={ticketPrices.data ?? []}
           dayparts={dayparts.data}

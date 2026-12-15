@@ -41,7 +41,6 @@ export interface FilmDto {
   imageUrl?: string;
   videoUrl?: string;
   statusCode?: string;
-  proposedPrice?: number;
   trailerOnHomePage?: boolean;
   isHot?: boolean;
   showOnHomePage?: boolean;

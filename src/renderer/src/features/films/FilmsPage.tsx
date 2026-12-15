@@ -13,7 +13,7 @@ import FilmDialog from "./components/FilmDialog";
 import Filter from "./components/Filter";
 import type { Dayjs } from "dayjs";
 import { FilmProps } from "@shared/types";
-import { filterEmptyValues, formatMoney, formatNumber } from "@renderer/lib/utils";
+import { filterEmptyValues, formatNumber } from "@renderer/lib/utils";
 import { useFilms } from "@renderer/hooks/films/useFilms";
 import { useGeneralData } from "@renderer/hooks/useGeneralData";
 import { usePermission } from "@renderer/permissions/usePermission";
@@ -41,13 +41,13 @@ export interface ValuesProps {
   countryId?: number;
 }
 
-type ServerSortField = "filmName" | "proposedPrice";
+type ServerSortField = "filmName";
 type ServerSortState = {
   field: ServerSortField;
   order: "ascend" | "descend";
 } | null;
 
-const serverSortFields: ServerSortField[] = ["filmName", "proposedPrice"];
+const serverSortFields: ServerSortField[] = ["filmName"];
 
 const isServerSortField = (columnKey: React.Key | undefined): columnKey is ServerSortField =>
   typeof columnKey === "string" && serverSortFields.includes(columnKey as ServerSortField);
@@ -193,16 +193,6 @@ const FilmsPage = () => {
       key: "countryName",
       dataIndex: "countryName",
       render: (_, record) => record.country?.name,
-      width: 150
-    },
-    {
-      title: "Giá cộng thêm",
-      key: "proposedPrice",
-      dataIndex: "proposedPrice",
-      sorter: true,
-      sortOrder: serverSort?.field === "proposedPrice" ? serverSort.order : null,
-      render: (value: number) => formatMoney(value || 0),
-      align: "right",
       width: 150
     },
     {

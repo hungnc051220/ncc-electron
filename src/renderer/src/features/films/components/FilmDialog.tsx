@@ -7,7 +7,6 @@ import { useUpdateFilm } from "@renderer/hooks/films/useUpdateFilm";
 import { useInfiniteSelectOptions } from "@renderer/hooks/useInfiniteSelectOptions";
 import { useUploadImage } from "@renderer/hooks/useUploadImage";
 import { getApiErrorMessage } from "@renderer/lib/apiError";
-import { formatter } from "@renderer/lib/utils";
 import {
   CountryProps,
   FilmProps,
@@ -84,7 +83,6 @@ export interface FieldValues {
   imageUrl?: string;
   videoUrl?: string;
   statusCode?: string;
-  proposedPrice?: number;
   trailerOnHomePage?: boolean;
   isHot?: boolean;
   showOnHomePage?: boolean;
@@ -197,7 +195,6 @@ const FilmDialog = ({
         filmName: "",
         premieredDay: dayjs(),
         duration: 1,
-        proposedPrice: 0,
         isFree: false,
         isHot: true,
         sellOnline: true,
@@ -232,7 +229,6 @@ const FilmDialog = ({
       showOnHomePage: editingFilm.showOnHomePage,
       isHot: editingFilm.isHot === 1 ? true : false,
       ageAbove: editingFilm.ageAbove,
-      proposedPrice: editingFilm.proposedPrice,
       trailerOnHomePage: editingFilm.trailerOnHomePage,
       orderNo: editingFilm.orderNo || 0,
       sellOnlineBefore: editingFilm.sellOnlineBefore,
@@ -385,6 +381,7 @@ const FilmDialog = ({
                   name="duration"
                   label="Thời lượng (phút)"
                   rules={[{ required: true, message: "Nhập thời lượng phim" }]}
+                  tooltip="Phụ thu phim dài tính tự động theo thời lượng, cấu hình tại Danh sách giá vé → Cấu hình phụ thu vé."
                 >
                   <InputNumber className="w-full" min={1} placeholder="Nhập thời lượng" />
                 </Form.Item>
@@ -528,16 +525,6 @@ const FilmDialog = ({
                         </Form.Item>
                       );
                     }}
-                  </Form.Item>
-                  <Form.Item<FieldValues> name="proposedPrice" label="Giá cộng thêm">
-                    <InputNumber
-                      className="w-full"
-                      min={0}
-                      placeholder="Nhập giá cộng thêm"
-                      formatter={formatter}
-                      parser={(value) => Number(value?.replace(/\$\s?|(,*)/g, "") || 0)}
-                      suffix="đ"
-                    />
                   </Form.Item>
                 </div>
                 <Form.Item<FieldValues> name="showOnHomePage" noStyle valuePropName="checked">

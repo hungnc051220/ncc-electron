@@ -191,6 +191,7 @@ describe("access history registry", () => {
       "PaperVoucherBatch",
       "CancelReason",
       "U22PriceConfig",
+      "TicketSurchargeConfig",
       "DateInYear",
       "PlanScreeningPricing",
       "PlanScreeningPolicy",
@@ -209,6 +210,7 @@ describe("access history registry", () => {
     expect(getModelDefinition("Position")?.label).toBe("Hạng ghế");
     expect(getModelDefinition("User")?.label).toBe("Tài khoản người dùng");
     expect(getModelDefinition("RevenueSplitConfig")).toBeDefined();
+    expect(getModelDefinition("TicketSurchargeConfig")?.label).toBe("Phụ thu giá vé");
   });
 
   it("supports production aliases and keeps unknown fields unmapped", () => {

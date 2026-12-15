@@ -248,7 +248,8 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       }),
       languageCode: field("Ngôn ngữ", "text", 20),
       ageAbove: field("Độ tuổi tối thiểu", "number", 18),
-      proposedPrice: field("Giá vé đề xuất", "money", 19),
+      // Lịch sử: phụ thu phim dài riêng từng phim (đã bỏ, nay cấu hình tại Danh sách giá vé → Cấu hình phụ thu vé).
+      proposedPrice: field("Giá cộng thêm (cũ)", "money", 19),
       sellOnline: field("Bán vé online", "boolean", 6, {
         booleanLabels: { true: "Đang bật", false: "Đang tắt" }
       }),
@@ -441,6 +442,29 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       priceSun: field("Giá Chủ nhật", "money", 7)
     }
   },
+  // Danh sách giá vé → tab "Cấu hình phụ thu vé": BE ghi StaffAuditLog model `TicketSurchargeConfig` (EntityId = 1)
+  // mỗi lần lưu có thay đổi (PUT /api/pos/ticket-surcharge/config), đủ giá trị trước → sau. Khác `RevenueSplitConfig`
+  // (menu Cấu hình phân chia doanh thu).
+  TicketSurchargeConfig: {
+    label: "Phụ thu giá vé",
+    sentenceLabel: "cấu hình phụ thu giá vé",
+    entityNamePaths: [],
+    fixedEntityLabel: "Cấu hình phụ thu vé (Danh sách giá vé)",
+    allowCommonFields: false,
+    summaryVisibleCount: 8,
+    fields: {
+      isEnabled: field("Tự động cộng phụ thu", "boolean", 1, {
+        booleanLabels: { true: "Bật", false: "Tắt" }
+      }),
+      normalSeatSurcharge: field("Phụ thu ghế thường", "money", 2),
+      vipSeatSurcharge: field("Phụ thu ghế VIP", "money", 3),
+      coupleSeatSurcharge: field("Phụ thu ghế đôi (cặp)", "money", 4),
+      normal3DSurcharge: field("Phụ thu 3D ngày thường", "money", 5),
+      holiday3DSurcharge: field("Phụ thu 3D cuối tuần/ngày lễ", "money", 6),
+      longFilmMinDuration: field("Phim dài từ (phút)", "number", 7),
+      longFilmSurcharge: field("Phụ thu phim dài", "money", 8)
+    }
+  },
   // Danh sách ngày: BE ghi StaffAuditLog khi đánh dấu / đổi tên / bỏ đánh dấu ngày lễ, đổi "Giá vé áp dụng" của
   // ngày lễ, bật/tắt "Không áp ưu đãi" (EntityId = ngày, UPDATE) và khi "Khởi tạo năm" (EntityId = năm, CREATE).
   // Ngày lễ hoặc ngày không áp ưu đãi quyết định ưu đãi U22 có được áp hay không.
@@ -509,6 +533,22 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       reason: field("Lý do", "text", 13, { omitWhenEmpty: true }),
       dateValue: field("Ngày chiếu", "date", 14, { visibleIn: DETAIL_CONTEXTS }),
       time: field("Giờ chiếu", "text", 15, { visibleIn: DETAIL_CONTEXTS }),
+      // Cấu hình phụ thu vé (tab Danh sách giá vé): giá bảng = giá vé cơ bản + phụ thu (CONFIG) hoặc cơ chế cũ
+      // Pricing + giá cộng thêm của phim (LEGACY, công tắc tắt).
+      surchargeMode: field("Cách tính phụ thu", "status", 16, {
+        visibleIn: DETAIL_CONTEXTS,
+        omitWhenEmpty: true,
+        valueLabels: {
+          CONFIG: "Theo cấu hình phụ thu vé",
+          LEGACY: "Cơ chế cũ (giá cộng thêm của phim)"
+        }
+      }),
+      filmSurcharge: field("Phụ thu phim dài trong giá", "money", 17, {
+        visibleIn: DETAIL_CONTEXTS,
+        omitWhenEmpty: true
+      }),
+      surchargeConfigVersion: field("Phiên bản cấu hình phụ thu", "number", 90, HIDDEN),
+      priceBreakdown: field("Chi tiết phụ thu", "json", 90, HIDDEN),
       // Trùng/thuần kỹ thuật: đã có Nguồn giá, Khung giờ, giá đã lưu.
       priceMode: field("Chế độ giá", "status", 90, HIDDEN),
       baseDateTypeId: field("Loại ngày gốc", "number", 90, HIDDEN),
@@ -559,14 +599,14 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       deleted: COMMON_FIELDS.deleted
     }
   },
-  // Cấu hình phụ thu vé: BE ghi StaffAuditLog model `RevenueSplitConfig` (EntityId = Id phiên bản) mỗi lần lưu có thay
-  // đổi (PUT /api/pos/revenue-split-config), chỉ các trường đổi, trước → sau, kèm thao tác lịch (lên lịch/đổi/hủy).
+  // Cấu hình phân chia doanh thu (menu `/ticket-surcharge-config`, trước 15/12/2026 tên "Cấu hình phụ thu vé"): BE ghi
+  // StaffAuditLog model `RevenueSplitConfig` (EntityId = Id phiên bản) mỗi lần lưu có thay đổi (PUT /api/pos/revenue-split-config), chỉ các trường đổi, trước → sau, kèm thao tác lịch (lên lịch/đổi/hủy).
   // Bản ghi cũ (thử nghiệm) có thể là CREATE.
   RevenueSplitConfig: {
-    label: "Cấu hình phụ thu vé",
-    sentenceLabel: "cấu hình phụ thu vé",
+    label: "Cấu hình phân chia doanh thu",
+    sentenceLabel: "cấu hình phân chia doanh thu",
     entityNamePaths: [],
-    fixedEntityLabel: "Cấu hình phụ thu vé",
+    fixedEntityLabel: "Cấu hình phân chia doanh thu",
     allowCommonFields: false,
     // Một lần lưu đổi tối đa 5 trường (bật/tắt, giá gốc, ngày bắt đầu, thao tác lịch, U22): hiện đủ trên bảng.
     summaryVisibleCount: 5,
