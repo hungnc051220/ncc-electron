@@ -5,6 +5,7 @@ import {
   getApiErrorDetails,
   getSafeApiErrorMessage
 } from "@renderer/lib/apiError";
+import { priceTableLabel } from "@renderer/features/ticketPrices/components/priceTables/priceTables";
 import { formatNumber } from "@renderer/lib/utils";
 import type { PlanPricingProps, PlanScreeningPriceMode, PricingStaleDetails } from "@shared/types";
 
@@ -98,13 +99,59 @@ export const getPlanPriceBreakdownRows = (
     });
 };
 
+/**
+ * Lỗi bảng giá theo ngày hiệu lực: thông báo của backend đã nêu tên bảng giá, ngày chiếu, loại ghế thiếu hoặc ngày
+ * áp dụng phụ thu lệch, nên giữ nguyên.
+ */
+const PRICE_TABLE_ERROR_CODES = new Set([
+  "PRICING_POLICY_INCOMPATIBLE",
+  "PRICING_VERSION_INCOMPLETE",
+  "PRICING_VERSION_UNAVAILABLE"
+]);
+
 /** Thông báo lỗi khi tra giá cho ca chiếu: ưu tiên mã nghiệp vụ, kèm "chưa thể lưu ca chiếu". */
 export const getPlanPricingErrorMessage = (error: unknown) => {
   const code = getApiErrorCode(error);
+  if (code && PRICE_TABLE_ERROR_CODES.has(code)) {
+    return `${getSafeApiErrorMessage(error, "Bảng giá của ngày chiếu chưa tính được giá.")} Chưa thể lưu ca chiếu.`;
+  }
   const known = code ? PLAN_PRICING_ERROR_MESSAGES[code] : undefined;
   return known
     ? `${known} Chưa thể lưu ca chiếu.`
     : getSafeApiErrorMessage(error, "Lấy giá vé theo kế hoạch thất bại");
+};
+
+const formatDay = (date: string | null | undefined) =>
+  date ? date.split("-").reverse().join("/") : "";
+
+/** Phạm vi áp dụng của bảng giá: bảng giá mới "Áp dụng từ …", bảng giá cũ "Áp dụng đến hết …". */
+export const getPlanPriceTableRange = (table: PlanPricingProps["priceTable"]): string | null => {
+  if (!table) return null;
+  if (table.priceMechanism === "CONFIG" && table.effectiveFrom) {
+    return `Áp dụng từ ${formatDay(table.effectiveFrom)}`;
+  }
+  return table.effectiveTo ? `Áp dụng đến hết ${formatDay(table.effectiveTo)}` : null;
+};
+
+/**
+ * Một dòng giải thích bảng giá backend đã dùng cho ngày chiếu, vd. "Bảng giá mới · Áp dụng từ 01/01/2027 · Ngày chiếu
+ * 02/01/2027 · Giá cơ bản + phụ thu". Không hiện tên phiên bản bảng giá. `null` khi backend chưa trả bảng giá.
+ */
+export const getPlanPriceTableLine = (pricing?: PlanPricingProps | null): string | null => {
+  const table = pricing?.priceTable;
+  if (!table) return null;
+  const range = getPlanPriceTableRange(table);
+  const day = pricing?.dateValue ? ` · Ngày chiếu ${formatDay(pricing.dateValue)}` : "";
+  return `${priceTableLabel(table)}${range ? ` · ${range}` : ""}${day} · ${getPlanPriceMechanismText(pricing)}`;
+};
+
+/** Cách tính giá của dòng bảng giá; bảng giá cũ nêu giá cộng thêm của phim mà backend đã cộng vào mọi giá. */
+const getPlanPriceMechanismText = (pricing: PlanPricingProps): string => {
+  if (pricing.priceTable?.priceMechanism === "CONFIG") return "Giá cơ bản + phụ thu";
+  const addOn = Number(pricing.legacyFilmAddOn ?? 0);
+  if (addOn > 0)
+    return `Giá cũ: giá bảng + giá cộng thêm của phim ${addOn.toLocaleString("vi-VN")}đ`;
+  return "Giá cũ (không phụ thu)";
 };
 
 /** Có được phép lưu theo giá đang hiển thị không (không lưu giá đang tải, giá cũ giữ chỗ, giá lỗi). */

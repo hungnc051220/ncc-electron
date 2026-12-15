@@ -24,8 +24,12 @@ export const SURCHARGE_VALUE_FIELDS: (keyof TicketSurchargeValues)[] = [
   "longFilmMinDuration"
 ];
 
-export const SURCHARGE_FIELD_LABELS: Record<keyof TicketSurchargeValues, string> = {
+/** Trường của form: các giá trị + ngày bắt đầu áp dụng (backend có cột EffectiveFrom, migration 20261215_04). */
+export type SurchargeField = keyof TicketSurchargeValues | "effectiveFrom";
+
+export const SURCHARGE_FIELD_LABELS: Record<SurchargeField, string> = {
   isEnabled: "Tự động cộng phụ thu",
+  effectiveFrom: "Ngày bắt đầu áp dụng",
   normalSeatSurcharge: "Phụ thu ghế thường",
   vipSeatSurcharge: "Phụ thu ghế VIP",
   coupleSeatSurcharge: "Phụ thu ghế đôi (cặp 2 vé)",
@@ -35,13 +39,18 @@ export const SURCHARGE_FIELD_LABELS: Record<keyof TicketSurchargeValues, string>
   longFilmSurcharge: "Phụ thu phim dài"
 };
 
-/** Bản nháp của form: ô số có thể đang trống (`null`) khi người dùng xóa. */
+/**
+ * Bản nháp của form: ô số có thể đang trống (`null`) khi người dùng xóa. `effectiveFrom`: YYYY-MM-DD, `null` khi chưa
+ * chọn, `undefined` khi backend chưa hỗ trợ ngày bắt đầu áp dụng (khi đó form giữ hành vi cũ).
+ */
 export type SurchargeDraft = {
   isEnabled: boolean;
+  effectiveFrom?: string | null;
 } & Record<Exclude<keyof TicketSurchargeValues, "isEnabled">, number | null>;
 
 export const toSurchargeDraft = (config: TicketSurchargeConfig): SurchargeDraft => ({
   isEnabled: config.isEnabled,
+  effectiveFrom: config.effectiveFrom,
   normalSeatSurcharge: config.normalSeatSurcharge,
   vipSeatSurcharge: config.vipSeatSurcharge,
   coupleSeatSurcharge: config.coupleSeatSurcharge,
@@ -55,8 +64,15 @@ export const toSurchargeDraft = (config: TicketSurchargeConfig): SurchargeDraft 
 export const getChangedSurchargeFields = (
   saved: TicketSurchargeConfig,
   draft: SurchargeDraft
-): (keyof TicketSurchargeValues)[] =>
-  SURCHARGE_VALUE_FIELDS.filter((field) => saved[field] !== draft[field]);
+): SurchargeField[] => {
+  const changed: SurchargeField[] = SURCHARGE_VALUE_FIELDS.filter(
+    (field) => saved[field] !== draft[field]
+  );
+  if (draft.effectiveFrom !== undefined && (saved.effectiveFrom ?? null) !== draft.effectiveFrom) {
+    changed.splice(1, 0, "effectiveFrom");
+  }
+  return changed;
+};
 
 const isWholeNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value);
@@ -82,17 +98,23 @@ export const validateSurchargeField = (
   return null;
 };
 
-export const getSurchargeErrors = (draft: SurchargeDraft) =>
-  SURCHARGE_VALUE_FIELDS.filter((field) => field !== "isEnabled").reduce<
-    Partial<Record<keyof TicketSurchargeValues, string>>
-  >((errors, field) => {
+export const getSurchargeErrors = (draft: SurchargeDraft) => {
+  const errors = SURCHARGE_VALUE_FIELDS.filter((field) => field !== "isEnabled").reduce<
+    Partial<Record<SurchargeField, string>>
+  >((result, field) => {
     const message = validateSurchargeField(
       field as Exclude<keyof TicketSurchargeValues, "isEnabled">,
       draft[field] as number | null
     );
-    if (message) errors[field] = message;
-    return errors;
+    if (message) result[field] = message;
+    return result;
   }, {});
+  // Bật phụ thu phải có ngày suất chiếu đầu tiên áp dụng (cùng quy tắc với backend).
+  if (draft.effectiveFrom !== undefined && draft.isEnabled && !draft.effectiveFrom) {
+    errors.effectiveFrom = "Chọn ngày bắt đầu áp dụng";
+  }
+  return errors;
+};
 
 /** Body PUT (chỉ gọi khi đã hợp lệ). */
 export const toSurchargeUpdateDto = (draft: SurchargeDraft, version: number) => ({
@@ -104,6 +126,7 @@ export const toSurchargeUpdateDto = (draft: SurchargeDraft, version: number) => 
   holiday3DSurcharge: Number(draft.holiday3DSurcharge),
   longFilmMinDuration: Number(draft.longFilmMinDuration),
   longFilmSurcharge: Number(draft.longFilmSurcharge),
+  ...(draft.effectiveFrom !== undefined ? { effectiveFrom: draft.effectiveFrom } : {}),
   version
 });
 
@@ -113,8 +136,13 @@ export const formatVnd = (value: number | null | undefined) =>
     ? "—"
     : `${Number(value).toLocaleString("vi-VN")}đ`;
 
-export const formatSurchargeValue = (field: keyof TicketSurchargeValues, value: unknown) => {
+/** "2027-01-01" → "01/01/2027". */
+export const formatSurchargeDate = (value: string | null | undefined) =>
+  value ? value.split("-").reverse().join("/") : "Chưa đặt";
+
+export const formatSurchargeValue = (field: SurchargeField, value: unknown) => {
   if (field === "isEnabled") return value ? "Bật" : "Tắt";
+  if (field === "effectiveFrom") return formatSurchargeDate(value as string | null);
   if (field === "longFilmMinDuration") return `${value ?? "—"} phút`;
   return formatVnd(value as number | null);
 };

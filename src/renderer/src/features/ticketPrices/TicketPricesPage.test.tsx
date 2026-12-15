@@ -1,11 +1,14 @@
 import { queryClient } from "@renderer/lib/queryClient";
 import { usePermissionStore } from "@renderer/store/permission.store";
 import { server } from "@renderer/test/msw/server";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import TicketPricesPage from "./TicketPricesPage";
 import { setupU22Server, U22_TEST_API, U22TestProviders } from "./u22Price.testUtils";
+
+// Giá vé chỉ tải sau khi đã xác định bảng giá (không bao giờ hiện nhầm bảng): chuỗi tải dài hơn 1 giây mặc định.
+configure({ asyncUtilTimeout: 5000 });
 
 const DAYPARTS = [
   { id: 2, dateTypeId: 1, name: "Từ 12h đến trước 17h", fromTime: "12:00:00", toTime: "16:59:00" },
@@ -358,5 +361,73 @@ describe("TicketPricesPage", { timeout: 30000 }, () => {
     expect(screen.queryByRole("button", { name: /Chỉnh sửa giá/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
     await waitFor(() => expect(state.getCount).toBe(2));
+  });
+
+  it("Cấu hình phụ thu vé with unsaved changes: changing tab or Làm mới asks first (stay / discard)", async () => {
+    await setupU22Server();
+    const surcharge = {
+      isEnabled: false,
+      normalSeatSurcharge: 0,
+      vipSeatSurcharge: 5000,
+      coupleSeatSurcharge: 20000,
+      normal3DSurcharge: 15000,
+      holiday3DSurcharge: 25000,
+      longFilmMinDuration: 150,
+      longFilmSurcharge: 10000,
+      version: 1,
+      updatedUser: "migration",
+      updatedOnUtc: "2026-12-14T03:00:00.000Z"
+    };
+    let surchargeGets = 0;
+    server.use(
+      http.get(`${U22_TEST_API}/api/pos/ticket-surcharge/config`, () => {
+        surchargeGets += 1;
+        return HttpResponse.json(surcharge);
+      })
+    );
+    renderPage();
+    fireEvent.click(screen.getByRole("tab", { name: "Cấu hình phụ thu vé" }));
+    // Khôi phục + Lưu cấu hình nằm trên header trang, ngay bên phải nút Làm mới.
+    const actions = await screen.findByTestId("surcharge-actions");
+    const refreshButton = screen.getByRole("button", { name: /Làm mới/ });
+    expect(refreshButton.parentElement).toContainElement(actions);
+    expect(
+      refreshButton.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      within(actions)
+        .getAllByRole("button")
+        .map((button) => button.textContent)
+    ).toEqual(["Khôi phục dữ liệu đã lưu", "Lưu cấu hình"]);
+    fireEvent.click(await screen.findByTestId("surcharge-enabled-switch"));
+    const findLeaveDialog = () => screen.findByRole("dialog", { name: "Thay đổi chưa được lưu" });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Giá vé thường" }));
+    fireEvent.click(
+      within(await findLeaveDialog()).getByRole("button", { name: "Tiếp tục chỉnh sửa" })
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("tab", { name: "Cấu hình phụ thu vé" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    expect(screen.getByTestId("surcharge-enabled-switch")).toHaveAttribute("aria-checked", "true");
+
+    const getsBeforeRefresh = surchargeGets;
+    fireEvent.click(screen.getByRole("button", { name: /Làm mới/ }));
+    fireEvent.click(within(await findLeaveDialog()).getByRole("button", { name: "Không lưu" }));
+    await waitFor(() => expect(surchargeGets).toBe(getsBeforeRefresh + 1));
+    await waitFor(() =>
+      expect(screen.getByTestId("surcharge-enabled-switch")).toHaveAttribute(
+        "aria-checked",
+        "false"
+      )
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Giá vé U22" }));
+    expect(await screen.findByTestId("u22-long-film-note")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: "Thay đổi chưa được lưu" })
+    ).not.toBeInTheDocument();
   });
 });

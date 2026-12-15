@@ -1,5 +1,5 @@
 // Tab "Cấu hình phụ thu vé" của Danh sách giá vé (bảng TicketSurchargeConfig): phụ thu loại ghế, phiên bản phim,
-// phim dài cộng vào giá suất chiếu. Khác menu "Cấu hình phân chia doanh thu" (revenueSplitConfig.api).
+// phim dài cộng vào giá suất chiếu. Nguồn cấu hình phụ thu duy nhất.
 import { api } from "@renderer/api/client";
 import type { TicketSurchargeConfig, UpdateTicketSurchargeConfigDto } from "@shared/types";
 

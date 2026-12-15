@@ -42,6 +42,7 @@ export interface FilmProps {
   numberOfViews: number;
   isHot: number;
   ageAbove: number;
+  proposedPrice: number;
   trailerOnHomePage: boolean;
   orderNo: number;
   sellOnlineBefore: number;

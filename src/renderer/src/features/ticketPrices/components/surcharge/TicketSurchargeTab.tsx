@@ -1,10 +1,14 @@
 // Tab "Cấu hình phụ thu vé" (Danh sách giá vé): một cấu hình duy nhất (TicketSurchargeConfig) gồm phụ thu loại ghế,
 // phiên bản phim (theo nhóm ngày của Lịch áp giá) và phim dài. Backend tự cộng vào giá khi tạo suất chiếu; FE không
 // tính giá. Chỉ lưu khi bấm "Lưu cấu hình" (kèm `version`, 409 nếu người khác vừa lưu). Quyền: ticket_prices.update.
+// Badge "Đang bật/Đang tắt" = giá trị đã lưu trên backend; công tắc và các ô là bản nháp. Rời màn hình (đổi tab, Làm
+// mới, menu/route khác) khi còn thay đổi chưa lưu → hộp thoại "Thay đổi chưa được lưu".
+import { SaveOutlined, UndoOutlined } from "@ant-design/icons";
 import {
   TICKET_SURCHARGE_CONFIG_CHANGED,
   TICKET_SURCHARGE_CONFIG_UNAVAILABLE
 } from "@renderer/api/ticketSurchargeSettings.api";
+import { usePricingVersions } from "@renderer/hooks/ticketPrices/usePricingVersions";
 import {
   useTicketSurchargeSettings,
   useUpdateTicketSurchargeSettings
@@ -16,7 +20,9 @@ import {
   Alert,
   Button,
   Card,
+  DatePicker,
   InputNumber,
+  Modal,
   Skeleton,
   Switch,
   Tag,
@@ -26,9 +32,26 @@ import {
 } from "antd";
 import dayjs from "dayjs";
 import { InfoIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type ReactNode
+} from "react";
+import { createPortal } from "react-dom";
+import { useBlocker } from "react-router";
+import {
+  resolvePriceTables,
+  surchargeDateHint,
+  surchargeDateMismatchError
+} from "../priceTables/priceTables";
 import {
   coupleSurchargePerTicket,
+  formatSurchargeDate,
   formatSurchargeValue,
   formatVnd,
   getChangedSurchargeFields,
@@ -42,17 +65,35 @@ import {
   toSurchargeUpdateDto
 } from "./surchargeSettings";
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 export const ENABLE_SURCHARGE_WARNING =
-  "Đảm bảo bảng giá vé thường đã được cấu hình thành giá vé cơ bản, chưa bao gồm phụ thu, trước khi kích hoạt.";
+  "Phụ thu chỉ cộng cho suất chiếu từ ngày bắt đầu áp dụng, cùng ngày áp dụng bảng giá mới. Đảm bảo bảng giá mới đã nhập đủ giá vé cơ bản (chưa gồm phụ thu) trước khi kích hoạt.";
 
-// Tắt = quay về cơ chế cũ (giá vé thường + giá cộng thêm đã lưu của phim). Sau khi NCC đã chuyển bảng giá vé thường
-// thành giá vé cơ bản, tắt mà không khôi phục bảng giá cũ sẽ làm suất chiếu mới thiếu phụ thu.
+// Tắt không làm hệ thống quay về giá cũ: suất chiếu thuộc bảng giá mới bị chặn xác nhận giá (backend), không tính thiếu
+// phụ thu.
 export const DISABLE_SURCHARGE_WARNING =
-  "Nếu bảng giá vé thường đã được chuyển thành giá vé cơ bản, sau khi tắt, suất chiếu tạo hoặc sửa giá mới chỉ còn giá vé cơ bản + giá cộng thêm cũ của phim, thiếu phụ thu loại ghế, 3D và phim dài. Chỉ tắt khi đã khôi phục bảng giá vé thường về giá đã bao gồm phụ thu.";
+  "Khi tắt, suất chiếu thuộc bảng giá mới sẽ bị chặn xác nhận giá (không dùng giá cơ bản thiếu phụ thu, không tự quay về giá cũ). Suất chiếu đã xác nhận giá không thay đổi.";
+
+/** Thông báo phạm vi áp dụng của ngày bắt đầu áp dụng phụ thu. */
+export const effectiveFromMessage = (date: string) =>
+  `Áp dụng cho các suất chiếu từ ngày ${formatSurchargeDate(date)}. Không ảnh hưởng đến các suất chiếu đã xác nhận giá.`;
+
+export const UNSAVED_CHANGES_WARNING =
+  "Có thay đổi chưa lưu. Nhấn Lưu cấu hình để áp dụng thay đổi.";
+export const LEAVE_CONFIRM_TITLE = "Thay đổi chưa được lưu";
+export const LEAVE_CONFIRM_CONTENT =
+  "Bạn có thay đổi cấu hình phụ thu vé chưa được lưu. Bạn muốn lưu cấu hình trước khi rời khỏi màn hình không?";
+
+/**
+ * Trang cha gọi trước khi rời tab (đổi tab, Làm mới): chạy `proceed` ngay nếu không có thay đổi chưa lưu, ngược lại
+ * hỏi người dùng và chỉ chạy `proceed` khi họ chọn "Không lưu" hoặc "Lưu và tiếp tục" lưu thành công.
+ */
+export type SurchargeLeaveGuard = (proceed: () => void) => void;
 
 type NumberField = Exclude<keyof TicketSurchargeValues, "isEnabled">;
+
+type LeaveRequest = { proceed: () => void; stay?: () => void };
 
 type AmountInputProps = {
   field: NumberField;
@@ -147,15 +188,65 @@ const ChangeList = ({ saved, draft }: { saved: TicketSurchargeConfig; draft: Sur
 
 type TicketSurchargeTabProps = {
   canUpdate: boolean;
+  /** Trang cha đặt guard vào đây để chặn đổi tab / Làm mới khi còn thay đổi chưa lưu. */
+  leaveGuardRef?: MutableRefObject<SurchargeLeaveGuard | null>;
+  /**
+   * Chỗ trên header trang (bên phải nút Làm mới) để đặt "Khôi phục dữ liệu đã lưu" và "Lưu cấu hình". Không truyền
+   * (test riêng tab) → hai nút nằm ngay đầu tab.
+   */
+  actionsContainer?: HTMLElement | null;
 };
 
-const TicketSurchargeTab = ({ canUpdate }: TicketSurchargeTabProps) => {
+const UnsavedChangesModal = ({
+  open,
+  saving,
+  onStay,
+  onDiscard,
+  onSave
+}: {
+  open: boolean;
+  saving: boolean;
+  onStay: () => void;
+  onDiscard: () => void;
+  onSave: () => void;
+}) => (
+  <Modal
+    open={open}
+    title={LEAVE_CONFIRM_TITLE}
+    onCancel={saving ? undefined : onStay}
+    closable={!saving}
+    maskClosable={false}
+    destroyOnHidden
+    footer={[
+      <Button key="stay" onClick={onStay} disabled={saving}>
+        Tiếp tục chỉnh sửa
+      </Button>,
+      <Button key="discard" danger onClick={onDiscard} disabled={saving}>
+        Không lưu
+      </Button>,
+      <Button key="save" type="primary" icon={<SaveOutlined />} loading={saving} onClick={onSave}>
+        Lưu và tiếp tục
+      </Button>
+    ]}
+  >
+    <Text>{LEAVE_CONFIRM_CONTENT}</Text>
+  </Modal>
+);
+
+const TicketSurchargeTab = ({
+  canUpdate,
+  leaveGuardRef,
+  actionsContainer
+}: TicketSurchargeTabProps) => {
   const { token } = theme.useToken();
   const { message, modal } = useAntdApp();
   const { data: config, isLoading, error, refetch } = useTicketSurchargeSettings();
   const updateConfig = useUpdateTicketSurchargeSettings();
   const [draft, setDraft] = useState<SurchargeDraft | null>(null);
   const loadedVersion = useRef<number | null>(null);
+  // Backend có ngày bắt đầu áp dụng (20261215_04): đọc các bảng giá để liên kết ngày phụ thu với bảng giá cơ chế mới.
+  const supportsEffectiveFrom = config?.effectiveFrom !== undefined;
+  const pricingVersions = usePricingVersions(supportsEffectiveFrom);
 
   // Nạp bản nháp khi có cấu hình mới (lần đầu, sau khi lưu, sau khi tải lại vì 409); không ghi đè khi chỉ refetch.
   useEffect(() => {
@@ -168,10 +259,61 @@ const TicketSurchargeTab = ({ canUpdate }: TicketSurchargeTabProps) => {
     () => (config && draft ? getChangedSurchargeFields(config, draft) : []),
     [config, draft]
   );
-  const errors = useMemo(() => (draft ? getSurchargeErrors(draft) : {}), [draft]);
+  const priceTables = useMemo(
+    () => resolvePriceTables(pricingVersions.data?.versions),
+    [pricingVersions.data]
+  );
+  // Ngày bắt đầu áp dụng phụ thu phải trùng ngày áp dụng của bảng giá mới (một mốc chung cho chính sách giá mới).
+  const errors = useMemo(() => {
+    if (!draft) return {};
+    const result = getSurchargeErrors(draft);
+    const mismatch = pricingVersions.data
+      ? surchargeDateMismatchError({
+          isEnabled: draft.isEnabled,
+          effectiveFrom: draft.effectiveFrom ?? null,
+          tables: priceTables
+        })
+      : null;
+    if (mismatch && !result.effectiveFrom) result.effectiveFrom = mismatch;
+    return result;
+  }, [draft, pricingVersions.data, priceTables]);
   const isDirty = changedFields.length > 0;
   const hasErrors = Object.keys(errors).length > 0;
   const isReadOnly = !canUpdate || updateConfig.isPending;
+  const [leaveRequest, setLeaveRequest] = useState<LeaveRequest | null>(null);
+  const [isLeaveSaving, setIsLeaveSaving] = useState(false);
+  const isDirtyRef = useRef(isDirty);
+  useLayoutEffect(() => {
+    isDirtyRef.current = isDirty;
+  }, [isDirty]);
+
+  // Menu khác / điều hướng route khác (cơ chế useBlocker như trang sửa bài viết).
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      isDirty && currentLocation.pathname !== nextLocation.pathname
+  );
+  useEffect(() => {
+    if (blocker.state !== "blocked") return;
+    setLeaveRequest(
+      (previous) => previous ?? { proceed: () => blocker.proceed(), stay: () => blocker.reset() }
+    );
+  }, [blocker]);
+
+  // Đổi tab / Làm mới của trang cha.
+  const guard = useCallback<SurchargeLeaveGuard>((proceed) => {
+    if (!isDirtyRef.current) {
+      proceed();
+      return;
+    }
+    setLeaveRequest({ proceed });
+  }, []);
+  useEffect(() => {
+    if (!leaveGuardRef) return undefined;
+    leaveGuardRef.current = guard;
+    return () => {
+      if (leaveGuardRef.current === guard) leaveGuardRef.current = null;
+    };
+  }, [guard, leaveGuardRef]);
 
   if (error) {
     const unavailable = getApiErrorCode(error) === TICKET_SURCHARGE_CONFIG_UNAVAILABLE;
@@ -198,34 +340,23 @@ const TicketSurchargeTab = ({ canUpdate }: TicketSurchargeTabProps) => {
   const setField = (field: NumberField, value: number | null) =>
     setDraft((previous) => (previous ? { ...previous, [field]: value } : previous));
 
+  // Chỉ đổi bản nháp: không gọi API, không đổi badge trạng thái đã lưu (cảnh báo hiện ngay dưới công tắc).
   const toggleEnabled = (next: boolean) =>
-    modal.confirm({
-      title: next ? "Bật tự động cộng phụ thu?" : "Tắt tự động cộng phụ thu?",
-      width: 520,
-      content: next ? (
-        <Alert type="warning" showIcon title={ENABLE_SURCHARGE_WARNING} />
-      ) : (
-        <div className="flex flex-col gap-2">
-          <Text>
-            Suất chiếu tạo hoặc sửa giá sau khi lưu sẽ tính theo cơ chế cũ (giá vé thường + giá cộng
-            thêm đã lưu của phim), không cộng các phụ thu ở đây. Suất chiếu đã tạo giữ nguyên giá.
-          </Text>
-          <Alert type="warning" showIcon title={DISABLE_SURCHARGE_WARNING} />
-        </div>
-      ),
-      okText: next ? "Bật" : "Tắt",
-      cancelText: "Hủy",
-      onOk: () => setDraft((previous) => (previous ? { ...previous, isEnabled: next } : previous))
-    });
+    setDraft((previous) => (previous ? { ...previous, isEnabled: next } : previous));
+
+  const setEffectiveFrom = (next: string | null) =>
+    setDraft((previous) => (previous ? { ...previous, effectiveFrom: next } : previous));
 
   const reset = () => setDraft(toSurchargeDraft(config));
 
-  const save = async () => {
+  /** true chỉ khi backend lưu thành công; lỗi giữ nguyên bản nháp (409: tải lại bản mới như trước). */
+  const save = async (): Promise<boolean> => {
     try {
       await updateConfig.mutateAsync(toSurchargeUpdateDto(draft, config.version));
       message.success(
         "Đã lưu cấu hình phụ thu vé. Áp dụng cho suất chiếu tạo hoặc sửa giá từ bây giờ."
       );
+      return true;
     } catch (saveError) {
       if (getApiErrorCode(saveError) === TICKET_SURCHARGE_CONFIG_CHANGED) {
         message.warning(
@@ -233,10 +364,48 @@ const TicketSurchargeTab = ({ canUpdate }: TicketSurchargeTabProps) => {
         );
         loadedVersion.current = null;
         refetch();
-        return;
+        return false;
       }
       message.error(getSafeApiErrorMessage(saveError, "Lưu cấu hình phụ thu vé thất bại"));
+      return false;
     }
+  };
+
+  const stayOnPage = () => {
+    leaveRequest?.stay?.();
+    setLeaveRequest(null);
+  };
+
+  const discardAndLeave = () => {
+    const request = leaveRequest;
+    setDraft(toSurchargeDraft(config));
+    isDirtyRef.current = false;
+    setLeaveRequest(null);
+    request?.proceed();
+  };
+
+  const saveAndLeave = async () => {
+    const request = leaveRequest;
+    if (!request) return;
+    if (!canUpdate || hasErrors) {
+      message.error(
+        hasErrors
+          ? "Sửa các ô đang báo lỗi trước khi lưu."
+          : "Bạn không có quyền lưu cấu hình phụ thu vé."
+      );
+      stayOnPage();
+      return;
+    }
+    setIsLeaveSaving(true);
+    const saved = await save();
+    setIsLeaveSaving(false);
+    if (!saved) {
+      stayOnPage();
+      return;
+    }
+    isDirtyRef.current = false;
+    setLeaveRequest(null);
+    request.proceed();
   };
 
   const confirmSave = () =>
@@ -246,6 +415,13 @@ const TicketSurchargeTab = ({ canUpdate }: TicketSurchargeTabProps) => {
       content: (
         <div className="flex flex-col gap-2">
           <ChangeList saved={config} draft={draft} />
+          {draft.isEnabled !== config.isEnabled && (
+            <Alert
+              type="warning"
+              title={draft.isEnabled ? ENABLE_SURCHARGE_WARNING : DISABLE_SURCHARGE_WARNING}
+              data-testid="surcharge-save-switch-warning"
+            />
+          )}
           <Text type="secondary">
             Chỉ áp dụng cho suất chiếu tạo hoặc sửa giá sau khi lưu. Suất chiếu và đơn hàng đã có
             giữ nguyên giá.
@@ -257,20 +433,50 @@ const TicketSurchargeTab = ({ canUpdate }: TicketSurchargeTabProps) => {
       onOk: save
     });
 
+  const actions = (
+    <div className="flex items-center gap-2" data-testid="surcharge-actions">
+      <Button icon={<UndoOutlined />} onClick={reset} disabled={!isDirty || updateConfig.isPending}>
+        Khôi phục dữ liệu đã lưu
+      </Button>
+      <Tooltip title={hasErrors ? "Sửa các ô đang báo lỗi trước khi lưu" : undefined}>
+        <Button
+          type="primary"
+          icon={<SaveOutlined />}
+          onClick={confirmSave}
+          disabled={!canUpdate || !isDirty || hasErrors}
+          loading={updateConfig.isPending}
+          data-testid="surcharge-save"
+        >
+          Lưu cấu hình
+        </Button>
+      </Tooltip>
+    </div>
+  );
+
   const couplePerTicket = coupleSurchargePerTicket(draft.coupleSeatSurcharge);
   const isTurningOn = draft.isEnabled && !config.isEnabled;
   const isTurningOff = !draft.isEnabled && config.isEnabled;
+  const versionHint = pricingVersions.data
+    ? surchargeDateHint({
+        isEnabled: draft.isEnabled,
+        effectiveFrom: draft.effectiveFrom ?? null,
+        tables: priceTables
+      })
+    : null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="ticket-surcharge-tab">
+      {actionsContainer ? (
+        createPortal(actions, actionsContainer)
+      ) : (
+        <div className="flex justify-end">{actions}</div>
+      )}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto pb-2">
-        <Card size="small">
+        <Card size="small" data-testid="surcharge-main-card">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col gap-0.5">
-              <div className="flex items-center gap-2">
-                <Title level={5} className="m-0!">
-                  Cấu hình phụ thu vé
-                </Title>
+              <div className="flex flex-wrap items-center gap-2">
+                <Text strong>Tự động cộng phụ thu khi tạo suất chiếu</Text>
                 <Tag
                   color={config.isEnabled ? "green" : "default"}
                   data-testid="surcharge-saved-state"
@@ -279,7 +485,6 @@ const TicketSurchargeTab = ({ canUpdate }: TicketSurchargeTabProps) => {
                 </Tag>
                 {isDirty && <Tag color="orange">Chưa lưu</Tag>}
               </div>
-              <Text type="secondary">Tự động cộng phụ thu khi tạo suất chiếu.</Text>
               <Text type="secondary" className="text-xs">
                 Giá vé cuối cùng = Giá vé cơ bản (Giá vé thường) + Phụ thu loại ghế + Phụ thu phiên
                 bản phim + Phụ thu phim dài
@@ -296,6 +501,70 @@ const TicketSurchargeTab = ({ canUpdate }: TicketSurchargeTabProps) => {
               />
             </div>
           </div>
+          {draft.effectiveFrom !== undefined && (
+            <div
+              className="mt-3 flex flex-wrap items-center gap-3"
+              data-testid="surcharge-effective-from-row"
+            >
+              <Text strong>Ngày bắt đầu áp dụng</Text>
+              <DatePicker
+                format="DD/MM/YYYY"
+                placeholder="Chọn ngày chiếu"
+                value={draft.effectiveFrom ? dayjs(draft.effectiveFrom) : null}
+                status={errors.effectiveFrom ? "error" : undefined}
+                disabled={isReadOnly}
+                allowClear={!draft.isEnabled}
+                aria-label="Ngày bắt đầu áp dụng"
+                data-testid="surcharge-effective-from"
+                onChange={(day) => setEffectiveFrom(day ? day.format("YYYY-MM-DD") : null)}
+              />
+              <Text type="secondary" className="text-xs">
+                Ngày suất chiếu, không phải ngày tạo suất hay ngày bán vé.
+              </Text>
+              {errors.effectiveFrom && (
+                <Text type="danger" className="text-xs" data-testid="surcharge-effectiveFrom-error">
+                  {errors.effectiveFrom}
+                </Text>
+              )}
+            </div>
+          )}
+          {draft.effectiveFrom && (
+            <Alert
+              className="mt-3"
+              type="info"
+              showIcon
+              data-testid="surcharge-effective-message"
+              title={effectiveFromMessage(draft.effectiveFrom)}
+            />
+          )}
+          {versionHint && (
+            <Alert
+              className="mt-3"
+              type={versionHint.type}
+              showIcon
+              data-testid="surcharge-version-hint"
+              title={versionHint.message}
+              action={
+                versionHint.suggest && !isReadOnly ? (
+                  <Button
+                    size="small"
+                    onClick={() => setEffectiveFrom(versionHint.suggest ?? null)}
+                  >
+                    Dùng ngày {formatSurchargeDate(versionHint.suggest)}
+                  </Button>
+                ) : undefined
+              }
+            />
+          )}
+          {isDirty && (
+            <Alert
+              className="mt-3"
+              type="warning"
+              showIcon
+              title={UNSAVED_CHANGES_WARNING}
+              data-testid="surcharge-unsaved-warning"
+            />
+          )}
           {isTurningOn && (
             <Alert
               className="mt-3"
@@ -319,7 +588,7 @@ const TicketSurchargeTab = ({ canUpdate }: TicketSurchargeTabProps) => {
               className="mt-3"
               type="info"
               showIcon
-              title="Đang tắt: suất chiếu mới tính giá theo cơ chế cũ (giá vé thường + giá cộng thêm đã lưu của phim). Các mức phụ thu dưới đây chỉ áp dụng khi bật."
+              title="Đang tắt: suất chiếu mới tính giá theo Giá vé thường, không cộng phụ thu. Các mức phụ thu dưới đây chỉ áp dụng khi bật."
             />
           )}
         </Card>
@@ -364,9 +633,6 @@ const TicketSurchargeTab = ({ canUpdate }: TicketSurchargeTabProps) => {
                   onChange={setField}
                 />
               </Row>
-              <Text type="secondary" className="text-xs">
-                Ghế Hạng A, B, C, D giữ giá riêng trong bảng giá, không cộng phụ thu.
-              </Text>
             </div>
           </Card>
 
@@ -470,32 +736,25 @@ const TicketSurchargeTab = ({ canUpdate }: TicketSurchargeTabProps) => {
         </div>
       </div>
 
-      <div
-        className="flex flex-wrap items-center justify-between gap-3 border-t pt-3 pb-3"
-        style={{ borderColor: token.colorBorderSecondary }}
-      >
-        <Text type="secondary" data-testid="surcharge-last-update">
+      <div className="flex flex-wrap items-center justify-end gap-3 pb-3">
+        {!canUpdate && (
+          <Text type="secondary" className="mr-auto">
+            Bạn chỉ có quyền xem cấu hình này.
+          </Text>
+        )}
+        <Text type="secondary" className="text-right" data-testid="surcharge-last-update">
           Cập nhật lần cuối: {config.updatedUser} ·{" "}
           {dayjs(config.updatedOnUtc).format("DD/MM/YYYY HH:mm")}
         </Text>
-        <div className="flex items-center gap-2">
-          {!canUpdate && <Text type="secondary">Bạn chỉ có quyền xem cấu hình này.</Text>}
-          <Button onClick={reset} disabled={!isDirty || updateConfig.isPending}>
-            Khôi phục dữ liệu đã lưu
-          </Button>
-          <Tooltip title={hasErrors ? "Sửa các ô đang báo lỗi trước khi lưu" : undefined}>
-            <Button
-              type="primary"
-              onClick={confirmSave}
-              disabled={!canUpdate || !isDirty || hasErrors}
-              loading={updateConfig.isPending}
-              data-testid="surcharge-save"
-            >
-              Lưu cấu hình
-            </Button>
-          </Tooltip>
-        </div>
       </div>
+
+      <UnsavedChangesModal
+        open={leaveRequest !== null}
+        saving={isLeaveSaving}
+        onStay={stayOnPage}
+        onDiscard={discardAndLeave}
+        onSave={saveAndLeave}
+      />
     </div>
   );
 };

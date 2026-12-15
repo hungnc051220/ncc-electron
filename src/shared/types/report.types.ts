@@ -126,7 +126,25 @@ export interface PaperVoucherReportAmounts {
   paperVoucherApplied?: number;
 }
 
-export interface RevenuesByFilmProps extends PaperVoucherReportAmounts {
+/**
+ * Cột "Phụ thu" của báo cáo `revenue-by-film` (suất chiếu, phim, 3 dòng tổng): phụ thu phân bổ NCC, do backend
+ * tính từ snapshot lúc định giá suất chiếu. Là một phần của doanh thu, không cộng thêm. Backend cũ không trả:
+ * coi như chưa xác định được phụ thu của mọi vé (không phải 0).
+ */
+export interface SurchargeReportAmounts {
+  /** Phụ thu ban đầu (trong giá niêm yết) của các vé cơ chế mới đã phân bổ. */
+  grossSurcharge?: number;
+  /** Phụ thu phân bổ NCC: sau Discount (Thiết lập giảm giá, hai bên cùng chịu); Promotion (CRM, voucher khuyến mại, đổi điểm: NCC chịu) không làm giảm. */
+  allocatedSurcharge?: number;
+  /** Số vé thuộc cơ chế cũ (suất định giá khi chưa tách phụ thu): không tách phụ thu. */
+  surchargeLegacyQuantity?: number;
+  /** Số vé chưa xác định được phụ thu phân bổ (gồm `surchargePendingDiscountQuantity`). */
+  surchargeUnknownQuantity?: number;
+  /** Phần của số trên: khoản giảm chưa có quy tắc phân bổ. */
+  surchargePendingDiscountQuantity?: number;
+}
+
+export interface RevenuesByFilmProps extends PaperVoucherReportAmounts, SurchargeReportAmounts {
   filmId: number;
   filmName: string;
   filmOrderNo: number;
@@ -140,7 +158,7 @@ export interface RevenuesByFilmProps extends PaperVoucherReportAmounts {
   saleVnPayQr: number;
 }
 
-export interface PlanScreen extends PaperVoucherReportAmounts {
+export interface PlanScreen extends PaperVoucherReportAmounts, SurchargeReportAmounts {
   planScreenId: number;
   projectDate: string;
   projectTime: string;
@@ -167,7 +185,7 @@ export interface PriceProps {
   totalQuantity: number;
 }
 
-export interface TotalRevenueProps extends PaperVoucherReportAmounts {
+export interface TotalRevenueProps extends PaperVoucherReportAmounts, SurchargeReportAmounts {
   totalInvitationQuantity: number;
   totalContractQuantity: number;
   totalQuantity: number;
@@ -183,7 +201,7 @@ export interface TotalRevenueProps extends PaperVoucherReportAmounts {
   discountTotal?: number;
 }
 
-export interface TotalRevenueOnlineProps extends PaperVoucherReportAmounts {
+export interface TotalRevenueOnlineProps extends PaperVoucherReportAmounts, SurchargeReportAmounts {
   isOnline: boolean;
   totalInvitationQuantity: number;
   totalContractQuantity: number;
@@ -559,4 +577,46 @@ export interface DiscountOfflineOrderProps {
   discountAmount: number;
   priceInclTax: number;
   orderTotal: number;
+}
+
+/**
+ * Báo cáo `revenue-by-film` dành cho chủ phim (xuất Excel khi lọc theo hãng phim): backend chiếu từ cùng dữ liệu,
+ * không có trường phụ thu hay số tiền nội bộ NCC. Vé cơ chế cũ: số liệu như trước; vé cơ chế phụ thu mới: doanh thu
+ * căn cứ chia (không gồm phụ thu NCC giữ lại).
+ */
+export interface FilmOwnerRevenueAmounts {
+  totalInvitationQuantity: number;
+  totalContractQuantity: number;
+  totalQuantity: number;
+  /** Cột "Tổng doanh thu" của báo cáo chủ phim. */
+  totalRevenue: number;
+}
+
+export interface FilmOwnerPlanScreen extends FilmOwnerRevenueAmounts {
+  planScreenId: number;
+  projectDate: string;
+  projectTime: string;
+  roomName: string;
+  isOnline: boolean;
+  /** Số vé theo giá không gồm phụ thu (cột "Loại giá vé"). */
+  prices: PriceProps[];
+}
+
+export interface FilmOwnerFilm extends FilmOwnerRevenueAmounts {
+  filmId: number;
+  filmName: string;
+  filmOrderNo: number;
+  planScreens: FilmOwnerPlanScreen[];
+}
+
+export interface FilmOwnerTotal extends FilmOwnerRevenueAmounts {
+  totalPlanCount: number;
+}
+
+export interface FilmOwnerRevenueReportProps {
+  revenuesByFilm: FilmOwnerFilm[];
+  priceHeaders: number[];
+  totalRevenue: FilmOwnerTotal;
+  totalRevenueOnline: FilmOwnerTotal;
+  totalRevenueOffline: FilmOwnerTotal;
 }

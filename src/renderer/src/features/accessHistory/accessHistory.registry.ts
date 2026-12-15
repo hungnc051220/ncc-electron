@@ -241,8 +241,8 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       }),
       languageCode: field("Ngôn ngữ", "text", 20),
       ageAbove: field("Độ tuổi tối thiểu", "number", 18),
-      // Lịch sử: phụ thu phim dài riêng từng phim (đã bỏ, nay cấu hình tại Danh sách giá vé → Cấu hình phụ thu vé).
-      proposedPrice: field("Giá cộng thêm (cũ)", "money", 19),
+      // Cộng vào giá vé của suất chiếu áp dụng bảng giá cũ (LEGACY); suất CONFIG không dùng.
+      proposedPrice: field("Giá cộng thêm", "money", 19),
       sellOnline: field("Bán vé online", "boolean", 6, {
         booleanLabels: { true: "Đang bật", false: "Đang tắt" }
       }),
@@ -436,8 +436,8 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
     }
   },
   // Danh sách giá vé → tab "Cấu hình phụ thu vé": BE ghi StaffAuditLog model `TicketSurchargeConfig` (EntityId = 1)
-  // mỗi lần lưu có thay đổi (PUT /api/pos/ticket-surcharge/config), đủ giá trị trước → sau. Khác `RevenueSplitConfig`
-  // (menu Cấu hình phân chia doanh thu).
+  // mỗi lần lưu có thay đổi (PUT /api/pos/ticket-surcharge/config), đủ giá trị trước → sau. Nguồn cấu hình phụ thu duy
+  // nhất.
   TicketSurchargeConfig: {
     label: "Phụ thu giá vé",
     sentenceLabel: "cấu hình phụ thu giá vé",

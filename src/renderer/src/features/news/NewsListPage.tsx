@@ -139,7 +139,7 @@ const NewsListPage = () => {
     modal.confirm({
       title: publishing ? `Công khai “${record.title}”?` : `Ẩn “${record.title}”?`,
       content: publishing
-        ? "Bài viết hiện trên website/app khi đã Công khai và trong khoảng ngày hiển thị (giờ Việt Nam)."
+        ? "Bài viết hiện trên website/app khi đã Công khai và trong khoảng ngày hiển thị."
         : record.hideEffective
           ? "Bài viết sẽ không còn hiện trong danh sách của website/app. Đường dẫn trực tiếp đến bài viết vẫn mở được."
           : HIDE_NOT_EFFECTIVE_WARNING,

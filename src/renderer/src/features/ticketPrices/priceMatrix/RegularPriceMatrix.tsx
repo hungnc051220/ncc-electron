@@ -1,23 +1,18 @@
 import { cn } from "@renderer/lib/utils";
 import type { DayPartProps, SeatTypeProps, TicketPriceProps } from "@shared/types";
 import type { DatePickerProps } from "antd";
-import { Alert, Button, DatePicker, Segmented, Select, Tag, Tooltip } from "antd";
+import { Alert, Button, DatePicker, Segmented, Tag, Tooltip } from "antd";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
 import { CircleHelp } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import type { PriceCellActions, PriceCellTarget } from "./PriceCell";
 import PriceMatrixTable from "./PriceMatrixTable";
 import {
   buildDefaultPriceLookup,
   buildPriceMatrix,
-  collectDayparts,
-  collectSeatColumns,
-  compareDateTypeIds,
   formatPricingDay,
-  getDateTypeLabel,
   listPricingDays,
-  listVersionCodes,
   pickDefaultPricingDay,
   PRICING_TIME_ZONE,
   type PriceViewMode
@@ -46,6 +41,8 @@ interface RegularPriceMatrixProps {
   onEdit: (record: TicketPriceProps) => void;
   onDelete: (record: TicketPriceProps) => void;
   onCreate: (target: CreatePriceTarget) => void;
+  /** Nội dung thêm ở cuối hàng "Giá mặc định / Giá theo ngày cụ thể" (vd. nút Hiển thị giá cũ). */
+  toolbarExtra?: ReactNode;
 }
 
 const VIEW_OPTIONS = [
@@ -82,13 +79,11 @@ const RegularPriceMatrix = ({
   canDelete,
   onEdit,
   onDelete,
-  onCreate
+  onCreate,
+  toolbarExtra
 }: RegularPriceMatrixProps) => {
   const [mode, setMode] = useState<PriceViewMode>("default");
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const [versionCodes, setVersionCodes] = useState<string[]>([]);
-  const [dateTypeIds, setDateTypeIds] = useState<number[]>([]);
-  const [positionIds, setPositionIds] = useState<number[]>([]);
   const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(() => new Set());
 
   const pricingDays = useMemo(() => listPricingDays(records), [records]);
@@ -97,30 +92,6 @@ const RegularPriceMatrix = ({
     mode === "date" ? (selectedDay ?? pickDefaultPricingDay(pricingDays, today())) : null;
   const dayLabel = pricingDay ? formatPricingDay(pricingDay) : undefined;
 
-  const versionOptions = useMemo(
-    () =>
-      listVersionCodes(records).map((code) => ({
-        value: code,
-        label: code.trim() || "(Không có mã)"
-      })),
-    [records]
-  );
-  const dateTypeOptions = useMemo(
-    () =>
-      [...new Set(collectDayparts(records, dayparts).map((item) => item.dateTypeId))]
-        .sort(compareDateTypeIds)
-        .map((id) => ({ value: id, label: getDateTypeLabel(id) })),
-    [records, dayparts]
-  );
-  const seatOptions = useMemo(
-    () =>
-      collectSeatColumns(records, seatTypes).map((seat) => ({
-        value: seat.positionId,
-        label: seat.name
-      })),
-    [records, seatTypes]
-  );
-
   const matrix = useMemo(
     () =>
       buildPriceMatrix({
@@ -128,10 +99,9 @@ const RegularPriceMatrix = ({
         dayparts,
         seatTypes,
         mode,
-        pricingDay,
-        filters: { versionCodes, dateTypeIds, positionIds }
+        pricingDay
       }),
-    [records, dayparts, seatTypes, mode, pricingDay, versionCodes, dateTypeIds, positionIds]
+    [records, dayparts, seatTypes, mode, pricingDay]
   );
   const defaultLookup = useMemo(
     () => (mode === "date" ? buildDefaultPriceLookup(records) : undefined),
@@ -184,7 +154,7 @@ const RegularPriceMatrix = ({
       ? "Chưa có giá theo ngày cụ thể. Chọn một ngày để xem hoặc thêm giá riêng."
       : records.length === 0
         ? "Chưa có cấu hình giá vé"
-        : "Không có dữ liệu phù hợp bộ lọc";
+        : "Không có dữ liệu";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
@@ -206,66 +176,17 @@ const RegularPriceMatrix = ({
           />
         </Tooltip>
         {mode === "date" && (
-          <>
-            <DatePicker
-              value={pricingDay ? dayjs(pricingDay) : null}
-              onChange={(value) => setSelectedDay(value ? value.format("YYYY-MM-DD") : null)}
-              format="DD/MM/YYYY"
-              placeholder="Chọn ngày áp dụng"
-              allowClear={false}
-              cellRender={cellRender}
-              aria-label="Ngày áp dụng"
-            />
-            <Select
-              className="w-56"
-              placeholder="Ngày đã có giá riêng"
-              value={pricingDay && pricingDaySet.has(pricingDay) ? pricingDay : undefined}
-              onChange={(value: string) => setSelectedDay(value)}
-              options={pricingDays.map(({ day, count }) => ({
-                value: day,
-                label: `${formatPricingDay(day)} · ${count} giá`
-              }))}
-              notFoundContent="Chưa có ngày nào có giá riêng"
-              aria-label="Ngày đã có giá riêng"
-            />
-          </>
+          <DatePicker
+            value={pricingDay ? dayjs(pricingDay) : null}
+            onChange={(value) => setSelectedDay(value ? value.format("YYYY-MM-DD") : null)}
+            format="DD/MM/YYYY"
+            placeholder="Chọn ngày áp dụng"
+            allowClear={false}
+            cellRender={cellRender}
+            aria-label="Ngày áp dụng"
+          />
         )}
-        <div className="mx-1 hidden h-5 w-px bg-app-border lg:block" />
-        <Select
-          mode="multiple"
-          allowClear
-          maxTagCount="responsive"
-          className="w-44"
-          placeholder="Tất cả phiên bản"
-          value={versionCodes}
-          onChange={setVersionCodes}
-          options={versionOptions}
-          aria-label="Lọc phiên bản phim"
-        />
-        <Select
-          mode="multiple"
-          allowClear
-          maxTagCount="responsive"
-          className="w-48"
-          placeholder="Tất cả loại ngày"
-          value={dateTypeIds}
-          onChange={setDateTypeIds}
-          options={dateTypeOptions}
-          showSearch={{ optionFilterProp: "label" }}
-          aria-label="Lọc loại ngày"
-        />
-        <Select
-          mode="multiple"
-          allowClear
-          maxTagCount="responsive"
-          className="w-52"
-          placeholder="Tất cả loại ghế"
-          value={positionIds}
-          onChange={setPositionIds}
-          options={seatOptions}
-          showSearch={{ optionFilterProp: "label" }}
-          aria-label="Lọc loại ghế"
-        />
+        {toolbarExtra && <div className="ml-auto flex items-center gap-2">{toolbarExtra}</div>}
       </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">

@@ -4,18 +4,29 @@ import PageHeader from "@renderer/components/PageHeader";
 import RefreshButton from "@renderer/components/RefreshButton";
 import { useAllSeatTypes } from "@renderer/hooks/seatTypes/useAllSeatTypes";
 import { useAllShowTimeSlots } from "@renderer/hooks/showTimeSlots/useAllShowTimeSlots";
+import { usePricingVersions } from "@renderer/hooks/ticketPrices/usePricingVersions";
 import { useAllTicketPrices } from "@renderer/hooks/ticketPrices/useTicketPrices";
 import { useTicketSurchargeSettings } from "@renderer/hooks/ticketPrices/useTicketSurchargeSettings";
 import { useU22PriceConfig } from "@renderer/hooks/ticketPrices/useU22PriceConfig";
+import { getApiErrorMessage } from "@renderer/lib/apiError";
 import { formatMoney } from "@renderer/lib/utils";
 import { usePermission } from "@renderer/permissions/usePermission";
-import { TicketPriceProps } from "@shared/types";
+import type { PricingVersionProps, TicketPriceProps } from "@shared/types";
 import type { TabsProps } from "antd";
-import { Button, Tabs } from "antd";
+import { Alert, Button, Empty, Tabs } from "antd";
 import { PlusIcon } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import DeleteTicketPriceDialog from "./components/DeleteTicketPriceDialog";
-import TicketSurchargeTab from "./components/surcharge/TicketSurchargeTab";
+import PriceTableSwitch from "./components/priceTables/PriceTableSwitch";
+import {
+  type PriceTableView,
+  legacyRangeText,
+  priceTableNotices,
+  resolvePriceTables
+} from "./components/priceTables/priceTables";
+import TicketSurchargeTab, {
+  type SurchargeLeaveGuard
+} from "./components/surcharge/TicketSurchargeTab";
 import TicketPriceDialog, { type TicketPriceDialogDefaults } from "./components/TicketPriceDialog";
 import U22PriceEditDialog from "./components/u22/U22PriceEditDialog";
 import U22PriceTab from "./components/u22/U22PriceTab";
@@ -55,10 +66,75 @@ const TicketPricesPage = () => {
   const [createDefaults, setCreateDefaults] = useState<TicketPriceDialogDefaults | null>(null);
   const [activeTab, setActiveTab] = useState<TicketPricesTab>("prices");
   const [u22DialogOpen, setU22DialogOpen] = useState(false);
+  // Tab Cấu hình phụ thu vé đặt guard: đổi tab / Làm mới khi còn thay đổi chưa lưu thì hỏi trước.
+  const surchargeLeaveGuard = useRef<SurchargeLeaveGuard | null>(null);
+  // Hai nút Khôi phục / Lưu cấu hình của tab phụ thu được đặt (portal) ngay bên phải nút Làm mới.
+  const [surchargeActionsEl, setSurchargeActionsEl] = useState<HTMLSpanElement | null>(null);
+  const runAfterSurchargeGuard = useCallback(
+    (action: () => void) => {
+      const guard = activeTab === "surcharge" ? surchargeLeaveGuard.current : null;
+      if (guard) guard(action);
+      else action();
+    },
+    [activeTab]
+  );
 
-  const ticketPrices = useAllTicketPrices();
+  // Bảng giá đang xem: mặc định luôn là bảng giá mới (giá cơ bản + phụ thu); "Hiển thị giá cũ" chỉ đổi bảng xem / sửa
+  // trên giao diện, không đổi cách hệ thống tính giá (backend tự chọn theo ngày suất chiếu). Mở lại màn hình: giá mới.
+  const pricingVersions = usePricingVersions(activeTab === "prices");
+  const [view, setView] = useState<PriceTableView>("current");
+  const versionList = pricingVersions.data;
+  const tables = useMemo(() => resolvePriceTables(versionList?.versions), [versionList]);
+  // Backend chưa có bảng giá theo ngày hiệu lực (404): giữ màn hình như cũ (bảng giá gốc), không báo lỗi.
+  const versionsUnavailable =
+    (pricingVersions.error as { response?: { status?: number } } | null)?.response?.status === 404;
+  const shownTable: PricingVersionProps | null = versionList
+    ? view === "current"
+      ? tables.current
+      : tables.legacy
+    : null;
+  const tableVersionId = shownTable && !shownTable.isBase ? shownTable.id : null;
+  // Chỉ tải / sửa giá khi đã xác định được bảng (hoặc backend cũ): không bao giờ hiện bảng này dưới tên bảng kia.
+  const canShowMatrix = versionsUnavailable || !!shownTable;
+  const notices = versionList
+    ? [
+        ...(tables.problem
+          ? [{ key: "problem", type: "error" as const, text: tables.problem }]
+          : []),
+        ...priceTableNotices(view, tables, versionList.surcharge)
+      ]
+    : [];
+  // Nút chuyển bảng: cùng hàng "Giá mặc định / Giá theo ngày cụ thể"; không có khi backend cũ (chỉ một bảng giá).
+  const tableSwitch = versionList ? (
+    <PriceTableSwitch
+      view={view}
+      legacyRange={view === "legacy" ? legacyRangeText(tables) : null}
+      onToggle={() => setView((current) => (current === "current" ? "legacy" : "current"))}
+      disabled={view === "current" && !tables.legacy}
+    />
+  ) : null;
+  // Bảng giá của hộp thoại thêm / sửa / xóa: chốt lúc mở hộp thoại, thao tác luôn vào đúng bảng đang hiển thị.
+  const [dialogTable, setDialogTable] = useState<PricingVersionProps | null>(null);
+
+  const ticketPrices = useAllTicketPrices(tableVersionId, canShowMatrix);
   const dayparts = useAllShowTimeSlots();
   const seatTypes = useAllSeatTypes();
+  // Giá của bảng giá phiên bản không kèm khung giờ / loại ghế: gắn từ danh mục để ma trận và hộp thoại hiện tên.
+  const priceRecords = useMemo(
+    () =>
+      (ticketPrices.data ?? []).map((item) =>
+        tableVersionId
+          ? {
+              ...item,
+              daypart:
+                item.daypart ?? dayparts.data?.find((daypart) => daypart.id === item.daypartId),
+              position:
+                item.position ?? seatTypes.data?.find((seatType) => seatType.id === item.positionId)
+            }
+          : item
+      ),
+    [ticketPrices.data, tableVersionId, dayparts.data, seatTypes.data]
+  );
   const u22Config = useU22PriceConfig(activeTab === "u22");
   const surchargeSettings = useTicketSurchargeSettings(activeTab === "surcharge");
   const { can } = usePermission();
@@ -66,22 +142,29 @@ const TicketPricesPage = () => {
   const canUpdate = can("ticket_prices", "update");
   const canDelete = can("ticket_prices", "delete");
 
-  const pricesFetching = ticketPrices.isFetching || dayparts.isFetching || seatTypes.isFetching;
+  const pricesFetching =
+    ticketPrices.isFetching ||
+    dayparts.isFetching ||
+    seatTypes.isFetching ||
+    pricingVersions.isFetching;
 
   const { refetch: refetchPrices } = ticketPrices;
   const { refetch: refetchDayparts } = dayparts;
   const { refetch: refetchSeatTypes } = seatTypes;
+  const { refetch: refetchVersions } = pricingVersions;
   const refreshPrices = useCallback(() => {
+    refetchVersions();
     refetchPrices();
     refetchDayparts();
     refetchSeatTypes();
-  }, [refetchPrices, refetchDayparts, refetchSeatTypes]);
+  }, [refetchVersions, refetchPrices, refetchDayparts, refetchSeatTypes]);
 
   const handleAdd = useCallback(() => {
     setSelectedTicketPrice(null);
     setCreateDefaults(null);
+    setDialogTable(shownTable);
     setDialogOpen(true);
-  }, []);
+  }, [shownTable]);
 
   const handleCreateFromCell = useCallback(
     (target: CreatePriceTarget) => {
@@ -93,26 +176,35 @@ const TicketPricesPage = () => {
         pricingDay: target.pricingDay,
         daypartLabel:
           dayparts.data?.find((item) => item.id === target.daypartId)?.name ??
-          ticketPrices.data?.find((item) => item.daypartId === target.daypartId)?.daypart?.name,
+          priceRecords.find((item) => item.daypartId === target.daypartId)?.daypart?.name,
         positionLabel:
           seatTypes.data?.find((item) => item.id === target.positionId)?.name ??
-          ticketPrices.data?.find((item) => item.positionId === target.positionId)?.position?.name
+          priceRecords.find((item) => item.positionId === target.positionId)?.position?.name
       });
+      setDialogTable(shownTable);
       setDialogOpen(true);
     },
-    [dayparts.data, seatTypes.data, ticketPrices.data]
+    [dayparts.data, seatTypes.data, priceRecords, shownTable]
   );
 
-  const handleEdit = useCallback((item: TicketPriceProps) => {
-    setCreateDefaults(null);
-    setSelectedTicketPrice(item);
-    setDialogOpen(true);
-  }, []);
+  const handleEdit = useCallback(
+    (item: TicketPriceProps) => {
+      setCreateDefaults(null);
+      setSelectedTicketPrice(item);
+      setDialogTable(shownTable);
+      setDialogOpen(true);
+    },
+    [shownTable]
+  );
 
-  const handleDelete = useCallback((item: TicketPriceProps) => {
-    setSelectedTicketPrice(item);
-    setDeleteDialogOpen(true);
-  }, []);
+  const handleDelete = useCallback(
+    (item: TicketPriceProps) => {
+      setSelectedTicketPrice(item);
+      setDialogTable(shownTable);
+      setDeleteDialogOpen(true);
+    },
+    [shownTable]
+  );
 
   const handleDialogClose = useCallback((open: boolean) => {
     setDialogOpen(open);
@@ -144,10 +236,17 @@ const TicketPricesPage = () => {
             {activeTab === "surcharge" && (
               <RefreshButton
                 loading={surchargeSettings.isFetching}
-                onRefresh={() => surchargeSettings.refetch()}
+                onRefresh={() => runAfterSurchargeGuard(() => surchargeSettings.refetch())}
               />
             )}
-            {activeTab === "prices" && canCreate && (
+            {activeTab === "surcharge" && (
+              <span
+                ref={setSurchargeActionsEl}
+                className="contents"
+                data-testid="surcharge-actions-slot"
+              />
+            )}
+            {activeTab === "prices" && canCreate && canShowMatrix && (
               <Button type="primary" onClick={handleAdd} icon={<Icon component={PlusIcon} />}>
                 Thêm giá vé
               </Button>
@@ -164,11 +263,17 @@ const TicketPricesPage = () => {
       <Tabs
         activeKey={activeTab}
         type="card"
-        onChange={(key) => setActiveTab(key as TicketPricesTab)}
+        onChange={(key) => runAfterSurchargeGuard(() => setActiveTab(key as TicketPricesTab))}
         items={TAB_ITEMS}
       />
 
-      {activeTab === "surcharge" && <TicketSurchargeTab canUpdate={canUpdate} />}
+      {activeTab === "surcharge" && (
+        <TicketSurchargeTab
+          canUpdate={canUpdate}
+          leaveGuardRef={surchargeLeaveGuard}
+          actionsContainer={surchargeActionsEl}
+        />
+      )}
       {activeTab === "u22" && (
         <U22PriceTab
           config={u22Config.data}
@@ -177,9 +282,47 @@ const TicketPricesPage = () => {
           onRetry={() => u22Config.refetch()}
         />
       )}
-      {activeTab === "prices" && (
+      {activeTab === "prices" &&
+        notices.map((notice) => (
+          <Alert
+            key={notice.key}
+            type={notice.type}
+            showIcon
+            data-testid={`price-table-notice-${notice.key}`}
+            title={notice.text}
+          />
+        ))}
+      {activeTab === "prices" && pricingVersions.error && !versionsUnavailable && (
+        <Alert
+          type="error"
+          showIcon
+          title="Không tải được thông tin bảng giá nên chưa hiển thị giá vé (tránh xem hoặc sửa nhầm bảng giá)."
+          description={getApiErrorMessage(pricingVersions.error, "")}
+          action={
+            <Button size="small" onClick={() => refetchVersions()}>
+              Thử lại
+            </Button>
+          }
+        />
+      )}
+      {activeTab === "prices" && versionList && !canShowMatrix && (
+        <Empty
+          className="py-10"
+          data-testid="price-table-empty"
+          description={
+            tables.problem
+              ? "Chưa hiển thị giá vé vì dữ liệu bảng giá không như dự kiến."
+              : view === "current"
+                ? "Chưa có bảng giá mới (giá cơ bản + phụ thu). Suất chiếu vẫn tính theo bảng giá cũ cho tới khi quản trị hệ thống khởi tạo bảng giá mới."
+                : "Chưa có bảng giá cũ."
+          }
+        >
+          {tableSwitch}
+        </Empty>
+      )}
+      {activeTab === "prices" && (canShowMatrix || pricingVersions.isLoading) && (
         <RegularPriceMatrix
-          records={ticketPrices.data ?? []}
+          records={priceRecords}
           dayparts={dayparts.data}
           seatTypes={seatTypes.data}
           loading={pricesFetching}
@@ -193,6 +336,7 @@ const TicketPricesPage = () => {
           onEdit={handleEdit}
           onDelete={handleDelete}
           onCreate={handleCreateFromCell}
+          toolbarExtra={tableSwitch}
         />
       )}
 
@@ -206,6 +350,7 @@ const TicketPricesPage = () => {
           onOpenChange={handleDialogClose}
           editingTicketPrice={selectedTicketPrice}
           defaults={createDefaults}
+          priceTable={dialogTable}
         />
       )}
       {selectedTicketPrice && deleteDialogOpen && (
@@ -214,6 +359,7 @@ const TicketPricesPage = () => {
           onOpenChange={handleDeleteDialogClose}
           id={selectedTicketPrice.id}
           name={describeTicketPrice(selectedTicketPrice)}
+          versionId={dialogTable && !dialogTable.isBase ? dialogTable.id : null}
         />
       )}
     </div>
