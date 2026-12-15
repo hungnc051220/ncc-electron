@@ -8,5 +8,6 @@ export const ticketPricesKeys = {
   allByPlan: ["ticket-price-by-plan"] as const,
   getByPlan: (dto: TicketPriceByPlanDto) => ["ticket-price-by-plan", dto] as const,
   u22Config: ["u22-price-config"] as const,
+  surchargeConfig: ["ticket-surcharge-settings"] as const,
   rules: ["pricing-rules"] as const
 };

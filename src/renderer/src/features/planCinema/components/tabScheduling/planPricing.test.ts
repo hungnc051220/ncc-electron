@@ -3,6 +3,7 @@ import { AxiosError, AxiosHeaders } from "axios";
 import { describe, expect, it } from "vitest";
 import {
   buildStaleComparisonRows,
+  getPlanPriceBreakdownRows,
   getPlanPricingErrorMessage,
   getPlanPricingReason,
   getPricingBlockReason,
@@ -108,7 +109,9 @@ describe("plan-pricing errors (no 0đ fallback)", () => {
   it.each([
     ["PRICING_DAY_PART_AMBIGUOUS", 400, /Có nhiều khung giờ cùng chứa giờ chiếu này/],
     ["HOLIDAY_PRICE_MODE_UNAVAILABLE", 503, /Không đọc được giá vé áp dụng của ngày lễ này/],
-    ["PRICING_DAY_PART_NOT_CONFIGURED", 400, /Chưa có khung giờ nào chứa giờ chiếu này/]
+    ["PRICING_DAY_PART_NOT_CONFIGURED", 400, /Chưa có khung giờ nào chứa giờ chiếu này/],
+    ["TICKET_SURCHARGE_CONFIG_UNAVAILABLE", 503, /Không đọc được Cấu hình phụ thu vé/],
+    ["TICKET_SURCHARGE_DAY_GROUP_UNKNOWN", 400, /nhóm ngày để tính phụ thu phim 3D/]
   ])("%s → clear message and save blocked", (code, status, expected) => {
     const actual = getPlanPricingErrorMessage(axiosError(status, { code, message: "x" }));
 
@@ -216,5 +219,67 @@ describe("409 PRICING_STALE", () => {
 
   it("other errors are not stale", () => {
     expect(getPricingStaleDetails(axiosError(400, { code: "PRICE_NOT_CONFIGURED" }))).toBeNull();
+  });
+});
+
+describe("getPlanPriceBreakdownRows (display only, computed by the backend)", () => {
+  const breakdown = (
+    seatKind: "NORMAL" | "VIP" | "COUPLE" | null,
+    basePrice: number,
+    seat: number
+  ) => ({
+    seatKind,
+    surchargeApplicable: seatKind !== null,
+    basePrice,
+    seatSurcharge: seat,
+    versionSurcharge: seatKind ? 15000 : 0,
+    durationSurcharge: seatKind ? 10000 : 0,
+    totalSurcharge: seatKind ? seat + 25000 : 0,
+    finalPrice: seatKind ? basePrice + seat + 25000 : basePrice
+  });
+
+  it("CONFIG: one row per seat type in business order, couple shown per ticket and per pair", () => {
+    const actual = getPlanPriceBreakdownRows({
+      dayPartId: 7,
+      pricings: { D: 115000, T: 105000, V: 110000 },
+      surchargeMode: "CONFIG",
+      priceBreakdown: {
+        D: breakdown("COUPLE", 80000, 10000),
+        V: breakdown("VIP", 80000, 5000),
+        T: breakdown("NORMAL", 80000, 0)
+      }
+    });
+
+    expect(actual.map((row) => [row.label, row.finalPrice, row.pairPrice])).toEqual([
+      ["Ghế thường", 105000, null],
+      ["Ghế VIP", 110000, null],
+      ["Ghế đôi", 115000, 230000]
+    ]);
+  });
+
+  it("a position without surcharge keeps its own price", () => {
+    const [actual] = getPlanPriceBreakdownRows({
+      dayPartId: 5,
+      pricings: { DT: 650000 },
+      surchargeMode: "CONFIG",
+      priceBreakdown: { DT: breakdown(null, 650000, 0) }
+    });
+
+    expect(actual).toMatchObject({
+      label: "Loại ghế DT",
+      finalPrice: 650000,
+      surchargeApplicable: false
+    });
+  });
+
+  it("LEGACY or an older backend → nothing to explain", () => {
+    expect(
+      getPlanPriceBreakdownRows({
+        ...HOLIDAY_PRICING,
+        surchargeMode: "LEGACY",
+        priceBreakdown: null
+      })
+    ).toEqual([]);
+    expect(getPlanPriceBreakdownRows(HOLIDAY_PRICING)).toEqual([]);
   });
 });

@@ -159,7 +159,6 @@ const createPlanScreening = (seat: ListSeat): PlanScreeningDetailProps => ({
     numberOfViews: 0,
     isHot: 0,
     ageAbove: 13,
-    proposedPrice: 0,
     trailerOnHomePage: false,
     orderNo: 1,
     sellOnlineBefore: 0,
