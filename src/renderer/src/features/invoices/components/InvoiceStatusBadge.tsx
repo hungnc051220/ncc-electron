@@ -17,6 +17,10 @@ const invoiceStatusConfig = {
   [InvoiceStatus.COMPLETED]: {
     label: "Hoàn thành",
     color: "success"
+  },
+  [InvoiceStatus.FAILED]: {
+    label: "Lỗi",
+    color: "error"
   }
 };
 

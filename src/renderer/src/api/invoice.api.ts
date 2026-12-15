@@ -1,5 +1,5 @@
 import { api } from "@renderer/api/client";
-import { ApiResponse, InvoiceProps } from "@shared/types";
+import { ApiResponse, InvoiceProps, PendingInvoiceList } from "@shared/types";
 import queryString from "query-string";
 
 export interface InvoicesQuery {
@@ -69,6 +69,16 @@ export const invoicesApi = {
   },
   updateStatus: async (id: number, dto: UpdateStatusInvoiceDto) => {
     const res = await api.patch(`/api/pos/invoices/${id}/status`, dto);
+    return res.data;
+  },
+  /** Yêu cầu "Lấy hóa đơn" chờ kế toán xuất: trạng thái mới hoặc lỗi, đơn đã thanh toán, chưa có hóa đơn. */
+  getPending: async (): Promise<PendingInvoiceList> => {
+    const res = await api.get("/api/pos/invoices/pending");
+    return res.data;
+  },
+  /** Kế toán xuất hóa đơn (hoặc xuất lại sau lỗi): yêu cầu chuyển "Đang xử lý", cron gửi Viettel. */
+  issue: async (id: number): Promise<InvoiceProps> => {
+    const res = await api.post(`/api/pos/invoices/${id}/issue`, {});
     return res.data;
   }
 };
