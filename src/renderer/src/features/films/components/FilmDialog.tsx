@@ -385,6 +385,7 @@ const FilmDialog = ({
                   name="duration"
                   label="Thời lượng (phút)"
                   rules={[{ required: true, message: "Nhập thời lượng phim" }]}
+                  tooltip="Suất chiếu áp dụng Cấu hình phụ thu vé: phụ thu phim dài tính tự động theo thời lượng."
                 >
                   <InputNumber className="w-full" min={1} placeholder="Nhập thời lượng" />
                 </Form.Item>
@@ -529,7 +530,11 @@ const FilmDialog = ({
                       );
                     }}
                   </Form.Item>
-                  <Form.Item<FieldValues> name="proposedPrice" label="Giá cộng thêm">
+                  <Form.Item<FieldValues>
+                    name="proposedPrice"
+                    label="Giá cộng thêm"
+                    tooltip="Cộng vào giá vé của suất chiếu áp dụng bảng giá cũ (cơ chế LEGACY). Suất chiếu áp dụng Cấu hình phụ thu vé không cộng khoản này."
+                  >
                     <InputNumber
                       className="w-full"
                       min={0}
