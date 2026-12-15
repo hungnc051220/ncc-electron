@@ -1,7 +1,7 @@
 import { useFilms } from "@renderer/hooks/films/useFilms";
 import { getApiErrorMessage } from "@renderer/lib/apiError";
 import { useCreatePlanFilm } from "@renderer/hooks/planFilms/useCreatePlanFilm";
-import { formatNumber } from "@renderer/lib/utils";
+import { formatMoney, formatNumber } from "@renderer/lib/utils";
 import { usePermission } from "@renderer/permissions/usePermission";
 import { FilmProps, PlanFilmProps } from "@shared/types";
 import type { PaginationProps, TableProps } from "antd";
@@ -78,6 +78,14 @@ const AddMovies = ({ planCinemaId, selectedFilmIds }: AddMoviesProps) => {
       dataIndex: "premieredDay",
       width: 150,
       render: (value: string) => dayjs(value, "YYYY-MM-DD").format("DD/MM/YYYY")
+    },
+    {
+      title: "Giá cộng thêm",
+      key: "proposedPrice",
+      dataIndex: "proposedPrice",
+      render: (value: number) => formatMoney(value),
+      align: "right",
+      width: 150
     }
   ];
 

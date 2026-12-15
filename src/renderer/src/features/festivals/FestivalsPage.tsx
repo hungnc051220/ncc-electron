@@ -124,7 +124,7 @@ const FestivalsPage = () => {
         ? `Công khai “${festival.name}” trên website?`
         : `Ẩn “${festival.name}” khỏi website?`,
       content: publishing
-        ? `Website sẽ tự hiện Liên hoan phim từ ${formatDayRange(festival.displayFrom, festival.displayTo)} (giờ Việt Nam).`
+        ? `Website sẽ tự hiện Liên hoan phim từ ${formatDayRange(festival.displayFrom, festival.displayTo)}.`
         : "Liên hoan phim và các phim chỉ thuộc Liên hoan phim này sẽ không còn hiện trên trang /festivals. Suất chiếu, đơn hàng, ghế và thanh toán không bị ảnh hưởng.",
       okText: publishing ? "Công khai" : "Ẩn khỏi website",
       cancelText: "Hủy",
@@ -372,7 +372,7 @@ const FestivalsPage = () => {
           <Alert
             type="info"
             showIcon
-            title="Liên hoan phim hiện trên trang /festivals của website khi đã Công khai và trong khoảng ngày hiển thị (giờ Việt Nam). Ngày diễn ra chỉ là thời gian tổ chức sự kiện."
+            title="Liên hoan phim hiện trên trang /festivals của website khi đã Công khai và trong khoảng ngày hiển thị. Ngày diễn ra chỉ là thời gian tổ chức sự kiện."
           />
           <div className="flex flex-wrap items-center gap-2">
             <Input.Search

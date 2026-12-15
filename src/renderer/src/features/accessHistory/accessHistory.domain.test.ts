@@ -209,7 +209,10 @@ describe("access history registry", () => {
     expect(getModelDefinition("PlanCinemaFlying")?.label).toBe("Kế hoạch chiếu phim");
     expect(getModelDefinition("Position")?.label).toBe("Hạng ghế");
     expect(getModelDefinition("User")?.label).toBe("Tài khoản người dùng");
-    expect(getModelDefinition("RevenueSplitConfig")).toBeDefined();
+    // History only: the module was removed on 15/12/2026, its StaffAuditLog rows stay readable.
+    expect(getModelDefinition("RevenueSplitConfig")?.label).toBe(
+      "Cấu hình phân chia doanh thu (đã loại bỏ)"
+    );
     expect(getModelDefinition("TicketSurchargeConfig")?.label).toBe("Phụ thu giá vé");
   });
 

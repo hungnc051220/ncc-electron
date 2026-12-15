@@ -248,8 +248,8 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       }),
       languageCode: field("Ngôn ngữ", "text", 20),
       ageAbove: field("Độ tuổi tối thiểu", "number", 18),
-      // Lịch sử: phụ thu phim dài riêng từng phim (đã bỏ, nay cấu hình tại Danh sách giá vé → Cấu hình phụ thu vé).
-      proposedPrice: field("Giá cộng thêm (cũ)", "money", 19),
+      // Cộng vào giá vé của suất chiếu áp dụng bảng giá cũ (LEGACY); suất CONFIG không dùng.
+      proposedPrice: field("Giá cộng thêm", "money", 19),
       sellOnline: field("Bán vé online", "boolean", 6, {
         booleanLabels: { true: "Đang bật", false: "Đang tắt" }
       }),
@@ -443,8 +443,8 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
     }
   },
   // Danh sách giá vé → tab "Cấu hình phụ thu vé": BE ghi StaffAuditLog model `TicketSurchargeConfig` (EntityId = 1)
-  // mỗi lần lưu có thay đổi (PUT /api/pos/ticket-surcharge/config), đủ giá trị trước → sau. Khác `RevenueSplitConfig`
-  // (menu Cấu hình phân chia doanh thu).
+  // mỗi lần lưu có thay đổi (PUT /api/pos/ticket-surcharge/config), đủ giá trị trước → sau. Nguồn cấu hình phụ thu duy
+  // nhất.
   TicketSurchargeConfig: {
     label: "Phụ thu giá vé",
     sentenceLabel: "cấu hình phụ thu giá vé",
@@ -599,14 +599,14 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       deleted: COMMON_FIELDS.deleted
     }
   },
-  // Cấu hình phân chia doanh thu (menu `/ticket-surcharge-config`, trước 15/12/2026 tên "Cấu hình phụ thu vé"): BE ghi
-  // StaffAuditLog model `RevenueSplitConfig` (EntityId = Id phiên bản) mỗi lần lưu có thay đổi (PUT /api/pos/revenue-split-config), chỉ các trường đổi, trước → sau, kèm thao tác lịch (lên lịch/đổi/hủy).
-  // Bản ghi cũ (thử nghiệm) có thể là CREATE.
+  // Chỉ để đọc LỊCH SỬ: module "Cấu hình phân chia doanh thu" (RevenueSplitConfig, menu `/ticket-surcharge-config`) đã
+  // bị loại bỏ 15/12/2026 (migration BE 20261215_01), không còn API/màn hình ghi model này. Các dòng StaffAuditLog cũ
+  // (EntityId = Id phiên bản, chỉ các trường đổi, kèm thao tác lịch) vẫn được giữ và hiển thị bằng định nghĩa dưới đây.
   RevenueSplitConfig: {
-    label: "Cấu hình phân chia doanh thu",
-    sentenceLabel: "cấu hình phân chia doanh thu",
+    label: "Cấu hình phân chia doanh thu (đã loại bỏ)",
+    sentenceLabel: "cấu hình phân chia doanh thu (đã loại bỏ)",
     entityNamePaths: [],
-    fixedEntityLabel: "Cấu hình phân chia doanh thu",
+    fixedEntityLabel: "Cấu hình phân chia doanh thu (đã loại bỏ)",
     allowCommonFields: false,
     // Một lần lưu đổi tối đa 5 trường (bật/tắt, giá gốc, ngày bắt đầu, thao tác lịch, U22): hiện đủ trên bảng.
     summaryVisibleCount: 5,

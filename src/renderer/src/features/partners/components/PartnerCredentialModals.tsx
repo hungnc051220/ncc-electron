@@ -189,7 +189,7 @@ export const IssueCredentialModal = ({
         <Form.Item<IssueFields>
           name="expiresAt"
           label="Ngày hết hạn (không bắt buộc)"
-          extra={`Hết hiệu lực cuối ngày đã chọn (giờ Việt Nam), tối đa ${MAX_CREDENTIAL_LIFETIME_DAYS} ngày. Để trống = không thời hạn.`}
+          extra={`Hết hiệu lực cuối ngày đã chọn, tối đa ${MAX_CREDENTIAL_LIFETIME_DAYS} ngày. Để trống = không thời hạn.`}
           rules={[
             {
               validator: (_, value: Dayjs | null | undefined) =>

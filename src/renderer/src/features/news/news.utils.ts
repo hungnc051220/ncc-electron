@@ -68,7 +68,7 @@ export const WEBSITE_STATUS_COLOR: Record<NewsWebsiteStatus, string> = {
 export const WEBSITE_STATUS_HINT: Record<NewsWebsiteStatus, string> = {
   VISIBLE: "Đã Công khai và trong khoảng ngày hiển thị: đang hiện trên website/app.",
   HIDDEN: "Chưa Công khai: không hiện trong danh sách của website/app.",
-  SCHEDULED: "Đã Công khai, website/app sẽ tự hiện từ ngày bắt đầu (giờ Việt Nam).",
+  SCHEDULED: "Đã Công khai, website/app sẽ tự hiện từ ngày bắt đầu.",
   EXPIRED: "Đã qua ngày kết thúc: website/app không còn hiện bài viết trong danh sách.",
   MISSING_DATES:
     "Đã Công khai nhưng thiếu ngày bắt đầu hoặc kết thúc: danh sách của website/app không hiện bài viết.",

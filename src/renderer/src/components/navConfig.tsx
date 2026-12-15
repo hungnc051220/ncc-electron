@@ -152,12 +152,6 @@ export const navConfig: NavConfigItem[] = [
         to: "/ticket-prices"
       },
       {
-        label: "Cấu hình phân chia doanh thu",
-        key: "ticket-surcharge-config",
-        permissionKey: "ticket_surcharge_config",
-        to: "/ticket-surcharge-config"
-      },
-      {
         label: "Danh sách chương trình khuyến mãi",
         key: "vouchers",
         permissionKey: "vouchers",

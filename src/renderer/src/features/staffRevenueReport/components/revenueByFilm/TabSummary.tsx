@@ -6,8 +6,11 @@ import {
   SummaryGroup,
   RevenueColumnMode,
   buildPaperVoucherColumns,
+  buildSurchargeColumn,
   getActualRemittance,
   getPaperVoucherReportAmounts,
+  getSurchargeReportAmounts,
+  renderSurcharge,
   getTotalRevenue,
   getTotalRevenueAfterDiscount,
   getTotalTicketAndContract
@@ -37,6 +40,10 @@ export type SummaryRow = {
   paperVoucherQuantity: number;
   paperVoucherExcess: number;
   paperVoucherApplied: number;
+  allocatedSurcharge: number;
+  surchargeLegacyQuantity: number;
+  surchargeUnknownQuantity: number;
+  surchargePendingDiscountQuantity: number;
 };
 
 interface TabSummaryProps {
@@ -48,6 +55,8 @@ interface TabSummaryProps {
   columnMode: RevenueColumnMode;
   /** Thêm 2 cột voucher giấy (khi không lọc theo hãng phim). */
   showPaperVoucherColumns?: boolean;
+  /** Thêm cột "Phụ thu" (bảng nội bộ NCC, cả khi lọc theo hãng phim). */
+  showSurchargeColumn?: boolean;
 }
 
 const TabSummary = ({
@@ -57,10 +66,13 @@ const TabSummary = ({
   totalRevenueOnline,
   totalRevenueOffline,
   columnMode,
-  showPaperVoucherColumns = false
+  showPaperVoucherColumns = false,
+  showSurchargeColumn = false
 }: TabSummaryProps) => {
   const hasPaperVoucherColumns = showPaperVoucherColumns && columnMode !== "manufacturer";
   const paperVoucherColumns = hasPaperVoucherColumns ? buildPaperVoucherColumns<SummaryRow>() : [];
+  const hasSurchargeColumn = showSurchargeColumn;
+  const surchargeColumns = hasSurchargeColumn ? [buildSurchargeColumn<SummaryRow>(150)] : [];
   const sumGroup = (rows: Row[]) => {
     const prices: Record<number, number> = {};
     let totalPlanScreen = 0;
@@ -79,6 +91,10 @@ const TabSummary = ({
     let paperVoucherQuantity = 0;
     let paperVoucherExcess = 0;
     let paperVoucherApplied = 0;
+    let allocatedSurcharge = 0;
+    let surchargeLegacyQuantity = 0;
+    let surchargeUnknownQuantity = 0;
+    let surchargePendingDiscountQuantity = 0;
 
     rows.forEach((r) => {
       totalPlanScreen += 1;
@@ -97,6 +113,10 @@ const TabSummary = ({
       paperVoucherQuantity += r.paperVoucherQuantity;
       paperVoucherExcess += r.paperVoucherExcess;
       paperVoucherApplied += r.paperVoucherApplied;
+      allocatedSurcharge += r.allocatedSurcharge;
+      surchargeLegacyQuantity += r.surchargeLegacyQuantity;
+      surchargeUnknownQuantity += r.surchargeUnknownQuantity;
+      surchargePendingDiscountQuantity += r.surchargePendingDiscountQuantity;
 
       Object.entries(r.pricesMap).forEach(([price, qty]) => {
         const p = Number(price);
@@ -121,7 +141,11 @@ const TabSummary = ({
       internalDiscountTotal,
       paperVoucherQuantity,
       paperVoucherExcess,
-      paperVoucherApplied
+      paperVoucherApplied,
+      allocatedSurcharge,
+      surchargeLegacyQuantity,
+      surchargeUnknownQuantity,
+      surchargePendingDiscountQuantity
     };
   };
 
@@ -151,7 +175,11 @@ const TabSummary = ({
       internalDiscountTotal: offSum.internalDiscountTotal,
       paperVoucherQuantity: offSum.paperVoucherQuantity,
       paperVoucherExcess: offSum.paperVoucherExcess,
-      paperVoucherApplied: offSum.paperVoucherApplied
+      paperVoucherApplied: offSum.paperVoucherApplied,
+      allocatedSurcharge: offSum.allocatedSurcharge,
+      surchargeLegacyQuantity: offSum.surchargeLegacyQuantity,
+      surchargeUnknownQuantity: offSum.surchargeUnknownQuantity,
+      surchargePendingDiscountQuantity: offSum.surchargePendingDiscountQuantity
     });
 
     tableData.push({
@@ -174,7 +202,11 @@ const TabSummary = ({
       internalDiscountTotal: onSum.internalDiscountTotal,
       paperVoucherQuantity: onSum.paperVoucherQuantity,
       paperVoucherExcess: onSum.paperVoucherExcess,
-      paperVoucherApplied: onSum.paperVoucherApplied
+      paperVoucherApplied: onSum.paperVoucherApplied,
+      allocatedSurcharge: onSum.allocatedSurcharge,
+      surchargeLegacyQuantity: onSum.surchargeLegacyQuantity,
+      surchargeUnknownQuantity: onSum.surchargeUnknownQuantity,
+      surchargePendingDiscountQuantity: onSum.surchargePendingDiscountQuantity
     });
   });
 
@@ -243,7 +275,7 @@ const TabSummary = ({
       width: 150
     },
     ...(columnMode === "manufacturer"
-      ? []
+      ? surchargeColumns
       : [
           {
             title: "Khuyến mại",
@@ -261,6 +293,7 @@ const TabSummary = ({
             align: "right" as const,
             render: (value: number) => formatMoney(value)
           },
+          ...surchargeColumns,
           ...(columnMode === "user"
             ? [
                 {
@@ -346,8 +379,17 @@ const TabSummary = ({
                     saleVnPayQr: value?.saleVnPayQr || 0,
                     paperVoucherApplied: paperVoucher.paperVoucherApplied
                   });
+                  const totalQuantity = value?.totalQuantity || 0;
+                  const surcharge = {
+                    ...getSurchargeReportAmounts(value, totalQuantity),
+                    totalQuantity
+                  };
+                  // Ô "Phụ thu" ngay sau "Giảm giá": các ô sau dịch thêm 1.
+                  const surchargeCellCount = hasSurchargeColumn ? 1 : 0;
+                  const afterDiscountIndex = 10 + surchargeCellCount;
                   // Hai ô voucher giấy: trước "Thực nộp" (lọc theo nhân viên), sau "Tổng doanh thu sau KM".
-                  const paperVoucherCellIndex = columnMode === "user" ? 12 : 11;
+                  const paperVoucherCellIndex =
+                    afterDiscountIndex + (columnMode === "user" ? 2 : 1);
                   const paperVoucherCellCount = hasPaperVoucherColumns ? 2 : 0;
                   const paperVoucherCells = hasPaperVoucherColumns && (
                     <>
@@ -387,6 +429,11 @@ const TabSummary = ({
                       <Table.Summary.Cell index={7} align="right">
                         <strong>{formatMoney(totalRevenue)}</strong>
                       </Table.Summary.Cell>
+                      {columnMode === "manufacturer" && hasSurchargeColumn && (
+                        <Table.Summary.Cell index={8} align="right">
+                          <strong>{renderSurcharge(surcharge)}</strong>
+                        </Table.Summary.Cell>
+                      )}
                       {columnMode !== "manufacturer" && (
                         <>
                           <Table.Summary.Cell index={8} align="right">
@@ -395,12 +442,17 @@ const TabSummary = ({
                           <Table.Summary.Cell index={9} align="right">
                             <strong>{formatMoney(internalDiscount.discountTotal ?? 0)}</strong>
                           </Table.Summary.Cell>
+                          {hasSurchargeColumn && (
+                            <Table.Summary.Cell index={10} align="right">
+                              <strong>{renderSurcharge(surcharge)}</strong>
+                            </Table.Summary.Cell>
+                          )}
                           {columnMode === "user" ? (
                             <>
-                              <Table.Summary.Cell index={10} align="right">
+                              <Table.Summary.Cell index={afterDiscountIndex} align="right">
                                 <strong>{formatMoney(value?.saleVnPayQr || 0)}</strong>
                               </Table.Summary.Cell>
-                              <Table.Summary.Cell index={11} align="right">
+                              <Table.Summary.Cell index={afterDiscountIndex + 1} align="right">
                                 <strong>{formatMoney(value?.saleVietQr || 0)}</strong>
                               </Table.Summary.Cell>
                               {paperVoucherCells}
@@ -413,7 +465,7 @@ const TabSummary = ({
                             </>
                           ) : (
                             <>
-                              <Table.Summary.Cell index={10} align="right">
+                              <Table.Summary.Cell index={afterDiscountIndex} align="right">
                                 <strong>{formatMoney(totalRevenueAfterDiscount)}</strong>
                               </Table.Summary.Cell>
                               {paperVoucherCells}
