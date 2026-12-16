@@ -23,6 +23,7 @@ Nhóm menu "Quản lý khách hàng" có chấm đỏ khi còn yêu cầu U22 ch
 | `customers`     | `list` xem danh sách · `view` xem chi tiết và các lịch sử · `create` thêm khách · `update` sửa hồ sơ, cấp mã thẻ |
 | `customer_u22`  | `list` xem yêu cầu · `approve` duyệt hoặc từ chối                                                                |
 | `customer_sync` | `view` xem tab Đồng bộ CRM · `update` đồng bộ lại                                                                |
+| `customer_lock` | `update` khóa, mở khóa tài khoản                                                                                 |
 
 Thiếu quyền thì ẩn nút và không gọi API. Backend kiểm lại toàn bộ.
 
@@ -35,6 +36,9 @@ Thiếu quyền thì ẩn nút và không gọi API. Backend kiểm lại toàn 
 - **Danh sách che CCCD và mã HSSV.** Mở form sửa thì đọc chi tiết trước.
 - **Duyệt U22 phải tích "Đã đối chiếu…"** và gửi `revision` đang xem. Nút duyệt bị khoá khi thiếu ngày sinh, thiếu CCCD, đủ 22 tuổi, hoặc CCCD đã có thẻ U22 ở khách khác. Từ chối phải có lý do, chỉ lưu nội bộ.
 - **Hạng hai bên khác nhau** thì báo "Hạng trên CRM là …, chưa khớp với NCC" và không hiện tiến độ lên hạng. Chỉ đối soát mới đổi được.
+- **Khóa tài khoản** (`AccountLockModal`) bắt buộc lý do. Khách đang khóa hiện nhãn "Đã khóa", dòng báo ai khóa, vì sao, và tab Lịch sử khóa. Khác cột `active` của dữ liệu cũ, vốn chỉ để xem.
+- **Màn bán vé không nhận thẻ của tài khoản bị khóa** (`accountLocked`). Backend cũ không trả trường này; backend mới vẫn từ chối lúc tạo đơn kèm câu giải thích.
+- **Bảo lưu hạng** chỉ hiện ("Hạng được bảo lưu đến hết ngày …"), đặt ở CRM Admin.
 - **Từ khoá tìm kiếm không nằm trong URL** vì có thể là SĐT hoặc CCCD. Bộ lọc, trang và tab thì có.
 - Mã lỗi `CUSTOMER_*` của backend đã có câu tiếng Việt. Mã kỹ thuật của CRM được dịch ở `customer.utils.ts`, không hiện nguyên văn.
 
@@ -56,4 +60,4 @@ Chạy thật với backend và CRM trên máy này: xem `docs/agents/customer-m
 npx electron-vite dev -- --user-data-dir=<thư mục có config.json trỏ tới backend local>
 ```
 
-Kết quả UAT local ngày 16/12/2026 nằm ở `docs/agents/customer-management/tien-do.md` của repo backend.
+Kết quả UAT local nằm ở `docs/agents/customer-management/tien-do.md` của repo backend.
