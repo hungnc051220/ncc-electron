@@ -1,3 +1,4 @@
+import { queryClient } from "@renderer/lib/queryClient";
 import { server } from "@renderer/test/msw/server";
 import type { U22Request } from "@shared/types";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -194,6 +195,21 @@ describe("U22RequestsPage", { timeout: 60_000 }, () => {
     await within(modal).findByText("Thông tin khách hàng vừa được thay đổi.", undefined, slow);
     expect(await within(modal).findByText("079205009999", undefined, slow)).toBeInTheDocument();
     expect(within(modal).getByRole("checkbox")).not.toBeChecked();
+  });
+
+  it("drops the confirmation when the list refreshed itself to another version of the profile", async () => {
+    const modal = await openReview();
+    fireEvent.click(within(modal).getByRole("checkbox"));
+    expect(within(modal).getByRole("checkbox")).toBeChecked();
+
+    // Đúng việc lần tự làm mới mỗi phút sẽ làm
+    waiting = [u22Request({ idCard: "079205009999", revision: "rev-2" })];
+    await queryClient.invalidateQueries({ queryKey: ["customers"] });
+
+    expect(await within(modal).findByText("079205009999", undefined, slow)).toBeInTheDocument();
+    expect(within(modal).getByRole("checkbox")).not.toBeChecked();
+    expect(within(modal).getByRole("button", { name: "Duyệt U22" })).toBeDisabled();
+    expect(requests.some(({ method }) => method === "POST")).toBe(false);
   });
 
   it("closes with a notice when someone else already handled the request", async () => {

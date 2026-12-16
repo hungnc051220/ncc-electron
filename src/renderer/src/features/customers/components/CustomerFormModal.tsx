@@ -72,6 +72,17 @@ const CustomerFormModal = ({
   const updateCustomer = useUpdateCustomer();
   const saving = createCustomer.isPending || updateCustomer.isPending;
 
+  /** Dữ liệu cũ có ô trống hoặc sai định dạng: ô nhân viên không đụng tới thì không chặn việc sửa ô khác. */
+  const original = baseline && toCustomerFormValues(baseline);
+  const isUnchanged = (field: "phone" | "email" | "idCard", value: string | undefined) =>
+    original !== null && (value ?? "").trim() === original[field].trim();
+  const checkChanged =
+    (field: "phone" | "email" | "idCard", isValid: (value: string) => boolean, text: string) =>
+    (_: unknown, value: string | undefined) =>
+      isUnchanged(field, value)
+        ? Promise.resolve()
+        : checkWhenFilled(isValid, text)(_, value ?? "");
+
   const typed = useDebounce(
     {
       phone: Form.useWatch("phone", form) ?? "",
@@ -205,9 +216,15 @@ const CustomerFormModal = ({
           <Form.Item<CustomerFormValues>
             name="phone"
             label="Số điện thoại"
+            required={!original || !!original.phone}
             rules={[
-              { required: true, whitespace: true, message: "Vui lòng nhập số điện thoại" },
-              { validator: checkWhenFilled(isValidPhone, "Số điện thoại không hợp lệ") }
+              {
+                validator: (_, value: string | undefined) =>
+                  value?.trim() || isUnchanged("phone", value)
+                    ? Promise.resolve()
+                    : Promise.reject(new Error("Vui lòng nhập số điện thoại"))
+              },
+              { validator: checkChanged("phone", isValidPhone, "Số điện thoại không hợp lệ") }
             ]}
           >
             <Input autoFocus={!customer} inputMode="tel" maxLength={20} autoComplete="off" />
@@ -222,7 +239,7 @@ const CustomerFormModal = ({
           <Form.Item<CustomerFormValues>
             name="email"
             label="Email"
-            rules={[{ validator: checkWhenFilled(isValidEmail, "Email không hợp lệ") }]}
+            rules={[{ validator: checkChanged("email", isValidEmail, "Email không hợp lệ") }]}
             extra={baseline ? undefined : "Cần có để khách đăng nhập Website/App"}
           >
             <Input inputMode="email" maxLength={254} autoComplete="off" />
@@ -238,7 +255,7 @@ const CustomerFormModal = ({
           <Form.Item<CustomerFormValues>
             name="idCard"
             label="Số CCCD"
-            rules={[{ validator: checkWhenFilled(isValidIdCard, "Số CCCD không hợp lệ") }]}
+            rules={[{ validator: checkChanged("idCard", isValidIdCard, "Số CCCD không hợp lệ") }]}
           >
             <Input maxLength={20} autoComplete="off" />
           </Form.Item>

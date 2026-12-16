@@ -149,6 +149,35 @@ describe("CustomerDetailPage", { timeout: 60_000 }, () => {
     expect(bodyOf("PATCH", "/101")).toEqual({ revision: "rev-1", address: "Huế" });
   });
 
+  it("lets staff correct one field of an old profile whose phone is missing and e-mail is malformed", async () => {
+    await open({ phone: null, email: "an.example" });
+    server.use(http.patch(`${BASE}/101`, () => HttpResponse.json(current)));
+    clickButton(document.body, "Sửa hồ sơ");
+    const modal = await findModal(/^Sửa hồ sơ/);
+    fireEvent.change(within(modal).getByLabelText("Địa chỉ"), { target: { value: "Huế" } });
+    clickButton(modal, "Lưu");
+
+    expect(await screen.findByText("Đã lưu hồ sơ khách hàng", undefined, slow)).toBeInTheDocument();
+    expect(bodyOf("PATCH", "/101")).toEqual({ revision: "rev-1", address: "Huế" });
+  });
+
+  it("still refuses a phone staff typed wrong or cleared", async () => {
+    await open();
+    clickButton(document.body, "Sửa hồ sơ");
+    const modal = await findModal(/^Sửa hồ sơ/);
+    const phone = within(modal).getByLabelText("Số điện thoại");
+    fireEvent.change(phone, { target: { value: "12345" } });
+    clickButton(modal, "Lưu");
+    expect(
+      await within(modal).findByText("Số điện thoại không hợp lệ", undefined, slow)
+    ).toBeInTheDocument();
+    fireEvent.change(phone, { target: { value: "" } });
+    expect(
+      await within(modal).findByText("Vui lòng nhập số điện thoại", undefined, slow)
+    ).toBeInTheDocument();
+    expect(bodyOf("PATCH", "/101")).toBeUndefined();
+  });
+
   it("does not overwrite a change of someone else: reload first", async () => {
     await open();
     server.use(

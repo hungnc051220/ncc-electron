@@ -41,7 +41,9 @@ const U22ReviewModal = ({ customer, request, onClose, onOpenCustomer }: U22Revie
   const { message } = useAntdApp();
   const approve = useApproveU22();
   const reject = useRejectU22();
-  const [checked, setChecked] = useState(false);
+  // Xác nhận chỉ có giá trị với đúng bản hồ sơ đang hiện: danh sách tự làm mới mà hồ sơ đã đổi thì phải đối chiếu lại
+  const [checkedRevision, setCheckedRevision] = useState<string | null>(null);
+  const checked = checkedRevision === customer.revision;
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<CustomerError | null>(null);
@@ -65,7 +67,7 @@ const U22ReviewModal = ({ customer, request, onClose, onOpenCustomer }: U22Revie
       }
       setError(classified);
       // Hồ sơ vừa đổi: phải xem lại rồi mới xác nhận lần nữa
-      if (classified.kind === "changed") setChecked(false);
+      if (classified.kind === "changed") setCheckedRevision(null);
     }
   };
 
@@ -213,7 +215,12 @@ const U22ReviewModal = ({ customer, request, onClose, onOpenCustomer }: U22Revie
           </div>
         ) : (
           !isBlocked && (
-            <Checkbox checked={checked} onChange={(event) => setChecked(event.target.checked)}>
+            <Checkbox
+              checked={checked}
+              onChange={(event) =>
+                setCheckedRevision(event.target.checked ? customer.revision : null)
+              }
+            >
               Đã đối chiếu thông tin trên với giấy tờ của khách
             </Checkbox>
           )
