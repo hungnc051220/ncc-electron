@@ -136,7 +136,14 @@ const TicketPricesPage = () => {
     [ticketPrices.data, tableVersionId, dayparts.data, seatTypes.data]
   );
   const u22Config = useU22PriceConfig(activeTab === "u22");
-  const surchargeSettings = useTicketSurchargeSettings(activeTab === "surcharge");
+  // Bảng giá mới (giá cơ bản + phụ thu): thêm dòng giá đã gồm phụ thu theo cấu hình đã lưu. Không đọc được cấu hình (kể
+  // cả lỗi khi làm mới) thì không hiện dòng này, không suy diễn từ số cũ.
+  const showsSurchargedPrices = activeTab === "prices" && shownTable?.priceMechanism === "CONFIG";
+  const surchargeSettings = useTicketSurchargeSettings(
+    activeTab === "surcharge" || showsSurchargedPrices
+  );
+  const surchargeConfig =
+    showsSurchargedPrices && !surchargeSettings.isError ? surchargeSettings.data : null;
   const { can } = usePermission();
   const canCreate = can("ticket_prices", "create");
   const canUpdate = can("ticket_prices", "update");
@@ -152,12 +159,21 @@ const TicketPricesPage = () => {
   const { refetch: refetchDayparts } = dayparts;
   const { refetch: refetchSeatTypes } = seatTypes;
   const { refetch: refetchVersions } = pricingVersions;
+  const { refetch: refetchSurcharge } = surchargeSettings;
   const refreshPrices = useCallback(() => {
     refetchVersions();
     refetchPrices();
     refetchDayparts();
     refetchSeatTypes();
-  }, [refetchVersions, refetchPrices, refetchDayparts, refetchSeatTypes]);
+    if (showsSurchargedPrices) refetchSurcharge();
+  }, [
+    refetchVersions,
+    refetchPrices,
+    refetchDayparts,
+    refetchSeatTypes,
+    showsSurchargedPrices,
+    refetchSurcharge
+  ]);
 
   const handleAdd = useCallback(() => {
     setSelectedTicketPrice(null);
@@ -337,6 +353,8 @@ const TicketPricesPage = () => {
           onDelete={handleDelete}
           onCreate={handleCreateFromCell}
           toolbarExtra={tableSwitch}
+          surchargeConfig={surchargeConfig}
+          surchargeUnavailable={showsSurchargedPrices && surchargeSettings.isError}
         />
       )}
 

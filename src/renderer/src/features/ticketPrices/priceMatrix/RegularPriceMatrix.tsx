@@ -1,5 +1,10 @@
 import { cn } from "@renderer/lib/utils";
-import type { DayPartProps, SeatTypeProps, TicketPriceProps } from "@shared/types";
+import type {
+  DayPartProps,
+  SeatTypeProps,
+  TicketPriceProps,
+  TicketSurchargeConfig
+} from "@shared/types";
 import type { DatePickerProps } from "antd";
 import { Alert, Button, DatePicker, Segmented, Tag, Tooltip } from "antd";
 import type { Dayjs } from "dayjs";
@@ -17,6 +22,7 @@ import {
   PRICING_TIME_ZONE,
   type PriceViewMode
 } from "./priceMatrix";
+import { isSurchargeActive } from "./surchargedPrice";
 
 export interface CreatePriceTarget extends PriceCellTarget {
   /** YYYY-MM-DD khi thêm từ chế độ giá theo ngày; không có là giá mặc định. */
@@ -43,7 +49,59 @@ interface RegularPriceMatrixProps {
   onCreate: (target: CreatePriceTarget) => void;
   /** Nội dung thêm ở cuối hàng "Giá mặc định / Giá theo ngày cụ thể" (vd. nút Hiển thị giá cũ). */
   toolbarExtra?: ReactNode;
+  /**
+   * Cấu hình phụ thu đã lưu, chỉ truyền khi đang xem bảng giá mới: "Giá mặc định" thêm dòng giá đã gồm phụ thu. Không
+   * có (bảng giá cũ, đang tải, lỗi): chỉ hiện giá cơ bản.
+   */
+  surchargeConfig?: TicketSurchargeConfig | null;
+  /** Không tải được cấu hình phụ thu: báo lý do không có dòng giá đã gồm phụ thu. */
+  surchargeUnavailable?: boolean;
 }
+
+/** Chú thích hai dòng giá trong ô; phụ thu chưa có hiệu lực thì ghi rõ là giá dự kiến. */
+const SurchargeLegend = ({ config }: { config: TicketSurchargeConfig }) => {
+  const active = isSurchargeActive(config);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-3" data-testid="surcharge-legend">
+      <span>Dòng trên là giá cơ bản (màu xám).</span>
+      <span className="inline-flex items-center gap-1">
+        <span>
+          Dòng dưới là{" "}
+          <span className="font-semibold text-app-text">
+            {active ? "giá đã gồm phụ thu" : "giá dự kiến khi bật phụ thu (đang tắt)"}
+          </span>
+          , tô màu theo loại ghế.
+        </span>
+        <Tooltip
+          styles={{ root: { maxWidth: 380 } }}
+          title={
+            <div className="flex flex-col gap-1.5">
+              <span>
+                Giá mỗi vé = giá cơ bản + phụ thu loại ghế + phụ thu phiên bản phim, theo Cấu hình
+                phụ thu vé đã lưu. Ghế đôi: giá của một vé trong cặp.
+              </span>
+              <span>
+                <b>Chưa bao gồm phụ thu phim dài</b> vì còn tùy thời lượng của từng phim.
+              </span>
+              {!active && (
+                <span>
+                  Phụ thu hiện chưa được áp dụng: đây là giá dự kiến, chưa phải giá đang bán.
+                </span>
+              )}
+              <span>Chỉ để tham khảo, giá chính thức được tính khi tạo suất chiếu.</span>
+            </div>
+          }
+        >
+          <CircleHelp
+            size={14}
+            className="cursor-help text-slate-400"
+            aria-label="Giải thích giá đã gồm phụ thu"
+          />
+        </Tooltip>
+      </span>
+    </span>
+  );
+};
 
 const VIEW_OPTIONS = [
   { label: "Giá mặc định", value: "default" },
@@ -80,7 +138,9 @@ const RegularPriceMatrix = ({
   onEdit,
   onDelete,
   onCreate,
-  toolbarExtra
+  toolbarExtra,
+  surchargeConfig,
+  surchargeUnavailable
 }: RegularPriceMatrixProps) => {
   const [mode, setMode] = useState<PriceViewMode>("default");
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -204,6 +264,12 @@ const RegularPriceMatrix = ({
         ) : (
           <span>Giá áp dụng cho mọi ngày chiếu khi không có giá riêng theo ngày.</span>
         )}
+        {mode === "default" && surchargeConfig && <SurchargeLegend config={surchargeConfig} />}
+        {mode === "default" && surchargeUnavailable && (
+          <span data-testid="surcharge-unavailable">
+            Không tải được cấu hình phụ thu nên chỉ hiển thị giá cơ bản.
+          </span>
+        )}
         {matrix.duplicateCellCount > 0 && (
           <Tooltip title="Ô có nhiều bản ghi cùng phiên bản, ca chiếu, loại ghế và ngày áp dụng. Bấm vào ô (có dấu ×) để xem và quản lý từng bản ghi.">
             <Tag color="warning" className="m-0">
@@ -255,6 +321,7 @@ const RegularPriceMatrix = ({
           actions={actions}
           defaultLookup={defaultLookup}
           dayLabel={dayLabel}
+          surchargeConfig={mode === "default" ? surchargeConfig : null}
           emptyText={emptyText}
         />
       )}

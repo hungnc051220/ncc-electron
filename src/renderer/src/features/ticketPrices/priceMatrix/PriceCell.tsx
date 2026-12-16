@@ -32,6 +32,8 @@ interface PriceCellProps extends PriceCellTarget {
   fallbackDefault?: TicketPriceProps;
   /** Ngày đang xem (DD/MM/YYYY) khi ở chế độ giá theo ngày. */
   dayLabel?: string;
+  /** Giá đã gồm phụ thu loại ghế, phiên bản phim (tham khảo); không có thì ô chỉ hiện giá cơ bản. */
+  surchargedPrice?: number | null;
 }
 
 const formatAudit = (record: TicketPriceProps) => {
@@ -173,7 +175,8 @@ const PriceCell = ({
   daypartId,
   positionId,
   fallbackDefault,
-  dayLabel
+  dayLabel,
+  surchargedPrice
 }: PriceCellProps) => {
   if (!cell) {
     const hint = dayLabel
@@ -217,7 +220,16 @@ const PriceCell = ({
           ×{records.length}
         </span>
       )}
-      <span className="tpm-cell-price">{formatMoney(effective.price)}</span>
+      {surchargedPrice == null ? (
+        <span className="tpm-cell-price">{formatMoney(effective.price)}</span>
+      ) : (
+        <span className="tpm-cell-prices">
+          <span className="tpm-cell-price">{formatMoney(effective.price)}</span>
+          <span className="tpm-price-surcharged" data-testid="surcharged-price">
+            {formatMoney(surchargedPrice)}
+          </span>
+        </span>
+      )}
     </>
   );
 
