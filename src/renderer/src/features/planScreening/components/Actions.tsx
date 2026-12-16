@@ -73,7 +73,7 @@ import {
 } from "react";
 import { useSearchParams } from "react-router";
 import DiscountPopup from "./DiscountPopup";
-import InvoiceDialog from "../../invoices/components/InvoiceDialog";
+import InvoiceRequestDialog from "../../invoices/components/InvoiceRequestDialog";
 import QrCodeDialog from "./QrCodeDialog";
 import VipCardDialog from "./VipCardDialog";
 import { useUpdateOrder } from "@renderer/hooks/orders/useUpdateOrder";
@@ -2589,7 +2589,7 @@ const Actions = ({
       )}
 
       {openInvoiceDialog && invoiceOrderId && (
-        <InvoiceDialog
+        <InvoiceRequestDialog
           open={openInvoiceDialog}
           onOpenChange={(open) => {
             setOpenInvoiceDialog(open);

@@ -1,5 +1,11 @@
 import { api } from "@renderer/api/client";
-import { ApiResponse, InvoiceProps } from "@shared/types";
+import {
+  ApiResponse,
+  InvoiceIssueMode,
+  InvoiceProps,
+  LatestInvoiceBuyer,
+  PendingInvoiceList
+} from "@shared/types";
 import queryString from "query-string";
 
 export interface InvoicesQuery {
@@ -10,6 +16,9 @@ export interface InvoicesQuery {
 
 export interface InvoiceDto {
   orderId: number;
+  /** Bỏ trống: luồng xuất tay cũ (vé hợp đồng), không vào danh sách "Chờ xuất". */
+  issueMode?: InvoiceIssueMode;
+  invoiceType?: InvoiceProps["invoiceType"];
   partyA?: string;
   address?: string;
   taxCode?: string;
@@ -69,6 +78,22 @@ export const invoicesApi = {
   },
   updateStatus: async (id: number, dto: UpdateStatusInvoiceDto) => {
     const res = await api.patch(`/api/pos/invoices/${id}/status`, dto);
+    return res.data;
+  },
+  /** Yêu cầu "Lấy hóa đơn" chờ kế toán xuất: trạng thái mới hoặc lỗi, đơn đã thanh toán, chưa có hóa đơn. */
+  getPending: async (): Promise<PendingInvoiceList> => {
+    const res = await api.get("/api/pos/invoices/pending");
+    return res.data;
+  },
+  /** Thông tin người mua ở lần lấy hóa đơn gần nhất của khách; `null` khi khách chưa từng lấy. */
+  getLatestBuyer: async (customerId: number): Promise<LatestInvoiceBuyer | null> => {
+    const res = await api.get(`/api/pos/invoices/latest-buyer?customerId=${customerId}`);
+    // Backend trả body rỗng khi không có dữ liệu.
+    return res.data && typeof res.data === "object" ? res.data : null;
+  },
+  /** Kế toán xuất hóa đơn (hoặc xuất lại sau lỗi): yêu cầu chuyển "Đang xử lý", cron gửi Viettel. */
+  issue: async (id: number): Promise<InvoiceProps> => {
+    const res = await api.post(`/api/pos/invoices/${id}/issue`, {});
     return res.data;
   }
 };
