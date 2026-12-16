@@ -303,7 +303,7 @@ vi.mock("./VipCardDialog", () => ({
     ) : null
 }));
 
-vi.mock("../../invoices/components/InvoiceDialog", () => ({
+vi.mock("../../invoices/components/InvoiceRequestDialog", () => ({
   default: ({ open, orderId }: { open: boolean; orderId: number }) =>
     open ? <div data-testid="invoice-dialog">Invoice order {orderId}</div> : null
 }));

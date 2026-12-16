@@ -12,9 +12,23 @@ const BUSINESS_TAX_CODE = /^\d{10}(-\d{3})?$/;
 const PERSONAL_TAX_CODE = /^(\d{10}|\d{12})$/;
 
 const clean = (value?: string | null) => (value ?? "").trim();
-const normalizeTaxCode = (value?: string | null) => clean(value).replace(/\s+/g, "");
+export const normalizeTaxCode = (value?: string | null) => clean(value).replace(/\s+/g, "");
 
-const findTaxCodeFormatProblem = (buyer: BuyerDetails): string | null => {
+const CHECK_DIGIT_WEIGHTS = [31, 29, 23, 19, 17, 13, 7, 5, 3];
+
+/**
+ * Chữ số thứ 10 của MST là số kiểm tra. Backend không kiểm, nhưng Viettel từ chối MST sai số này sau khi
+ * khách đã trả tiền, nên form tại quầy chặn trước. Số định danh 12 số không có quy tắc này.
+ */
+const hasValidCheckDigit = (taxCode: string) => {
+  const digits = taxCode.slice(0, 10).split("").map(Number);
+  const sum = CHECK_DIGIT_WEIGHTS.reduce((total, weight, i) => total + weight * digits[i], 0);
+  return 10 - (sum % 11) === digits[9];
+};
+
+const findTaxCodeFormatProblem = (
+  buyer: Pick<BuyerDetails, "invoiceType" | "taxCode">
+): string | null => {
   const taxCode = normalizeTaxCode(buyer.taxCode);
   if (!taxCode) return null;
   if (buyer.invoiceType === "business") {
@@ -37,6 +51,18 @@ export const findBuyerProblems = (buyer: BuyerDetails): string[] => {
   const problems = missing.length ? [`Thiếu ${missing.join(", ")}`] : [];
   const formatProblem = findTaxCodeFormatProblem(buyer);
   return formatProblem ? [...problems, formatProblem] : problems;
+};
+
+/** Lỗi MST trên form nhập: sai định dạng hoặc sai số kiểm tra (null: trống hoặc hợp lệ). */
+export const findTaxCodeProblem = (
+  buyer: Pick<BuyerDetails, "invoiceType" | "taxCode">
+): string | null => {
+  const formatProblem = findTaxCodeFormatProblem(buyer);
+  if (formatProblem) return formatProblem.charAt(0).toUpperCase() + formatProblem.slice(1);
+
+  const taxCode = normalizeTaxCode(buyer.taxCode);
+  if (!taxCode || taxCode.length === 12 || hasValidCheckDigit(taxCode)) return null;
+  return "Mã số thuế không đúng, vui lòng kiểm tra lại từng số";
 };
 
 export const ISSUE_MODE_LABELS: Record<InvoiceIssueMode, string> = {
