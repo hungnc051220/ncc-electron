@@ -482,7 +482,20 @@ describe("AddSchedulingDialog (V3.2)", { timeout: 30000 }, () => {
     );
   });
 
-  it("3D film: U22 OFF and locked", async () => {
+  it("3D film with the new prices: U22 ON by default and saved", async () => {
+    const pricing = { ...NORMAL_PRICING, surchargeMode: "CONFIG" as const };
+    const state = await setup({ versionCode: "3D", pricing });
+    renderDialog();
+    const dialog = await openAndFill();
+    await waitForListPrices(dialog, /Ngày thường/);
+
+    expect(u22Checkbox(dialog)).toBeChecked();
+    expect(u22Checkbox(dialog)).toBeEnabled();
+    fireEvent.click(okButton(dialog));
+    await waitFor(() => expect(state.creates[0]).toMatchObject({ u22Enabled: true }));
+  });
+
+  it("3D film with the old prices: U22 OFF and locked", async () => {
     await setup({ versionCode: "3D" });
     renderDialog();
     const dialog = await openAndFill();
@@ -491,7 +504,7 @@ describe("AddSchedulingDialog (V3.2)", { timeout: 30000 }, () => {
     expect(u22Checkbox(dialog)).not.toBeChecked();
     expect(u22Checkbox(dialog)).toBeDisabled();
     expect(within(dialog).getByTestId("u22-screening-reason")).toHaveTextContent(
-      "Ưu đãi U22 chỉ áp dụng cho suất chiếu 2D."
+      "Phiên bản phim của suất chiếu này không áp dụng ưu đãi U22."
     );
   });
 

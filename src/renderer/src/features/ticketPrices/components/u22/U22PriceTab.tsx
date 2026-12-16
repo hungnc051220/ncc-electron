@@ -137,7 +137,8 @@ const U22PriceTab = ({ config, isLoading, error, onRetry }: U22PriceTabProps) =>
           data-testid="u22-long-film-note"
           title={
             <span>
-              Giá U22 trên <strong>chưa bao gồm phụ thu</strong>.
+              Giá U22 trên <strong>chưa bao gồm phụ thu 3D và phụ thu phim dài</strong>. Mỗi đơn 1
+              ghế thường hoặc ghế VIP, không áp dụng ghế đôi.
             </span>
           }
         />

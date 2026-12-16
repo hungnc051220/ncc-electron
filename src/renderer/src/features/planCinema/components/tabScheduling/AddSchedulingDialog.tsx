@@ -280,7 +280,7 @@ const AddSchedulingDialog = ({
   const isPricingSettled = isPlanPricingEnabled && pricingBlockReason === null;
   const pricingReason = isPlanPricingPlaceholder ? null : getPlanPricingReason(planPricing);
 
-  // Chính sách U22 theo suất: khóa TẮT ở Đồng giá / ngày lễ / ngày không áp ưu đãi / phiên bản không phải 2D; DB
+  // Chính sách U22 theo suất: khóa TẮT ở Đồng giá / ngày lễ / ngày không áp ưu đãi / phiên bản không hỗ trợ; DB
   // chưa có bảng chính sách thì khóa và không gửi; chưa đủ thông tin thì chặn lưu.
   const {
     data: pricingRules,
