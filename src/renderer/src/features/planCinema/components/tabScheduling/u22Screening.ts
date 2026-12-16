@@ -3,8 +3,8 @@
 // - Backend cũ (rules 404): ẩn, không gửi `u22Enabled`.
 // - DB chưa có bảng chính sách (`rules.ready = false` hoặc thiếu `schema.screeningPolicy`): hiện nhưng khóa, kèm
 //   lỗi tương thích, không gửi `u22Enabled` (backend từ chối U22 hoàn toàn trong thời gian này).
-// - Suất 2D hợp lệ: mặc định BẬT; người dùng tự bật/tắt. Suất chiếu sớm KHÔNG tự tắt.
-// - Đồng giá, ngày lễ, ngày không áp ưu đãi, phiên bản không phải 2D: TẮT và khóa, kèm lý do.
+// - Suất hợp lệ (2D; từ bảng giá mới thêm 3D): mặc định BẬT; người dùng tự bật/tắt. Suất chiếu sớm KHÔNG tự tắt.
+// - Đồng giá, ngày lễ, ngày không áp ưu đãi, phiên bản không hỗ trợ: TẮT và khóa, kèm lý do.
 // - Bỏ Đồng giá: khôi phục lựa chọn trước đó của người dùng (không bật lại nếu người dùng đã tự tắt).
 // - Chưa đủ thông tin (đang tải giá/quy tắc, chưa chọn phim): không kết luận được, chặn lưu.
 import { getApiErrorCode, getApiErrorDetails } from "@renderer/lib/apiError";
@@ -12,11 +12,12 @@ import type {
   HolidayProps,
   PlanPricingProps,
   PlanScreeningU22Policy,
+  PriceMechanism,
   PricingRules
 } from "@shared/types";
 
 export const U22_UNIFORM_PRICE_MESSAGE = "Suất chiếu Đồng giá không áp dụng ưu đãi U22.";
-export const U22_NOT_2D_MESSAGE = "Ưu đãi U22 chỉ áp dụng cho suất chiếu 2D.";
+export const U22_VERSION_MESSAGE = "Phiên bản phim của suất chiếu này không áp dụng ưu đãi U22.";
 export const U22_PROMOTION_EXCLUDED_MESSAGE =
   "Ngày không áp ưu đãi theo chính sách NCC: không áp dụng ưu đãi U22.";
 export const U22_SCHEMA_MISSING_MESSAGE =
@@ -27,8 +28,14 @@ const holidayMessage = (holidayName?: string | null) =>
     ? `Ngày lễ (${holidayName.trim()}): không áp dụng ưu đãi U22.`
     : "Ngày lễ: không áp dụng ưu đãi U22.";
 
-export const isU22Version = (versionCode?: string | null) =>
-  Boolean(versionCode?.toUpperCase().includes("2D"));
+/** Phiên bản phim được xét U22 theo cơ chế giá của suất (cùng quy tắc backend): giá cũ chỉ 2D, giá mới 2D và 3D. */
+export const isU22Version = (
+  versionCode: string | null | undefined,
+  mechanism: PriceMechanism | null | undefined
+) => {
+  const version = versionCode?.trim().toUpperCase() ?? "";
+  return version.includes("2D") || (version === "3D" && mechanism === "CONFIG");
+};
 
 export type U22CheckboxState = {
   /** Hiện checkbox (backend V3.2). */
@@ -92,7 +99,7 @@ export const getU22CheckboxState = ({
   if (!versionCode) {
     return { ...locked("Chọn phim để xác định ưu đãi U22."), undetermined: true };
   }
-  if (!isU22Version(versionCode)) return locked(U22_NOT_2D_MESSAGE);
+  if (!isU22Version(versionCode, "CONFIG")) return locked(U22_VERSION_MESSAGE);
   if (isUniform) return locked(U22_UNIFORM_PRICE_MESSAGE);
   if (!isPricingReady || !pricing) {
     return {
@@ -100,6 +107,7 @@ export const getU22CheckboxState = ({
       undetermined: true
     };
   }
+  if (!isU22Version(versionCode, pricing.surchargeMode)) return locked(U22_VERSION_MESSAGE);
   if (pricing.isHoliday) return locked(holidayMessage(pricing.holidayName));
   if (pricing.isPromotionExcluded) return locked(U22_PROMOTION_EXCLUDED_MESSAGE);
   return {
@@ -116,7 +124,7 @@ const U22_POLICY_INVALID_MESSAGES: Record<string, string> = {
   UNIFORM_PRICE: U22_UNIFORM_PRICE_MESSAGE,
   HOLIDAY: "Ngày chiếu là ngày lễ: không áp dụng ưu đãi U22.",
   PROMOTION_EXCLUDED: U22_PROMOTION_EXCLUDED_MESSAGE,
-  UNSUPPORTED_VERSION: U22_NOT_2D_MESSAGE
+  UNSUPPORTED_VERSION: U22_VERSION_MESSAGE
 };
 
 /**
@@ -140,7 +148,7 @@ export const getU22PolicyInvalidMessage = (error: unknown): string | null => {
  * Trạng thái cột "Ưu đãi U22" của một suất trong danh sách Giờ chiếu:
  * - `success` "Có thể áp dụng": được xét U22 (còn tùy khách hàng); thao tác nhỏ "Tắt".
  * - `warning` "Không áp dụng": quản lý đã tắt U22 cho suất hợp lệ; thao tác nhỏ "Bật lại".
- * - `error` "Không áp dụng": điều kiện bắt buộc (ngày lễ, ngày không áp U22, Đồng giá, phiên bản không phải 2D),
+ * - `error` "Không áp dụng": điều kiện bắt buộc (ngày lễ, ngày không áp U22, Đồng giá, phiên bản không hỗ trợ),
  *   kèm lý do ngắn; KHÔNG có thao tác bật (backend chắc chắn từ chối).
  * - `default` "Chưa xác định": thiếu dữ liệu (chính sách suất, chính sách ngày hoặc phiên bản phim), không thao tác.
  */
@@ -168,11 +176,12 @@ const U22_STATUS_TOOLTIPS = {
   holiday: "Suất chiếu thuộc ngày lễ, không áp dụng ưu đãi U22.",
   promotionExcluded: "Ngày chiếu không áp dụng ưu đãi U22 theo chính sách NCC.",
   uniform: U22_UNIFORM_PRICE_MESSAGE,
-  version: U22_NOT_2D_MESSAGE,
+  version: U22_VERSION_MESSAGE,
   manualOff: "Ưu đãi U22 đã được tắt cho suất chiếu này.",
   unavailable: "Chưa đọc được chính sách U22 của suất chiếu.",
   dayUnknown: "Chưa tải được chính sách của ngày chiếu, chưa xác định được ưu đãi U22.",
-  versionUnknown: "Chưa xác định được phiên bản phim của suất, chưa xác định được ưu đãi U22."
+  versionUnknown: "Chưa xác định được phiên bản phim của suất, chưa xác định được ưu đãi U22.",
+  mechanismUnknown: "Chưa xác định được bảng giá của suất, chưa xác định được ưu đãi U22."
 } as const;
 
 const unknownStatus = (tooltip: string): ScreeningU22Status => ({
@@ -194,7 +203,7 @@ const blockedStatus = (reason: string, tooltip: string): ScreeningU22Status => (
 /**
  * Trạng thái U22 của một suất, theo đúng thứ tự backend kiểm tra (ngày lễ → ngày không áp U22 → Đồng giá → phiên
  * bản). `u22Enabled = false` chỉ được coi là "tắt thủ công" (có "Bật lại") khi đã biết chắc không có điều kiện bắt
- * buộc nào; thiếu dữ liệu thì trả "Chưa xác định", không bao giờ mặc định "Có thể áp dụng". Suất chiếu sớm 2D không bị
+ * buộc nào; thiếu dữ liệu thì trả "Chưa xác định", không bao giờ mặc định "Có thể áp dụng". Suất chiếu sớm không bị
  * chặn. `null` khi backend chưa trả `u22Policy`.
  */
 export const getScreeningU22Status = ({
@@ -210,7 +219,12 @@ export const getScreeningU22Status = ({
     return blockedStatus("Ngày không áp U22", U22_STATUS_TOOLTIPS.promotionExcluded);
   }
   if (policy.priceMode === "UNIFORM") return blockedStatus("Đồng giá", U22_STATUS_TOOLTIPS.uniform);
-  if (versionCode && !isU22Version(versionCode)) {
+  const dependsOnPrices =
+    isU22Version(versionCode, "CONFIG") && !isU22Version(versionCode, "LEGACY");
+  if (dependsOnPrices && policy.priceMechanism === null) {
+    return unknownStatus(U22_STATUS_TOOLTIPS.mechanismUnknown);
+  }
+  if (versionCode && !isU22Version(versionCode, policy.priceMechanism)) {
     return blockedStatus(
       `Không hỗ trợ ${versionCode.trim().toUpperCase()}`,
       U22_STATUS_TOOLTIPS.version

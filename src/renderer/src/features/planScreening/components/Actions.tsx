@@ -2547,7 +2547,6 @@ const Actions = ({
           selectedSeats={selectedSeats}
           hasSeatTypeDiscount={!isFestival && Object.keys(selectedDiscountGroups).length > 0}
           isFestival={isFestival}
-          filmVersionCode={data.filmInfo.versionCode}
         />
       )}
 

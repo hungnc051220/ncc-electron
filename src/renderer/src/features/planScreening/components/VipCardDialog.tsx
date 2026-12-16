@@ -41,7 +41,6 @@ interface VipCardDialogProps {
   hasSeatTypeDiscount: boolean;
   /** Suất Liên hoan phim: thẻ chỉ để nhận diện khách, không voucher/U22/đổi điểm. */
   isFestival?: boolean;
-  filmVersionCode?: string;
 }
 
 type NoticeTone = "warning" | "info" | "neutral";
@@ -52,7 +51,10 @@ const U22_REASON_MESSAGES: Record<string, string> = {
   not_u22: "Thẻ thành viên không đủ điều kiện ưu đãi U22.",
   converted_to_member: "Thẻ U22 không còn hiệu lực vì khách hàng đã quá 22 tuổi.",
   card_not_found: "Không tìm thấy thẻ thành viên.",
-  not_2d: "Ưu đãi U22 chỉ áp dụng cho suất chiếu 2D.",
+  not_2d: "Phiên bản phim của suất chiếu này không áp dụng ưu đãi U22. Giá vé giữ nguyên.",
+  // Mọi suất chiếu: đơn U22 đúng 1 ghế thường hoặc VIP. Chọn nhiều ghế đã bị khóa trước khi gọi backend.
+  single_seat_only: "Ưu đãi U22 chỉ áp dụng cho đơn có đúng 1 ghế.",
+  seat_not_eligible: "Ghế đôi không áp dụng ưu đãi U22. Vui lòng chọn ghế thường hoặc ghế VIP.",
   // Ngày được NCC đánh dấu "Không áp ưu đãi" (không phải ngày lễ). Chỉ U22 bị chặn tự động.
   promotion_excluded: "Ngày/suất chiếu này không áp dụng ưu đãi U22 theo chính sách NCC.",
   // Chính sách U22 theo suất (suất Đồng giá, hoặc suất đã tắt U22).
@@ -261,8 +263,7 @@ const VipCardDialog = ({
   planScreenId,
   selectedSeats,
   hasSeatTypeDiscount,
-  isFestival = false,
-  filmVersionCode
+  isFestival = false
 }: VipCardDialogProps) => {
   const { message } = useAntdApp();
   // Đã giảm giá theo loại vé hoặc suất Liên hoan phim: chỉ áp mã khách hàng, không ưu đãi nào khác.
@@ -386,21 +387,15 @@ const VipCardDialog = ({
   );
 
   const isU22Member = customer?.currentCardId === 12;
-  // U22 chỉ áp cho suất 2D (2D, IMAX_2D), cùng quy tắc với backend: suất khác khóa hẳn lựa chọn U22 để không
-  // gửi U22Ticket cho một đơn mà POS không giảm giá.
-  const is2DVersion = useMemo(
-    () => filmVersionCode?.toUpperCase().includes("2D") ?? false,
-    [filmVersionCode]
-  );
   const voucherItems = useMemo(() => vouchers?.items ?? [], [vouchers?.items]);
   const isSingleSeatSelected = selectedSeats.length === 1;
   const isU22UsedToday = u22ValidationReason === "used_today";
   const isU22Holiday = u22ValidationReason === "holiday";
-  // Kiểm tra xong mà không có giá U22 (lỗi, ngày lễ, backend cũ, thẻ không đủ điều kiện): khóa U22.
+  // Phiên bản phim, loại ghế và giá U22 do backend quyết định khi kiểm tra thẻ (`validateVoucher`).
+  // Kiểm tra xong mà không có giá U22 (lỗi, ngày lễ, backend cũ, thẻ/suất/ghế không đủ điều kiện): khóa U22.
   const isU22PriceMissing =
     isCurrentCustomerSearched &&
     isU22Member &&
-    is2DVersion &&
     isSingleSeatSelected &&
     !isValidatingU22 &&
     !u22Price;
@@ -408,7 +403,6 @@ const VipCardDialog = ({
     !isCurrentCustomerSearched ||
     isPromotionLocked ||
     !isU22Member ||
-    !is2DVersion ||
     !isSingleSeatSelected ||
     isValidatingU22 ||
     isU22UsedToday ||
@@ -615,20 +609,12 @@ const VipCardDialog = ({
     }
 
     // Giá U22 do backend trả theo thứ của ngày suất chiếu; không có giá thì radio U22 đã bị khóa.
-    if (voucherType === "u22" && is2DVersion && u22Price) {
+    if (voucherType === "u22" && u22Price) {
       return Math.max(baseTotal - u22Price, 0);
     }
 
     return 0;
-  }, [
-    isPromotionLocked,
-    is2DVersion,
-    selectedSeats,
-    selectedVoucher,
-    totalPrice,
-    u22Price,
-    voucherType
-  ]);
+  }, [isPromotionLocked, selectedSeats, selectedVoucher, totalPrice, u22Price, voucherType]);
 
   const finalAmount = useMemo(
     () => (totalPrice || 0) - discountAmount,
@@ -1062,13 +1048,6 @@ const VipCardDialog = ({
                 record.vouchers?.length ? "cursor-pointer" : "cursor-not-allowed opacity-60"
               }
             />
-          )}
-
-          {isCurrentCustomerSearched && !isPromotionLocked && isU22Member && !is2DVersion && (
-            <NoticeCard tone="warning" icon={<AlertTriangle size={14} strokeWidth={2.25} />}>
-              Ưu đãi U22 chỉ áp dụng cho suất chiếu 2D
-              {filmVersionCode ? ` (suất này: ${filmVersionCode})` : ""}. Giá vé giữ nguyên.
-            </NoticeCard>
           )}
 
           <div className="rounded-md border border-slate-200 bg-gray-100 p-4 dark:border-white/10 dark:bg-app-bg-container">

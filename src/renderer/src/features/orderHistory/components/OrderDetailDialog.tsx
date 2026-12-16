@@ -250,6 +250,7 @@ const OrderDetailDialog = ({
    * `ready` (dòng danh sách/cache cũ) chưa biết đơn có voucher hay không nên không hiện số tiền trả.
    */
   const paperVoucher = isDetailReady ? (currentDetail?.paperVoucher ?? null) : null;
+  const u22Surcharge = currentDetail?.u22Surcharge;
   const currentOrderId = currentOrder?.id ?? 0;
   const currentPlanScreeningId =
     currentDetail?.planScreening?.id ?? currentOrder?.planScreenId ?? 0;
@@ -1569,18 +1570,18 @@ const OrderDetailDialog = ({
                     valueClassName: "text-rose-600"
                   }
                 )}
-                {!!currentDetail?.u22Surcharge?.filmSurcharge && (
+                {u22Surcharge && (u22Surcharge.versionSurcharge || u22Surcharge.filmSurcharge) ? (
                   <>
-                    {renderInfoRow(
-                      "Giá U22",
-                      formatMoney(currentDetail.u22Surcharge.u22ConfigPrice)
-                    )}
-                    {renderInfoRow(
-                      "Phụ thu phim dài",
-                      `+${formatMoney(currentDetail.u22Surcharge.filmSurcharge)}`
-                    )}
+                    {renderInfoRow("Giá U22", formatMoney(u22Surcharge.u22ConfigPrice))}
+                    {!!u22Surcharge.versionSurcharge &&
+                      renderInfoRow("Phụ thu 3D", `+${formatMoney(u22Surcharge.versionSurcharge)}`)}
+                    {!!u22Surcharge.filmSurcharge &&
+                      renderInfoRow(
+                        "Phụ thu phim dài",
+                        `+${formatMoney(u22Surcharge.filmSurcharge)}`
+                      )}
                   </>
-                )}
+                ) : null}
                 {renderInfoRow("Điểm thưởng đã áp dụng", `-${formatMoney(pricePointReward)}`, {
                   valueClassName: "text-rose-600"
                 })}

@@ -8,6 +8,7 @@ import { useSwapSeats } from "@renderer/hooks/orders/useSwapSeats";
 import { useUpdateOrder } from "@renderer/hooks/orders/useUpdateOrder";
 import { planScreeningsKeys } from "@renderer/hooks/planScreenings/keys";
 import { usePlanScreeningDetail } from "@renderer/hooks/planScreenings/usePlanScreeningDetail";
+import { useSeatTypes } from "@renderer/hooks/seatTypes/useSeatTypes";
 import { getApiErrorMessage } from "@renderer/lib/apiError";
 import { formatMoney, resolveOrderPaymentStatus } from "@renderer/lib/utils";
 import { ListSeat, OrderStatus } from "@shared/types";
@@ -18,6 +19,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import Seats from "../planScreening/components/Seats";
 import { FESTIVAL_SWAP_BLOCKED_MESSAGE, isFestivalFilm } from "../planScreening/festivalPolicy";
+import { getU22SwapState } from "./u22SwapSeats";
 
 const buildSeatFieldsByFloor = (selectedSeats: ListSeat[]) => {
   const floors = [1, 2, 3] as const;
@@ -93,6 +95,14 @@ const OrderHistorySwapSeatsPage = () => {
     !!planScreeningDetail?.filmInfo &&
     isFestivalFilm(sourceScreening.filmInfo.statusCode) !==
       isFestivalFilm(planScreeningDetail.filmInfo.statusCode);
+  const { data: seatTypes } = useSeatTypes({ current: 1, pageSize: 1000 });
+  const u22Swap = getU22SwapState({
+    order: orderDetail?.order,
+    planScreeningId,
+    selectedSeats,
+    seatTypes: seatTypes?.data ?? []
+  });
+  const u22BlockedMessage = u22Swap?.blockedMessage ?? null;
   const swapSeats = useSwapSeats();
   const updateOrder = useUpdateOrder();
   const [isCancelReservePending, setIsCancelReservePending] = useState(false);
@@ -102,10 +112,15 @@ const OrderHistorySwapSeatsPage = () => {
     [orderDetail]
   );
 
-  const totalPrice = useMemo(
+  const listPrice = useMemo(
     () => selectedSeats.reduce((total, seat) => total + seat.price, 0),
     [selectedSeats]
   );
+  // Vé U22 đổi trong cùng suất giữ nguyên giá đã bán, không tính theo giá niêm yết của ghế mới.
+  const totalPrice =
+    selectedSeats.length > 0 && typeof u22Swap?.keptPrice === "number"
+      ? u22Swap.keptPrice
+      : listPrice;
 
   const selectedSeatText = useMemo(
     () => selectedSeats.map((seat) => seat.code).join(", "),
@@ -130,6 +145,11 @@ const OrderHistorySwapSeatsPage = () => {
 
     if (isFestivalSwapBlocked) {
       message.error(FESTIVAL_SWAP_BLOCKED_MESSAGE);
+      return;
+    }
+
+    if (u22BlockedMessage) {
+      message.error(u22BlockedMessage);
       return;
     }
 
@@ -292,6 +312,19 @@ const OrderHistorySwapSeatsPage = () => {
                     {FESTIVAL_SWAP_BLOCKED_MESSAGE}
                   </p>
                 )}
+                {u22Swap && (
+                  <p
+                    data-testid="u22-swap-note"
+                    className={
+                      u22BlockedMessage
+                        ? "col-span-2 text-xs font-semibold text-amber-700 dark:text-amber-300"
+                        : "col-span-2 text-xs text-slate-500 dark:text-slate-300"
+                    }
+                  >
+                    {u22BlockedMessage ??
+                      "Vé U22: đổi giữa ghế thường và ghế VIP, giữ nguyên giá vé."}
+                  </p>
+                )}
               </div>
               <div className="flex shrink-0 items-center gap-1.5 rounded-md border border-slate-200/80 bg-white/80 p-1 shadow-sm backdrop-blur-sm dark:border-white/10 dark:bg-slate-950/35">
                 <Button
@@ -302,9 +335,14 @@ const OrderHistorySwapSeatsPage = () => {
                   disabled={
                     selectedSeats.length !== requiredSeatCount ||
                     isCancelReservePending ||
-                    isFestivalSwapBlocked
+                    isFestivalSwapBlocked ||
+                    u22BlockedMessage !== null
                   }
-                  title={isFestivalSwapBlocked ? FESTIVAL_SWAP_BLOCKED_MESSAGE : undefined}
+                  title={
+                    isFestivalSwapBlocked
+                      ? FESTIVAL_SWAP_BLOCKED_MESSAGE
+                      : (u22BlockedMessage ?? undefined)
+                  }
                   onClick={handleSwapSeats}
                 >
                   Đổi ghế
