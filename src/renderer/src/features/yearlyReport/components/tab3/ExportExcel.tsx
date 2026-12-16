@@ -13,6 +13,9 @@ type Props = {
   year: number;
 };
 
+const toPartnerRevenue = (value: TreeRow[string]) =>
+  value === null ? "Chưa xác định" : Number(value || 0);
+
 const ExportRevenueExcelButton = ({
   treeData,
   fileName = "bao-cao-nam-doanh-thu-doi-tac.xlsx",
@@ -65,11 +68,11 @@ const ExportRevenueExcelButton = ({
       const values: (string | number)[] = [" ".repeat(level * 2) + row.name];
 
       QUARTERS.forEach((quarter) => {
-        values.push(Number(row[`q${quarter}PartnerRevenue`] || 0));
+        values.push(toPartnerRevenue(row[`q${quarter}PartnerRevenue`]));
         values.push(Number(row[`q${quarter}Revenue`] || 0));
       });
 
-      values.push(Number(row.totalPartnerRevenue || 0));
+      values.push(toPartnerRevenue(row.totalPartnerRevenue));
       values.push(Number(row.totalRevenue || 0));
 
       const excelRow = ws.addRow(values);

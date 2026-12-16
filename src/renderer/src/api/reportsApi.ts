@@ -10,8 +10,8 @@ import {
   ReportMonthlyRevenueTicketByStaffProps,
   ReportRevenueFilmByStaffProps,
   ReportRevenueFilmProps,
+  ReportRevenueSharingByFilmResponse,
   ReportRevenueSharingDetailResponse,
-  ReportRevenueSharingProps,
   ReportRevenueStaffProps,
   ReportU22UsageProps,
   ReportVoucherUsageProps,
@@ -133,8 +133,8 @@ export const reportsApi = {
   },
   getReportRevenueSharing: async (
     dto?: ReportRevenueSharingDto
-  ): Promise<ReportRevenueSharingProps[]> => {
-    const res = await api.post("/api/reports/revenue-sharing", dto);
+  ): Promise<ReportRevenueSharingByFilmResponse> => {
+    const res = await api.post("/api/reports/revenue-sharing/by-film", dto);
     return res.data;
   },
   getReportRevenueSharingDetails: async (

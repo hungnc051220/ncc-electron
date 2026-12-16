@@ -9,7 +9,7 @@ import { useSharingRates } from "@renderer/hooks/sharingRates/useSharingRates";
 import { useUpdateSharingRate } from "@renderer/hooks/sharingRates/useUpdateSharingRate";
 import { getApiErrorMessage } from "@renderer/lib/apiError";
 import { rangePresets } from "@renderer/lib/dateRangePresets";
-import { ReportRevenueSharingProps } from "@shared/types";
+import { RevenueSharingFilmProps } from "@shared/types";
 import { useQuery } from "@tanstack/react-query";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
@@ -40,7 +40,10 @@ type FieldType = {
 interface RevenueSharingDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  editingRevenueSharing?: ReportRevenueSharingProps | null;
+  editingRevenueSharing?: Pick<
+    RevenueSharingFilmProps,
+    "filmId" | "filmName" | "manufacturerId" | "manufacturerName"
+  > | null;
 }
 
 const emptyRow: SharingRateFormItem = {
