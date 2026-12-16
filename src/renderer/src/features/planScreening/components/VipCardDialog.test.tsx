@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ListSeat } from "@shared/types";
 import { formatMoney } from "@renderer/lib/utils";
 import { ordersApi } from "@renderer/api/orders.api";
@@ -12,6 +12,12 @@ const mocks = vi.hoisted(() => ({
     fullName: "Khách hàng thử nghiệm",
     currentCardId: 12,
     cardLevel: { currentPointBalance: 10000 }
+  } as {
+    id: number;
+    fullName: string;
+    currentCardId: number;
+    u22Eligible?: boolean;
+    cardLevel: { currentPointBalance: number };
   },
   vouchers: {
     items: [
@@ -261,6 +267,64 @@ describe("VipCardDialog U22 price from the backend", { timeout: 30000 }, () => {
       );
     }
   );
+
+  describe("U22 right apart from the member tier", () => {
+    const u22Card = mocks.customer;
+    afterEach(() => {
+      mocks.customer = u22Card;
+    });
+
+    it("offers U22 to a VIP customer NCC approved", async () => {
+      mocks.customer = { ...u22Card, currentCardId: 6, u22Eligible: true };
+      vi.mocked(ordersApi.validateVoucher).mockResolvedValue(U22_APPLIED);
+      const props = await searchCard();
+
+      await waitFor(() => expect(screen.getByRole("radio", { name: U22_RADIO })).toBeEnabled());
+      fireEvent.click(screen.getByRole("radio", { name: U22_RADIO }));
+      confirmBooking();
+      expect(props.onBooking).toHaveBeenCalledWith(
+        expect.objectContaining({ voucherCode: "U22Ticket", expectedU22Price: 55000 })
+      );
+    });
+
+    it("says why a U22 card no longer gets the price after the 22nd birthday", async () => {
+      mocks.customer = { ...u22Card, u22Eligible: false };
+      vi.mocked(ordersApi.validateVoucher).mockResolvedValue({
+        isValid: false,
+        discountAmount: 0,
+        reason: "converted_to_member"
+      });
+      await searchCard();
+
+      expect(
+        await screen.findByText("Ưu đãi U22 đã hết hiệu lực vì khách hàng đã đủ 22 tuổi.")
+      ).toBeInTheDocument();
+      expect(screen.getByRole("radio", { name: U22_RADIO })).toBeDisabled();
+    });
+
+    it("does not ask for a U22 price for a VIP customer without the right", async () => {
+      mocks.customer = { ...u22Card, currentCardId: 6, u22Eligible: false };
+      render(
+        <VipCardDialog
+          open
+          onCancel={vi.fn()}
+          onBooking={vi.fn()}
+          totalPrice={100000}
+          planScreenId={1}
+          selectedSeats={selectedSeats}
+          hasSeatTypeDiscount={false}
+          filmVersionCode="2D"
+        />
+      );
+      fireEvent.change(screen.getByPlaceholderText("Nhập số thẻ"), { target: { value: "VIP123" } });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Tìm kiếm" }));
+      });
+
+      expect(ordersApi.validateVoucher).not.toHaveBeenCalled();
+      expect(screen.getByRole("radio", { name: U22_RADIO })).toBeDisabled();
+    });
+  });
 
   it("locks U22 on a holiday and names the holiday", async () => {
     vi.mocked(ordersApi.validateVoucher).mockResolvedValue({

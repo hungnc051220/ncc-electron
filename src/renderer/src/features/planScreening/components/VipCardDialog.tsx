@@ -50,7 +50,7 @@ type NoticeTone = "warning" | "info" | "neutral";
 const U22_REASON_MESSAGES: Record<string, string> = {
   price_not_eligible: "Giá vé suất này không cao hơn giá U22, không áp dụng ưu đãi U22.",
   not_u22: "Thẻ thành viên không đủ điều kiện ưu đãi U22.",
-  converted_to_member: "Thẻ U22 không còn hiệu lực vì khách hàng đã quá 22 tuổi.",
+  converted_to_member: "Ưu đãi U22 đã hết hiệu lực vì khách hàng đã đủ 22 tuổi.",
   card_not_found: "Không tìm thấy thẻ thành viên.",
   not_2d: "Ưu đãi U22 chỉ áp dụng cho suất chiếu 2D.",
   // Ngày được NCC đánh dấu "Không áp ưu đãi" (không phải ngày lễ). Chỉ U22 bị chặn tự động.
@@ -385,7 +385,9 @@ const VipCardDialog = ({
     Boolean(customer?.id) && !isPromotionLocked
   );
 
-  const isU22Member = customer?.currentCardId === 12;
+  // Khách VIP/VVIP được NCC duyệt U22 vẫn có ưu đãi U22 (`u22Eligible`). Thẻ hạng U22 luôn hỏi backend: thẻ đã đủ 22
+  // tuổi nhận lý do để hiện cho nhân viên, và backend cũ chưa trả `u22Eligible` vẫn chạy như trước.
+  const isU22Member = Boolean(customer?.u22Eligible) || customer?.currentCardId === 12;
   // U22 chỉ áp cho suất 2D (2D, IMAX_2D), cùng quy tắc với backend: suất khác khóa hẳn lựa chọn U22 để không
   // gửi U22Ticket cho một đơn mà POS không giảm giá.
   const is2DVersion = useMemo(
@@ -528,7 +530,7 @@ const VipCardDialog = ({
       isFestival ||
       !lastSearched ||
       !customer?.id ||
-      customer.currentCardId !== 12 ||
+      !isU22Member ||
       !isSingleSeatSelected
     ) {
       return;
@@ -581,9 +583,9 @@ const VipCardDialog = ({
       isCancelled = true;
     };
   }, [
-    customer?.currentCardId,
     customer?.id,
     isFestival,
+    isU22Member,
     lastSearched,
     open,
     planScreenId,
