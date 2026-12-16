@@ -29,6 +29,18 @@ export interface InvoiceProps {
 
 export type InvoiceIssueMode = "now" | "later";
 
+/** `GET /api/pos/invoices/latest-buyer`: điền sẵn form lấy hóa đơn. */
+export type LatestInvoiceBuyer = {
+  [Field in
+    | "partyA"
+    | "address"
+    | "taxCode"
+    | "phoneNumber"
+    | "email"
+    | "citizenId"
+    | "representative"]?: string | null;
+} & { invoiceType?: InvoiceProps["invoiceType"] | null };
+
 /** `GET /api/pos/invoices/pending`: yêu cầu chờ kế toán xuất (cũ nhất trước, tối đa 500 dòng). */
 export interface PendingInvoiceList {
   total: number;
