@@ -47,6 +47,8 @@ export interface MemberCustomerListItem {
   points: number | null;
   cardIssuedOn: string | null;
   active: boolean;
+  /** Nhân viên đã khóa: không đăng nhập, không mua vé bằng tài khoản này. Khác `active` của dữ liệu cũ. */
+  locked: boolean;
   sync: CustomerSync;
 }
 
@@ -93,6 +95,17 @@ export interface CustomerU22Review {
   reviewedByName: string | null;
 }
 
+/** Một lần khóa; `unlockedAt` là `null` khi tài khoản vẫn đang khóa. */
+export interface CustomerLock {
+  id: number;
+  lockReason: string;
+  lockedAt: string;
+  lockedByName: string;
+  unlockReason: string | null;
+  unlockedAt: string | null;
+  unlockedByName: string | null;
+}
+
 export interface MemberCustomer extends MemberCustomerProfile {
   lastActivityAt: string | null;
   cardIssuedAt: string | null;
@@ -102,6 +115,8 @@ export interface MemberCustomer extends MemberCustomerProfile {
   legacyPointReward: number;
   legacyPointCard: number;
   u22Reviews: CustomerU22Review[];
+  /** Mới nhất trước. */
+  locks: CustomerLock[];
   u22Request: U22RequestInfo | null;
   nextSyncAttemptAt: string | null;
 }
@@ -130,6 +145,7 @@ export interface CustomerListQuery extends CustomerPageQuery {
   keyword?: string;
   tier?: CustomerTier | "NONE";
   active?: boolean;
+  locked?: boolean;
   syncStatus?: CustomerSyncStatus;
   sort?: CustomerSort;
 }
@@ -184,6 +200,8 @@ export interface CustomerLoyalty {
   nextTierName: string | null;
   nextTierThreshold: number | null;
   remainingToNextTier: number | null;
+  /** Ngày cuối được giữ hạng dù chi tiêu không đủ, do NCC duyệt. Backend cũ không trả trường này. */
+  tierHeldUntil?: string | null;
 }
 
 export interface CustomerTierHistoryItem {

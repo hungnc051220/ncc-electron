@@ -10,7 +10,8 @@ import { useLocation, useSearchParams } from "react-router";
 import { CUSTOMERS_ROUTE, SYNC_STATUS_LABEL } from "./customer.utils";
 
 export type TierFilter = CustomerTier | "NONE";
-export type ActiveFilter = "true" | "false";
+/** `true`, `false`: cột trạng thái của dữ liệu cũ. `locked`: tài khoản nhân viên đã khóa. */
+export type ActiveFilter = "true" | "false" | "locked";
 
 export const CUSTOMER_PAGE_SIZES = [20, 50, 100];
 const SORTS: CustomerSort[] = [
@@ -41,7 +42,7 @@ const readState = (params: URLSearchParams): CustomerListState => {
   const pageSize = toPositiveInt(params.get("pageSize"), CUSTOMER_PAGE_SIZES[0]);
   return {
     tier: oneOf<TierFilter>(params.get("tier"), [...CUSTOMER_TIERS, "NONE"]),
-    active: oneOf<ActiveFilter>(params.get("active"), ["true", "false"]),
+    active: oneOf<ActiveFilter>(params.get("active"), ["true", "false", "locked"]),
     sync: oneOf(params.get("sync"), Object.keys(SYNC_STATUS_LABEL) as CustomerSyncStatus[]),
     sort: oneOf(params.get("sort"), SORTS),
     current: toPositiveInt(params.get("current"), 1),
@@ -78,7 +79,8 @@ export const toCustomerListQuery = (
 ): CustomerListQuery => ({
   keyword: keyword || undefined,
   tier,
-  active: active === undefined ? undefined : active === "true",
+  active: active === undefined || active === "locked" ? undefined : active === "true",
+  locked: active === "locked" ? true : undefined,
   syncStatus: sync,
   sort,
   current,

@@ -47,7 +47,7 @@ const getHistory =
     get<CustomerPage<T>>(`/${id}/${path}`, query);
 
 /**
- * API "Quản lý khách hàng" (quyền `customers`, `customer_u22`, `customer_sync`, backend kiểm tra lại từng route).
+ * API "Quản lý khách hàng" (quyền `customers`, `customer_u22`, `customer_sync`, `customer_lock`, backend kiểm tra lại từng route).
  * Không có API đổi hạng, điểm, mã thẻ hay xoá khách hàng. `customer.api.ts` là API tra thẻ khi bán vé.
  */
 export const customersApi = {
@@ -67,6 +67,10 @@ export const customersApi = {
     post<MemberCustomer>(`/${id}/u22/approve`, { revision, documentsChecked: true }),
   rejectU22: ({ id, reason }: { id: number; reason: string }) =>
     post<MemberCustomer>(`/${id}/u22/reject`, { reason }),
+  lock: ({ id, reason }: { id: number; reason: string }) =>
+    post<MemberCustomer>(`/${id}/lock`, { reason }),
+  unlock: ({ id, reason }: { id: number; reason: string }) =>
+    post<MemberCustomer>(`/${id}/unlock`, { reason }),
   getLoyalty: (id: number) => get<CustomerLoyalty>(`/${id}/loyalty`),
   getTierHistory: getHistory<CustomerTierHistoryItem>("tier-history"),
   getPoints: getHistory<CustomerPointItem>("points"),

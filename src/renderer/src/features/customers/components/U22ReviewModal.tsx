@@ -9,7 +9,7 @@ import {
   formatDateTime,
   formatDay,
   isU22Blocking,
-  U22_REASON_MAX_LENGTH,
+  REASON_MAX_LENGTH,
   U22_REJECT_SUGGESTIONS,
   type CustomerError
 } from "../customer.utils";
@@ -206,7 +206,7 @@ const U22ReviewModal = ({ customer, request, onClose, onOpenCustomer }: U22Revie
               aria-label="Lý do từ chối"
               placeholder="Lý do từ chối (chỉ lưu nội bộ)"
               rows={2}
-              maxLength={U22_REASON_MAX_LENGTH}
+              maxLength={REASON_MAX_LENGTH}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
             />

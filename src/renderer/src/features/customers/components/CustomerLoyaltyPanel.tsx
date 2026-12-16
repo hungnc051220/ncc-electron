@@ -3,7 +3,7 @@ import { formatMoney, formatNumber } from "@renderer/lib/utils";
 import type { MemberCustomer } from "@shared/types";
 import { Alert, Button, Progress, Skeleton } from "antd";
 import type { ReactNode } from "react";
-import { EMPTY, formatDateTime, getCustomerErrorMessage } from "../customer.utils";
+import { EMPTY, formatDateTime, formatDay, getCustomerErrorMessage } from "../customer.utils";
 
 const Figure = ({ label, children }: { label: ReactNode; children: ReactNode }) => (
   <div className="min-w-0">
@@ -65,6 +65,9 @@ const CustomerLoyaltyPanel = ({ customer }: { customer: MemberCustomer }) => {
           {data.yearSpending === null ? EMPTY : formatMoney(data.yearSpending)}
         </Figure>
       </div>
+      {data.tierHeldUntil && (
+        <div>Hạng được bảo lưu đến hết ngày {formatDay(data.tierHeldUntil)}.</div>
+      )}
       {!isTierDifferent && nextTierName && nextTierThreshold && remainingToNextTier !== null && (
         <div>
           <Progress

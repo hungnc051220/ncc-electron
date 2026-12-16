@@ -32,6 +32,7 @@ export const customerDetailPath = (id: number) => `${CUSTOMERS_ROUTE}/${id}`;
 export const CUSTOMER_PERMISSION_KEY = "customers";
 export const CUSTOMER_U22_PERMISSION_KEY = "customer_u22";
 export const CUSTOMER_SYNC_PERMISSION_KEY = "customer_sync";
+export const CUSTOMER_LOCK_PERMISSION_KEY = "customer_lock";
 
 export interface CustomerPermissions {
   canList: boolean;
@@ -42,6 +43,7 @@ export interface CustomerPermissions {
   canApproveU22: boolean;
   canViewSync: boolean;
   canResync: boolean;
+  canLock: boolean;
 }
 
 /** Cùng quy tắc với backend: mỗi thao tác cần đúng quyền của nó, thiếu khoá thì không có quyền. */
@@ -55,7 +57,8 @@ export const resolveCustomerPermissions = (
   canListU22: can(CUSTOMER_U22_PERMISSION_KEY, "list"),
   canApproveU22: can(CUSTOMER_U22_PERMISSION_KEY, "approve"),
   canViewSync: can(CUSTOMER_SYNC_PERMISSION_KEY, "view"),
-  canResync: can(CUSTOMER_SYNC_PERMISSION_KEY, "update")
+  canResync: can(CUSTOMER_SYNC_PERMISSION_KEY, "update"),
+  canLock: can(CUSTOMER_LOCK_PERMISSION_KEY, "update")
 });
 
 /* ---------- Nhãn ---------- */
@@ -244,7 +247,7 @@ export const u22NoticeColor = (notice: U22Notice) => {
   return notice === "SPENDING_TIER" ? "default" : "warning";
 };
 
-export const U22_REASON_MAX_LENGTH = 500;
+export const REASON_MAX_LENGTH = 500;
 /** Gợi ý để nhân viên chọn nhanh, vẫn sửa được. */
 export const U22_REJECT_SUGGESTIONS = [
   "Thông tin không khớp giấy tờ",
@@ -350,6 +353,7 @@ export type CustomerErrorKind =
   | "u22Handled"
   | "u22NotEligible"
   | "u22IdCardInUse"
+  | "lockChanged"
   | "notReady"
   | "unsupported"
   | "network"
@@ -373,6 +377,7 @@ const KIND_BY_CODE: Record<string, CustomerErrorKind> = {
   CUSTOMER_U22_REQUEST_NOT_FOUND: "u22Handled",
   CUSTOMER_U22_NOT_ELIGIBLE: "u22NotEligible",
   CUSTOMER_U22_ID_CARD_IN_USE: "u22IdCardInUse",
+  CUSTOMER_LOCK_UNCHANGED: "lockChanged",
   CUSTOMER_MANAGEMENT_NOT_READY: "notReady"
 };
 

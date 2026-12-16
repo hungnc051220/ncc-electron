@@ -55,6 +55,19 @@ export const CustomerTierCell = ({ tier, tierName, u22 }: TierOwner) => (
   </div>
 );
 
+export const CustomerLockedTag = () => (
+  <Tag className="m-0!" color="error">
+    Đã khóa
+  </Tag>
+);
+
+/** Khóa của nhân viên quan trọng hơn cột trạng thái của dữ liệu cũ. */
+export const CustomerStatusTag = ({
+  active,
+  locked
+}: Pick<MemberCustomerListItem, "active" | "locked">) =>
+  locked ? <CustomerLockedTag /> : <CustomerActiveTag active={active} />;
+
 export const CustomerActiveTag = ({ active }: { active: boolean }) => (
   <Tag className="m-0!" color={active ? "success" : "default"}>
     {active ? "Hoạt động" : "Ngừng hoạt động"}

@@ -89,7 +89,7 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     actions: ["access"]
   },
   {
-    // Cùng ba dòng PermissionCatalog của migration backend 20261217_02 (không tự cấp cho nhóm nào).
+    // Cùng bốn dòng PermissionCatalog của migration backend 20261217_02 (không tự cấp cho nhóm nào).
     key: "customers",
     module: "Quản lý khách hàng",
     label: "Danh sách khách hàng",
@@ -112,6 +112,15 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     route: "/customers",
     description: "Chi tiết = xem lịch sử đồng bộ; Sửa = đồng bộ lại",
     actions: ["access", "view", "update"]
+  },
+  {
+    key: "customer_lock",
+    module: "Quản lý khách hàng",
+    label: "Khóa tài khoản khách hàng",
+    route: "/customers",
+    description:
+      "Sửa = khóa và mở khóa tài khoản. Cần cả quyền “Chi tiết” của Danh sách khách hàng",
+    actions: ["access", "update"]
   },
   {
     key: "films",

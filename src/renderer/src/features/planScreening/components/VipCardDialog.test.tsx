@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
     fullName: string;
     currentCardId: number;
     u22Eligible?: boolean;
+    accountLocked?: boolean;
     cardLevel: { currentPointBalance: number };
   },
   vouchers: {
@@ -267,6 +268,18 @@ describe("VipCardDialog U22 price from the backend", { timeout: 30000 }, () => {
       );
     }
   );
+
+  it("does not let a locked account onto the order", async () => {
+    const card = mocks.customer;
+    mocks.customer = { ...card, accountLocked: true };
+    const props = await searchCard();
+
+    expect(screen.getByText(/Tài khoản này đang bị khóa/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "OK" })).toBeDisabled();
+    confirmBooking();
+    expect(props.onBooking).not.toHaveBeenCalled();
+    mocks.customer = card;
+  });
 
   describe("U22 right apart from the member tier", () => {
     const u22Card = mocks.customer;

@@ -1743,4 +1743,26 @@ describe("access history of member customers (Quản lý khách hàng)", () => {
     // Tên khách đi kèm chỉ để gọi tên, không phải một thay đổi
     expect(changes(approved).map(([label]) => label)).not.toContain("Họ và tên");
   });
+
+  it("tells a lock from an unlock, with the reason of each", () => {
+    const fullName = "Nguyễn Văn An";
+    const lock = view(
+      "UPDATE",
+      { fullName, accountLocked: false },
+      { fullName, accountLocked: true, lockReason: "Khách báo mất tài khoản" },
+      "accountLocked,lockReason"
+    );
+    const unlock = view(
+      "UPDATE",
+      { fullName, accountLocked: true },
+      { fullName, accountLocked: false, lockReason: "Đã xác minh" },
+      "accountLocked,lockReason"
+    );
+
+    expect(changes(lock)[0]).toEqual(["Tài khoản", "Không khóa", "Đã khóa"]);
+    expect(changes(lock)[1][0]).toBe("Lý do khóa, mở khóa");
+    expect(changes(lock)[1][2]).toBe("Khách báo mất tài khoản");
+    expect(changes(unlock)[0]).toEqual(["Tài khoản", "Đã khóa", "Không khóa"]);
+    expect(codes(lock)).not.toContain("UNKNOWN_FIELDS");
+  });
 });

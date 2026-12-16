@@ -4,7 +4,7 @@ import { Button, Descriptions, Typography, type DescriptionsProps } from "antd";
 import type { ReactNode } from "react";
 import { EMPTY, formatDateTime, formatDay, type CustomerPermissions } from "../customer.utils";
 import CustomerLoyaltyPanel from "./CustomerLoyaltyPanel";
-import { CustomerActiveTag, CustomerTierCell } from "./CustomerTags";
+import { CustomerStatusTag, CustomerTierCell } from "./CustomerTags";
 
 const { Text } = Typography;
 
@@ -69,7 +69,7 @@ const CustomerProfileTab = ({
     {
       key: "active",
       label: "Trạng thái",
-      children: <CustomerActiveTag active={customer.active} />
+      children: <CustomerStatusTag active={customer.active} locked={customer.locked} />
     },
     { key: "id", label: "Mã khách hàng", children: customer.id }
   ];

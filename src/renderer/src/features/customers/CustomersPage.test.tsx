@@ -152,6 +152,18 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     await waitFor(() => expect(lastQuery()).toMatchObject({ sort: "fullName.asc" }), slow);
   });
 
+  it("finds the accounts staff locked and marks them apart from the old status", async () => {
+    grant(ALL_GRANTS);
+    server.use(http.get(BASE, () => HttpResponse.json(page([listItem({ locked: true })]))));
+    renderPage("/customers?active=locked");
+
+    const row = within((await screen.findByText("Nguyễn Văn An", undefined, slow)).closest("tr")!);
+    expect(row.getByText("Đã khóa")).toBeInTheDocument();
+    expect(row.queryByText("Hoạt động")).not.toBeInTheDocument();
+    expect(lastQuery()).toMatchObject({ locked: "true" });
+    expect(lastQuery()).not.toHaveProperty("active");
+  });
+
   it("comes back from the detail with the same filters and keyword", async () => {
     grant(ALL_GRANTS);
     renderPage("/customers?tier=MEMBER");
@@ -330,6 +342,11 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
         await within(modal).findByText("Email này đã có khách hàng sử dụng.", undefined, slow)
       ).toBeInTheDocument();
       expect(within(modal).getByLabelText("Họ và tên")).toHaveValue("Phạm Dung");
+      // Lần kiểm trùng khi gõ đến chậm hơn nút Thêm: chờ nó xong, đừng để sang test sau
+      await waitFor(
+        () => expect(requests.some(({ url }) => url.pathname.endsWith("/duplicates"))).toBe(true),
+        slow
+      );
     });
 
     it("asks before throwing typed data away", async () => {

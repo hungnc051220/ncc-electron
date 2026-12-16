@@ -14,9 +14,10 @@ import { usePermission } from "@renderer/permissions/usePermission";
 import type { MemberCustomer } from "@shared/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Result, Spin, type TabsProps } from "antd";
-import { ArrowLeft, IdCard, RefreshCcw, SquarePen } from "lucide-react";
+import { ArrowLeft, IdCard, Lock, LockOpen, RefreshCcw, SquarePen } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
+import AccountLockModal from "./components/AccountLockModal";
 import CustomerFormModal from "./components/CustomerFormModal";
 import {
   orderColumns,
@@ -26,10 +27,12 @@ import {
   voucherColumns
 } from "./components/customerHistoryColumns";
 import CustomerHistoryTab from "./components/CustomerHistoryTab";
+import CustomerLocksTab from "./components/CustomerLocksTab";
 import CustomerProfileTab from "./components/CustomerProfileTab";
 import CustomerSyncHeader from "./components/CustomerSyncHeader";
 import {
   CustomerActiveTag,
+  CustomerLockedTag,
   CustomerSyncTag,
   CustomerTierTag,
   CustomerU22Tag
@@ -39,6 +42,7 @@ import {
   classifyCustomerError,
   customerDetailPath,
   CUSTOMERS_ROUTE,
+  formatDateTime,
   getCustomerErrorMessage,
   resolveCustomerPermissions
 } from "./customer.utils";
@@ -66,6 +70,7 @@ const CustomerDetailPage = () => {
   const resync = useResyncCustomer();
   const [editing, setEditing] = useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const [changingLock, setChangingLock] = useState(false);
   const [openOrderId, setOpenOrderId] = useState<number | null>(null);
   const customer = detail.data;
 
@@ -73,6 +78,7 @@ const CustomerDetailPage = () => {
   const openCustomer = (id: number) => {
     setEditing(false);
     setReviewing(false);
+    setChangingLock(false);
     navigate(customerDetailPath(id), { state: { returnTo, keyword } });
   };
   const refresh = () => queryClient.invalidateQueries({ queryKey: customerKeys.all });
@@ -162,6 +168,15 @@ const CustomerDetailPage = () => {
         />
       )
     },
+    ...(current.locks.length > 0
+      ? [
+          {
+            key: "locks",
+            label: "Lịch sử khóa",
+            children: <CustomerLocksTab locks={current.locks} />
+          }
+        ]
+      : []),
     ...(permissions.canViewSync
       ? [
           {
@@ -222,6 +237,7 @@ const CustomerDetailPage = () => {
     const tabs = getTabs(customer);
     const requestedTab = searchParams.get("tab");
     const activeTab = tabs.find(({ key }) => key === requestedTab)?.key ?? "profile";
+    const openLock = customer.locked ? customer.locks.find(({ unlockedAt }) => !unlockedAt) : null;
 
     return (
       <>
@@ -236,6 +252,7 @@ const CustomerDetailPage = () => {
           <h2 className="m-0 text-lg font-semibold">{customer.fullName}</h2>
           <CustomerTierTag tier={customer.tier} tierName={customer.tierName} />
           <CustomerU22Tag tier={customer.tier} u22={customer.u22} />
+          {customer.locked && <CustomerLockedTag />}
           {!customer.active && <CustomerActiveTag active={false} />}
           <CustomerSyncTag sync={customer.sync} />
           <div className="ms-auto flex flex-wrap items-center gap-2">
@@ -252,6 +269,21 @@ const CustomerDetailPage = () => {
                 }
               >
                 Đồng bộ lại
+              </Button>
+            )}
+            {permissions.canLock && (
+              <Button
+                danger={!customer.locked}
+                icon={
+                  customer.locked ? (
+                    <LockOpen size={16} strokeWidth={1.75} />
+                  ) : (
+                    <Lock size={16} strokeWidth={1.75} />
+                  )
+                }
+                onClick={() => setChangingLock(true)}
+              >
+                {customer.locked ? "Mở khóa" : "Khóa tài khoản"}
               </Button>
             )}
             {permissions.canUpdate && (
@@ -273,6 +305,13 @@ const CustomerDetailPage = () => {
             )}
           </div>
         </div>
+        {openLock && (
+          <Alert
+            type="error"
+            showIcon
+            title={`Tài khoản bị khóa lúc ${formatDateTime(openLock.lockedAt)} bởi ${openLock.lockedByName}. Lý do: ${openLock.lockReason}`}
+          />
+        )}
         {/* key: sang khách hàng khác thì không giữ lại số liệu của khách trước trong lúc chờ */}
         <div key={customer.id} className="min-h-0 flex-1">
           <FullHeightTabs
@@ -290,6 +329,9 @@ const CustomerDetailPage = () => {
             onClose={() => setEditing(false)}
             onOpenCustomer={openCustomer}
           />
+        )}
+        {changingLock && (
+          <AccountLockModal customer={customer} onClose={() => setChangingLock(false)} />
         )}
         {reviewing && customer.u22Request && (
           <U22ReviewModal

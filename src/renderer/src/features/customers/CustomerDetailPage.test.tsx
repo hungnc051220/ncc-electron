@@ -320,6 +320,139 @@ describe("CustomerDetailPage", { timeout: 60_000 }, () => {
     expect(screen.queryByText("Chưa có giao dịch điểm nào")).not.toBeInTheDocument();
   });
 
+  describe("lock", () => {
+    const OPEN_LOCK = {
+      id: 5,
+      lockReason: "Khách báo mất tài khoản",
+      lockedAt: "2026-12-17T03:20:00.000Z",
+      lockedByName: "quanly01",
+      unlockReason: null,
+      unlockedAt: null,
+      unlockedByName: null
+    };
+
+    it("locks with a reason and shows at once who locked it and why", async () => {
+      await open();
+      server.use(
+        http.post(`${BASE}/:id/lock`, () => {
+          current = customerDetail({ locked: true, locks: [OPEN_LOCK] });
+          return HttpResponse.json(current);
+        })
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Khóa tài khoản" }));
+      const modal = await findModal("Khóa tài khoản");
+      const submit = within(modal).getByRole("button", { name: "Khóa tài khoản" });
+      const reason = within(modal).getByLabelText(/Lý do/);
+      expect(
+        within(modal).getByText(/Mã thẻ, hạng, điểm và lịch sử giữ nguyên/)
+      ).toBeInTheDocument();
+      expect(submit).toBeDisabled();
+      fireEvent.change(reason, { target: { value: "   " } });
+      expect(submit).toBeDisabled();
+
+      fireEvent.change(reason, { target: { value: " Khách báo mất tài khoản " } });
+      fireEvent.click(submit);
+
+      expect(
+        await screen.findByText(
+          "Tài khoản bị khóa lúc 10:20 17/12/2026 bởi quanly01. Lý do: Khách báo mất tài khoản",
+          undefined,
+          slow
+        )
+      ).toBeInTheDocument();
+      expect(bodyOf("POST", "/101/lock")).toEqual({ reason: "Khách báo mất tài khoản" });
+      // Cạnh tên và ở dòng Trạng thái
+      expect(screen.getAllByText("Đã khóa")).toHaveLength(2);
+      expect(screen.queryByText("Hoạt động")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Mở khóa" })).toBeInTheDocument();
+    });
+
+    it("unlocks with a reason and keeps both in the history", async () => {
+      await open({ locked: true, locks: [OPEN_LOCK] });
+      server.use(
+        http.post(`${BASE}/:id/unlock`, () => {
+          const unlocked = {
+            ...OPEN_LOCK,
+            unlockReason: "Đã xác minh chủ tài khoản",
+            unlockedAt: "2026-12-17T05:00:00.000Z",
+            unlockedByName: "quanly02"
+          };
+          current = customerDetail({ locks: [unlocked] });
+          return HttpResponse.json(current);
+        })
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Mở khóa" }));
+      const modal = await findModal("Mở khóa tài khoản");
+      fireEvent.change(within(modal).getByLabelText(/Lý do/), {
+        target: { value: "Đã xác minh chủ tài khoản" }
+      });
+      clickButton(modal, "Mở khóa tài khoản");
+
+      expect(
+        await screen.findByRole("button", { name: "Khóa tài khoản" }, slow)
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Tài khoản bị khóa lúc/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("tab", { name: "Lịch sử khóa" }));
+      const rows = (await screen.findAllByRole("row", undefined, slow)).map(
+        (row) => row.textContent
+      );
+      expect(rows).toContain("12:00 17/12/2026Mở khóaĐã xác minh chủ tài khoảnquanly02");
+      expect(rows).toContain("10:20 17/12/2026KhóaKhách báo mất tài khoảnquanly01");
+    });
+
+    it("closes and reads again when somebody else locked the account first", async () => {
+      await open();
+      server.use(
+        http.post(`${BASE}/:id/lock`, () => {
+          current = customerDetail({ locked: true, locks: [OPEN_LOCK] });
+          return HttpResponse.json(
+            {
+              code: "CUSTOMER_LOCK_UNCHANGED",
+              message: "Tài khoản này đã được khóa trước đó. Vui lòng tải lại.",
+              details: { locked: true }
+            },
+            { status: 409 }
+          );
+        })
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Khóa tài khoản" }));
+      const modal = await findModal("Khóa tài khoản");
+      fireEvent.change(within(modal).getByLabelText(/Lý do/), { target: { value: "x" } });
+      clickButton(modal, "Khóa tài khoản");
+
+      expect(
+        await screen.findByText(/Tài khoản này đã được khóa trước đó/, undefined, slow)
+      ).toBeInTheDocument();
+      expect(await screen.findByText(/bởi quanly01/, undefined, slow)).toBeInTheDocument();
+    });
+
+    it("shows a locked account to staff who may not unlock it", async () => {
+      grant({ ...ALL_GRANTS, customer_lock: [] });
+      await open({ locked: true, locks: [OPEN_LOCK] });
+
+      expect(screen.getByText(/Lý do: Khách báo mất tài khoản/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Mở khóa" })).not.toBeInTheDocument();
+    });
+
+    it("has no history tab for an account that was never locked", async () => {
+      await open();
+      expect(screen.queryByRole("tab", { name: "Lịch sử khóa" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("says until when NCC keeps the tier", async () => {
+    server.use(
+      http.get(`${BASE}/:id/loyalty`, () =>
+        HttpResponse.json({ ...LOYALTY, tierHeldUntil: "2027-12-31" })
+      )
+    );
+    await open();
+
+    expect(
+      await screen.findByText("Hạng được bảo lưu đến hết ngày 31/12/2027.", undefined, slow)
+    ).toBeInTheDocument();
+  });
+
   it("hides every action and the sync tab without their permissions", async () => {
     grant({ customers: ["access", "view"] });
     await open({ u22Request: requestInfo(), cardCode: null });

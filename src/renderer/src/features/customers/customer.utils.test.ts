@@ -22,7 +22,7 @@ import {
 import { customerDetail } from "./customerTestUtils";
 
 describe("customer management wiring", () => {
-  it("declares the three permission keys of the backend migration", () => {
+  it("declares the four permission keys of the backend migration", () => {
     const declared = PERMISSION_CATALOG.filter(({ module }) => module === "Quản lý khách hàng").map(
       ({ key, label, actions }) => ({ key, label, actions })
     );
@@ -41,6 +41,11 @@ describe("customer management wiring", () => {
         key: "customer_sync",
         label: "Đồng bộ với CRM",
         actions: ["access", "view", "update"]
+      },
+      {
+        key: "customer_lock",
+        label: "Khóa tài khoản khách hàng",
+        actions: ["access", "update"]
       }
     ]);
   });
@@ -77,6 +82,8 @@ describe("customer management wiring", () => {
     expect(only("customers", "access")).toMatchObject({ canList: false, canView: false });
     expect(only("customer_u22", "list")).toMatchObject({ canListU22: true, canApproveU22: false });
     expect(only("customer_sync", "view")).toMatchObject({ canViewSync: true, canResync: false });
+    expect(only("customers", "update")).toMatchObject({ canUpdate: true, canLock: false });
+    expect(only("customer_lock", "update")).toMatchObject({ canLock: true, canUpdate: false });
   });
 });
 

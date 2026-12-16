@@ -33,7 +33,7 @@ import { Eye, PlusIcon, RefreshCcw, SquarePen } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import CustomerFormModal from "./components/CustomerFormModal";
-import { CustomerActiveTag, CustomerSyncTag, CustomerTierCell } from "./components/CustomerTags";
+import { CustomerStatusTag, CustomerSyncTag, CustomerTierCell } from "./components/CustomerTags";
 import {
   customerDetailPath,
   CUSTOMERS_ROUTE,
@@ -61,7 +61,8 @@ const TIER_OPTIONS: { value: TierFilter; label: string }[] = [
 ];
 const ACTIVE_OPTIONS: { value: ActiveFilter; label: string }[] = [
   { value: "true", label: "Hoạt động" },
-  { value: "false", label: "Ngừng hoạt động" }
+  { value: "false", label: "Ngừng hoạt động" },
+  { value: "locked", label: "Đã khóa" }
 ];
 const SYNC_OPTIONS = (Object.entries(SYNC_STATUS_LABEL) as [CustomerSyncStatus, string][]).map(
   ([value, label]) => ({ value, label })
@@ -240,7 +241,7 @@ const CustomersPage = () => {
       title: "Trạng thái",
       key: "active",
       width: 126,
-      render: (_, { active }) => <CustomerActiveTag active={active} />
+      render: (_, { active, locked }) => <CustomerStatusTag active={active} locked={locked} />
     },
     {
       title: "Đồng bộ CRM",

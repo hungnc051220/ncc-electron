@@ -36,6 +36,7 @@ export const listItem = (
   points: 1200,
   cardIssuedOn: "2026-12-01",
   active: true,
+  locked: false,
   sync: {
     status: "SYNCED",
     errorCode: null,
@@ -61,6 +62,7 @@ export const customerDetail = (overrides: Partial<MemberCustomer> = {}): MemberC
   legacyPointReward: 0,
   legacyPointCard: 0,
   u22Reviews: [],
+  locks: [],
   u22Request: null,
   nextSyncAttemptAt: null,
   ...overrides
@@ -94,13 +96,17 @@ export const page = <T,>(data: T[], total = data.length) => ({
 });
 
 type Grants = Partial<
-  Record<"customers" | "customer_u22" | "customer_sync" | "order_history", PermissionAction[]>
+  Record<
+    "customers" | "customer_u22" | "customer_sync" | "customer_lock" | "order_history",
+    PermissionAction[]
+  >
 >;
 
 export const ALL_GRANTS: Grants = {
   customers: ["access", "list", "view", "create", "update"],
   customer_u22: ["access", "list", "view", "approve"],
-  customer_sync: ["access", "view", "update"]
+  customer_sync: ["access", "view", "update"],
+  customer_lock: ["access", "update"]
 };
 
 export const grant = (grants: Grants) =>

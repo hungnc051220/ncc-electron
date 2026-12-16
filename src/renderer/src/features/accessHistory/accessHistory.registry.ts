@@ -785,7 +785,8 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
   },
   // Quản lý khách hàng: BE ghi model `MemberCustomer` (`customer-audit.service.ts`; EntityId = mã khách hàng), khác
   // `Customer` là tài khoản nhân viên. SĐT, email, CCCD và mã HSSV đã được BE che. Duyệt U22 ghi `u22` PENDING →
-  // APPROVED kèm `validUntil`, từ chối ghi REJECTED kèm `reason`; cấp mã thẻ ghi `cardCode`. Mọi bản ghi có `fullName`.
+  // APPROVED kèm `validUntil`, từ chối ghi REJECTED kèm `reason`; cấp mã thẻ ghi `cardCode`; khóa và mở khóa ghi
+  // `accountLocked` kèm `lockReason`. Mọi bản ghi có `fullName`.
   MemberCustomer: {
     label: "Khách hàng",
     sentenceLabel: "khách hàng",
@@ -796,6 +797,10 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       u22: field("Yêu cầu U22", "status", 1, {
         valueLabels: { PENDING: "Chờ duyệt", APPROVED: "Đã duyệt", REJECTED: "Đã từ chối" }
       }),
+      accountLocked: field("Tài khoản", "boolean", 1, {
+        booleanLabels: { true: "Đã khóa", false: "Không khóa" }
+      }),
+      lockReason: field("Lý do khóa, mở khóa", "text", 2, { afterOnly: true }),
       reason: field("Lý do từ chối", "text", 2, { afterOnly: true }),
       validUntil: field("U22 hết hạn", "date", 3, { afterOnly: true }),
       cardCode: field("Mã thẻ", "text", 4),

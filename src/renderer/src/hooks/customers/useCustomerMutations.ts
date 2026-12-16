@@ -37,3 +37,5 @@ export const useIssueCustomerCard = () => useCustomerMutation(customersApi.issue
 export const useResyncCustomer = () => useCustomerMutation(customersApi.resync);
 export const useApproveU22 = () => useCustomerMutation(customersApi.approveU22);
 export const useRejectU22 = () => useCustomerMutation(customersApi.rejectU22);
+export const useLockCustomer = () => useCustomerMutation(customersApi.lock);
+export const useUnlockCustomer = () => useCustomerMutation(customersApi.unlock);

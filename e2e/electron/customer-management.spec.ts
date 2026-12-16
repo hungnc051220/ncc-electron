@@ -25,8 +25,8 @@ const IS_ENABLED = process.env.CUSTOMER_E2E === "1";
 const API = process.env.CUSTOMER_E2E_API || "http://127.0.0.1:4024";
 const SHOTS = process.env.CUSTOMER_E2E_SHOTS;
 const PRINTER = "Máy in giả E2E";
-/** Suất chiếu 20:00 ngày mai và một ghế trống của dữ liệu UAT. */
-const SCREENING = { id: 410026, seat: "H11" };
+/** Suất chiếu 20:00 ngày mai và hai ghế trống của dữ liệu UAT. */
+const SCREENING = { id: 410026, seat: "H11", freeSeat: "K11" };
 
 test.skip(!IS_ENABLED, "Đặt CUSTOMER_E2E=1 (cần bộ UAT của backend đang chạy)");
 test.describe.configure({ mode: "serial" });
@@ -101,7 +101,7 @@ const launch = async (username: string) => {
   await page.evaluate((printer) => {
     const save = (key: string, state: object) =>
       localStorage.setItem(key, JSON.stringify({ state, version: 0 }));
-    save("pos-settings", { posName: "E2E Khách hàng", posShortName: "E2ECUST" });
+    save("pos-settings", { posName: "E2E Khách hàng", posShortName: "E2EKH" });
     save("printer-storage", { printers: [], selectedPrinter: printer, loading: false });
   }, PRINTER);
   await page.reload();
@@ -109,6 +109,8 @@ const launch = async (username: string) => {
   await page.getByLabel("Mật khẩu").fill(passwords[username]);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page).not.toHaveURL(/#\/login/, { timeout: 30_000 });
+  // Trang chủ tự chuyển tiếp sau đăng nhập: chờ xong rồi mới đi trang khác
+  await page.waitForLoadState("networkidle");
   return { app, page };
 };
 
@@ -135,6 +137,30 @@ const approve = async (page: Page, name: string) => {
   await dialog.getByRole("checkbox").check();
   await dialog.getByRole("button", { name: "Duyệt U22" }).click();
   await expect(page.getByText(`Đã duyệt U22 cho ${name}`)).toBeVisible();
+};
+
+const pickSeat = async (page: Page, code: string) => {
+  await go(page, `#/plan-screening/${SCREENING.id}`);
+  const seat = page.locator(`[data-seat-code="${code}"]`);
+  await expect(seat).toBeVisible({ timeout: 30_000 });
+  await seat.click();
+  await expect(seat).toHaveAttribute("data-seat-selection-state", "confirmed");
+};
+const openCard = async (page: Page, cardCode: string) => {
+  await page.getByRole("button", { name: "Quẹt thẻ VIP" }).click();
+  const dialog = page.locator(".ant-modal").filter({ has: page.getByPlaceholder("Nhập số thẻ") });
+  await dialog.getByPlaceholder("Nhập số thẻ").fill(cardCode);
+  await dialog.getByRole("button", { name: "Tìm kiếm" }).click();
+  await expect(dialog.getByText("Hạng thẻ")).toBeVisible();
+  return { dialog, u22: dialog.getByRole("radio", { name: /thành viên U22/ }) };
+};
+const changeLock = async (page: Page, id: number, button: string, reason: string) => {
+  await go(page, `#/customers/${id}`);
+  await page.getByRole("button", { name: button }).click();
+  const dialog = page.getByRole("dialog").last();
+  await dialog.getByLabel(/Lý do/).fill(reason);
+  await dialog.getByRole("button", { name: /tài khoản$/ }).click();
+  await expect(dialog).toBeHidden();
 };
 
 test.describe("Quản lý khách hàng", () => {
@@ -242,28 +268,14 @@ test.describe("Quản lý khách hàng", () => {
   });
 
   test("bán vé: VIP có ưu đãi U22 mua giá U22, VIP không có thì không", async () => {
-    await go(page, `#/plan-screening/${SCREENING.id}`);
-    const seat = page.locator(`[data-seat-code="${SCREENING.seat}"]`);
-    await expect(seat).toBeVisible({ timeout: 30_000 });
-    await seat.click();
-    await expect(seat).toHaveAttribute("data-seat-selection-state", "confirmed");
-    const openCard = async (cardCode: string) => {
-      await page.getByRole("button", { name: "Quẹt thẻ VIP" }).click();
-      const dialog = page
-        .locator(".ant-modal")
-        .filter({ has: page.getByPlaceholder("Nhập số thẻ") });
-      await dialog.getByPlaceholder("Nhập số thẻ").fill(cardCode);
-      await dialog.getByRole("button", { name: "Tìm kiếm" }).click();
-      await expect(dialog.getByText("Hạng thẻ")).toBeVisible();
-      return { dialog, u22: dialog.getByRole("radio", { name: /thành viên U22/ }) };
-    };
+    await pickSeat(page, SCREENING.seat);
 
-    const vip = await openCard("1700000000003");
+    const vip = await openCard(page, "1700000000003");
     await expect(vip.u22).toBeDisabled();
     await page.keyboard.press("Escape");
     await expect(vip.dialog).toBeHidden();
 
-    const vipWithU22 = await openCard("1700000000011");
+    const vipWithU22 = await openCard(page, "1700000000011");
     await expect(vipWithU22.dialog.getByText(/Giá vé U22 của suất chiếu này/)).toBeVisible();
     await vipWithU22.u22.check();
     const created = page.waitForResponse(
@@ -279,5 +291,24 @@ test.describe("Quản lý khách hàng", () => {
       memberCardCode: "1700000000011"
     });
     expect((await readCustomer(11)).tier).toBe("VIP");
+  });
+
+  test("khóa tài khoản: thẻ không dùng được ở màn bán vé, mở khóa thì dùng lại, mã thẻ và hạng giữ nguyên", async () => {
+    const before = await readCustomer(3);
+    await changeLock(page, 3, "Khóa tài khoản", "Khách báo mất thẻ");
+    await expect(page.getByText(/Tài khoản bị khóa lúc .* Lý do: Khách báo mất thẻ/)).toBeVisible();
+
+    await pickSeat(page, SCREENING.freeSeat);
+    const locked = await openCard(page, "1700000000003");
+    await expect(locked.dialog.getByText(/Tài khoản này đang bị khóa/)).toBeVisible();
+    await expect(locked.dialog.getByRole("button", { name: "Đồng ý" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+
+    await changeLock(page, 3, "Mở khóa", "Đã xác minh");
+    await pickSeat(page, SCREENING.freeSeat);
+    const unlocked = await openCard(page, "1700000000003");
+    await expect(unlocked.dialog.getByRole("button", { name: "Đồng ý" })).toBeEnabled();
+    const { cardCode, tier } = await readCustomer(3);
+    expect({ cardCode, tier }).toEqual({ cardCode: before.cardCode, tier: before.tier });
   });
 });
