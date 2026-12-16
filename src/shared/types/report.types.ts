@@ -402,7 +402,8 @@ export interface YearlyReportQuarterDetail {
   screenings?: number;
   tickets?: number;
   revenue?: number;
-  partnerRevenue?: number;
+  /** `null`: có vé chưa xác định được doanh thu căn cứ chia. */
+  partnerRevenue?: number | null;
   totalRevenue?: number;
 }
 
@@ -412,7 +413,7 @@ export interface YearlyReportFilmDetail {
   totalScreenings?: number;
   totalTicketsSold?: number;
   totalRevenue: number;
-  totalPartnerRevenue?: number;
+  totalPartnerRevenue?: number | null;
 }
 
 export interface YearlyReportManufacturerDetail {
@@ -434,23 +435,57 @@ export interface YearlyReportSummaryItem {
   totalSharedRevenue: number;
 }
 
-export interface ReportRevenueSharingProps {
-  id: number;
-  sharingRateId: number;
-  manufacturerId: number;
-  filmId: number;
-  fromDate: string;
-  toDate: string;
-  rate: number;
-  totalRevenue: number;
-  sharedRevenue: number;
+export interface RevenueSharingIssue {
+  code: "UNRESOLVED_TICKETS" | "OVERLAPPING_RATES" | "MISSING_RATE" | "STALE_SHARED_REVENUE";
+  /** BLOCKING: chưa có số tiền phân chia, không xuất được báo cáo quyết toán. */
+  severity: "BLOCKING" | "WARNING";
+  message: string;
+  tickets?: number;
+}
+
+/** Số liệu phân chia doanh thu do backend tính. `null`: có vé chưa xác định được phụ thu hoặc tỷ lệ trùng ngày. */
+export interface RevenueSharingAmounts {
   totalTickets: number;
-  createdOnUtc: string;
-  updatedOnUtc: string;
-  manufacturerName: string;
+  /** Vé của suất theo giá cũ: không tách phụ thu. */
+  legacyTickets: number;
+  /** Vé của suất theo giá cơ bản + phụ thu. */
+  configTickets: number;
+  totalRevenue: number;
+  netRevenue: number;
+  allocatedSurcharge: number | null;
+  shareableRevenue: number | null;
+  sharedRevenue: number | null;
+  nccRevenue: number | null;
+  promotionDiscount: number | null;
+  nccActualRevenue: number | null;
+}
+
+export interface RevenueSharingFilmProps extends RevenueSharingAmounts {
+  filmId: number;
   filmName: string;
-  VersionCode: string;
-  premieredDay: string;
+  manufacturerId: number;
+  manufacturerName: string;
+  premieredDay: string | null;
+  issues: RevenueSharingIssue[];
+}
+
+export interface RevenueSharingTotals extends RevenueSharingAmounts {
+  /** Số phim chưa có số tiền phân chia, không nằm trong các cột phân chia của dòng tổng. */
+  blockedFilms: number;
+}
+
+export interface RevenueSharingFilmWithoutRate {
+  filmId: number;
+  filmName: string;
+  manufacturerName: string;
+  totalTickets: number;
+}
+
+export interface ReportRevenueSharingByFilmResponse {
+  films: RevenueSharingFilmProps[];
+  totals: RevenueSharingTotals;
+  canExport: boolean;
+  filmsWithoutRate: RevenueSharingFilmWithoutRate[];
 }
 
 export interface RevenueSharingDetailPriceItem {
@@ -488,10 +523,18 @@ export interface RevenueSharingPreviousMonthSummary {
   totalRevenue?: number | null;
 }
 
+/** Vé hủy theo ngày hủy: chỉ để thống kê, đã nằm ngoài số vé và doanh thu nên không cộng vào dòng "Cộng". */
 export interface RevenueSharingCancellationItem {
   date: string;
   quantity: number;
-  totalValue: number;
+}
+
+export interface RevenueSharingPeriodTotals {
+  totalQuantity: number;
+  contractQuantity: number;
+  totalSale: number;
+  contractSale: number;
+  sharedRevenue: number;
 }
 
 export interface RevenueSharingPeriodItem {
@@ -524,6 +567,8 @@ export interface ReportRevenueSharingDetailResponse {
   previousMonthSummary?: RevenueSharingPreviousMonthSummary | null;
   revenueSharingPeriods?: RevenueSharingPeriodItem[] | null;
   revenueSharingWeeks?: RevenueSharingPeriodItem[] | null;
+  /** Dòng "Cộng" do backend tính. */
+  revenueSharingTotals?: RevenueSharingPeriodTotals | null;
 }
 
 export interface PaymentMethodRevenueReportItem {

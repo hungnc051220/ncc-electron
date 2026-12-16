@@ -1,8 +1,17 @@
-import { ReportRevenueSharingProps } from "@shared/types";
+import type {
+  RevenueSharingAmounts,
+  RevenueSharingFilmProps,
+  RevenueSharingTotals
+} from "@shared/types";
 import { saveExcelFile } from "@renderer/lib/saveFile";
 import dayjs from "dayjs";
 import ExcelJS from "exceljs";
 import type { SaveFileResult } from "@renderer/lib/saveFile";
+import {
+  getLegacyTicketNote,
+  getRevenueSharingValue,
+  REVENUE_SHARING_EXCEL_COLUMNS
+} from "./revenueSharingColumns";
 
 const moneyFormat = "#,##0";
 const invalidFileNameChars = new Set(["<", ">", ":", '"', "/", "\\", "|", "?", "*"]);
@@ -41,26 +50,45 @@ const applyThinBorder = (
   }
 };
 
+const TEXT_COLUMNS = [
+  { title: "STT", width: 8 },
+  { title: "Hãng phim", width: 28 },
+  { title: "Tên phim", width: 36 },
+  { title: "Ngày phát hành", width: 16 }
+];
+const FIRST_AMOUNT_COLUMN = TEXT_COLUMNS.length + 1;
+const AMOUNT_COLUMN_WIDTH = 20;
+
 type ExportRevenueSharingListParams = {
-  data: ReportRevenueSharingProps[];
-  summary: {
-    totalRevenueNCC: number;
-    totalSharedRevenue: number;
-    allRevenue: number;
-  };
+  /** Các phim theo đúng thứ tự đang hiển thị trên bảng. */
+  films: RevenueSharingFilmProps[];
+  totals: RevenueSharingTotals;
   fromDate?: string;
   toDate?: string;
 };
 
+/** Số tiền của một dòng, nguyên như backend trả; ô trống = cột Phụ thu của phim chỉ có vé giá cũ. */
+const getAmountValues = (row: RevenueSharingAmounts) =>
+  REVENUE_SHARING_EXCEL_COLUMNS.map((column) => getRevenueSharingValue(row, column.key));
+
+const addSurchargeNote = (row: ExcelJS.Row, amounts: RevenueSharingAmounts) => {
+  const note = getLegacyTicketNote(amounts);
+  const index = REVENUE_SHARING_EXCEL_COLUMNS.findIndex(
+    (column) => column.key === "allocatedSurcharge"
+  );
+  if (note) row.getCell(FIRST_AMOUNT_COLUMN + index).note = note;
+};
+
+/** Excel tổng hợp nội bộ NCC (đối soát): không gửi cho chủ phim. */
 export const exportRevenueSharingListExcel = async ({
-  data,
-  summary,
+  films,
+  totals,
   fromDate,
   toDate
 }: ExportRevenueSharingListParams): Promise<SaveFileResult> => {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Revenue Sharing");
-  const totalColumns = 7;
+  const totalColumns = TEXT_COLUMNS.length + REVENUE_SHARING_EXCEL_COLUMNS.length;
   const hasDateRange =
     Boolean(fromDate) && Boolean(toDate) && dayjs(fromDate).isValid() && dayjs(toDate).isValid();
   const formattedFromDate = hasDateRange ? dayjs(fromDate) : null;
@@ -86,15 +114,7 @@ export const exportRevenueSharingListExcel = async ({
     ws.getRow(2).alignment = { horizontal: "center", vertical: "middle" };
     headerRow = 4;
   }
-  const headers = [
-    "STT",
-    "Hãng phim",
-    "Tên phim",
-    "Ngày phát hành",
-    "Doanh thu NCC",
-    "Doanh thu chủ phim",
-    "Doanh thu"
-  ];
+  const headers = [...TEXT_COLUMNS, ...REVENUE_SHARING_EXCEL_COLUMNS].map((column) => column.title);
 
   headers.forEach((header, index) => {
     ws.getCell(headerRow, index + 1).value = header;
@@ -108,41 +128,28 @@ export const exportRevenueSharingListExcel = async ({
   };
   ws.getRow(headerRow).height = 24;
 
-  data.forEach((item, index) => {
-    ws.addRow([
+  films.forEach((film, index) => {
+    const row = ws.addRow([
       index + 1,
-      item.manufacturerName ?? "",
-      item.filmName ?? "",
-      item.premieredDay && dayjs(item.premieredDay).isValid()
-        ? dayjs(item.premieredDay).format("DD/MM/YYYY")
+      film.manufacturerName ?? "",
+      film.filmName ?? "",
+      film.premieredDay && dayjs(film.premieredDay).isValid()
+        ? dayjs(film.premieredDay).format("DD/MM/YYYY")
         : "",
-      Number(item.totalRevenue || 0) - Number(item.sharedRevenue || 0),
-      Number(item.sharedRevenue || 0),
-      Number(item.totalRevenue || 0)
+      ...getAmountValues(film)
     ]);
+    addSurchargeNote(row, film);
   });
 
   const bodyStartRow = headerRow + 1;
-  const summaryRow = ws.addRow([
-    "Tổng",
-    "",
-    "",
-    "",
-    summary.totalRevenueNCC,
-    summary.totalSharedRevenue,
-    summary.allRevenue
-  ]);
+  const summaryRow = ws.addRow(["Tổng", "", "", "", ...getAmountValues(totals)]);
+  addSurchargeNote(summaryRow, totals);
   const summaryRowNumber = summaryRow.number;
   const bodyEndRow = summaryRowNumber;
 
   ws.columns = [
-    { width: 8 },
-    { width: 28 },
-    { width: 36 },
-    { width: 16 },
-    { width: 18 },
-    { width: 22 },
-    { width: 18 }
+    ...TEXT_COLUMNS.map(({ width }) => ({ width })),
+    ...REVENUE_SHARING_EXCEL_COLUMNS.map(() => ({ width: AMOUNT_COLUMN_WIDTH }))
   ];
 
   for (let row = bodyStartRow; row <= bodyEndRow; row++) {
@@ -151,17 +158,17 @@ export const exportRevenueSharingListExcel = async ({
     ws.getCell(row, 3).alignment = { horizontal: "left", vertical: "middle" };
     ws.getCell(row, 4).alignment = { horizontal: "center", vertical: "middle" };
 
-    for (let col = 5; col <= 7; col++) {
+    for (let col = FIRST_AMOUNT_COLUMN; col <= totalColumns; col++) {
       ws.getCell(row, col).alignment = { horizontal: "right", vertical: "middle" };
       ws.getCell(row, col).numFmt = moneyFormat;
     }
   }
 
-  ws.mergeCells(summaryRowNumber, 1, summaryRowNumber, 4);
+  ws.mergeCells(summaryRowNumber, 1, summaryRowNumber, TEXT_COLUMNS.length);
   ws.getCell(summaryRowNumber, 1).font = { bold: true };
   ws.getCell(summaryRowNumber, 1).alignment = { horizontal: "center", vertical: "middle" };
 
-  for (let col = 5; col <= 7; col++) {
+  for (let col = FIRST_AMOUNT_COLUMN; col <= totalColumns; col++) {
     ws.getCell(summaryRowNumber, col).font = { bold: true };
     ws.getCell(summaryRowNumber, col).alignment = { horizontal: "right", vertical: "middle" };
     ws.getCell(summaryRowNumber, col).numFmt = moneyFormat;
