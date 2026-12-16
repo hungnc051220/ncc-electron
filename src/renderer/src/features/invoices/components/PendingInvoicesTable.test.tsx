@@ -26,7 +26,12 @@ const invoice = (override: Partial<InvoiceProps>): InvoiceProps =>
     issueMode: "later",
     errorMessage: null,
     createdAt: "2026-12-14T09:50:00.000Z",
-    order: { id: 10207315, orderTotal: 85000, paidDateUtc: "2026-12-14T16:51:00.000Z" },
+    order: {
+      id: 10207315,
+      orderTotal: 85000,
+      createdOnUtc: "2026-12-14T16:51:00+07:00",
+      paidDateUtc: "2026-12-14T23:51:00+07:00"
+    },
     ...override
   }) as InvoiceProps;
 
@@ -113,6 +118,7 @@ describe("PendingInvoicesTable", () => {
     // Act
     expect(within(row).getByText("INVOICE_VALID_INPUT_INVALID_BUYER_TAX_CODE")).toBeInTheDocument();
     expect(within(row).getByText("Xuất ngay")).toBeInTheDocument();
+    expect(within(row).getByText("16:51 14/12/2026")).toBeInTheDocument();
     fireEvent.click(issueButton(row));
     const confirm = await screen.findByRole("dialog");
     fireEvent.click(within(confirm).getByRole("button", { name: "Xuất lại" }));

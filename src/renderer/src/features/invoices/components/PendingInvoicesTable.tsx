@@ -72,9 +72,10 @@ const PendingInvoicesTable = ({
       width: 100
     },
     {
-      title: "Thanh toán lúc",
-      key: "paidDateUtc",
-      render: (_, record) => formatDateTime(record.order?.paidDateUtc),
+      // Không dùng paidDateUtc: backend ghi lệch +7 giờ với đơn tiền mặt tại quầy.
+      title: "Thời gian bán",
+      key: "createdOnUtc",
+      render: (_, record) => formatDateTime(record.order?.createdOnUtc),
       width: 140
     },
     {
