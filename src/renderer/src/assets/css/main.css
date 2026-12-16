@@ -191,6 +191,54 @@
     font-weight: 500;
   }
 
+  /* Hai dòng giá (giá cơ bản / giá đã gồm phụ thu) nằm gọn trong chiều cao ô 46px. */
+  .ticket-price-matrix .tpm-cell-prices {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+    line-height: 18px;
+  }
+
+  .ticket-price-matrix .tpm-cell-prices .tpm-cell-price {
+    font-size: 13px;
+    font-weight: 400;
+    color: #596273;
+  }
+
+  .dark .ticket-price-matrix .tpm-cell-prices .tpm-cell-price {
+    color: #bcc4d0;
+  }
+
+  .ticket-price-matrix .tpm-price-surcharged {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .tpm-seat-normal .tpm-price-surcharged {
+    color: #1856b5;
+  }
+
+  .tpm-seat-vip .tpm-price-surcharged {
+    color: #984b00;
+  }
+
+  .tpm-seat-couple .tpm-price-surcharged {
+    color: #b31360;
+  }
+
+  .dark .tpm-seat-normal .tpm-price-surcharged {
+    color: #8bc5ff;
+  }
+
+  .dark .tpm-seat-vip .tpm-price-surcharged {
+    color: #ffc15a;
+  }
+
+  .dark .tpm-seat-couple .tpm-price-surcharged {
+    color: #ff90c4;
+  }
+
   .ticket-price-matrix .tpm-cell-dup {
     padding: 0 5px;
     border-radius: 999px;
