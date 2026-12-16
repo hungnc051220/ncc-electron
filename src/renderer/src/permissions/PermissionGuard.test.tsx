@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PermissionGuard from "./PermissionGuard";
 
@@ -10,6 +10,18 @@ vi.mock("./usePermission", () => ({
     can: canMock
   })
 }));
+
+const ForbiddenScreen = () => {
+  const location = useLocation();
+
+  return (
+    <div>
+      <div>forbidden screen</div>
+      <div data-testid="pathname">{location.pathname}</div>
+      <div data-testid="from">{location.state?.from}</div>
+    </div>
+  );
+};
 
 describe("PermissionGuard", () => {
   const originalHash = window.location.hash;
@@ -40,12 +52,23 @@ describe("PermissionGuard", () => {
 
     render(
       <MemoryRouter initialEntries={["/plan-screening/1"]}>
-        <PermissionGuard permissionKey="plan_screening" fallbackPath="/403">
-          <div>staff screen</div>
-        </PermissionGuard>
+        <Routes>
+          <Route
+            path="/plan-screening/:id"
+            element={
+              <PermissionGuard permissionKey="plan_screening" fallbackPath="/403">
+                <div>staff screen</div>
+              </PermissionGuard>
+            }
+          />
+          <Route path="/403" element={<ForbiddenScreen />} />
+        </Routes>
       </MemoryRouter>
     );
 
+    expect(screen.getByText("forbidden screen")).toBeInTheDocument();
+    expect(screen.getByTestId("pathname")).toHaveTextContent("/403");
+    expect(screen.getByTestId("from")).toHaveTextContent("/plan-screening/1");
     expect(screen.queryByText("staff screen")).not.toBeInTheDocument();
   });
 
