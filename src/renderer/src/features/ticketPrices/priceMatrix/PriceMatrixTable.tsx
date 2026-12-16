@@ -1,5 +1,6 @@
 import AutoHeightTable from "@renderer/components/AutoHeightTable";
 import { cn } from "@renderer/lib/utils";
+import type { TicketSurchargeConfig } from "@shared/types";
 import type { TableColumnsType } from "antd";
 import { Empty, Tag, Tooltip } from "antd";
 import { ChevronRight } from "lucide-react";
@@ -16,6 +17,7 @@ import {
   type SeatColumn,
   type VersionRow
 } from "./priceMatrix";
+import { getSurchargedPrice, getSurchargeSeatKind } from "./surchargedPrice";
 
 const DAYPART_COLUMN_WIDTH = 220;
 const PRICE_COLUMN_WIDTH = 128;
@@ -30,6 +32,8 @@ interface PriceMatrixTableProps {
   /** Chế độ giá theo ngày: giá mặc định đang áp dụng theo khóa ô, để giải thích ô trống. */
   defaultLookup?: Map<string, PriceCellData>;
   dayLabel?: string;
+  /** Có giá trị: ô ghế thường, VIP, ghế đôi thêm dòng giá đã gồm phụ thu. */
+  surchargeConfig?: TicketSurchargeConfig | null;
   emptyText: string;
 }
 
@@ -135,6 +139,7 @@ const PriceMatrixTable = ({
   actions,
   defaultLookup,
   dayLabel,
+  surchargeConfig,
   emptyText
 }: PriceMatrixTableProps) => {
   const expandedSet = useMemo(() => new Set(expandedRowKeys), [expandedRowKeys]);
@@ -185,7 +190,10 @@ const PriceMatrixTable = ({
         width: PRICE_COLUMN_WIDTH,
         align: "right",
         onCell: (row: PriceMatrixRow) => {
-          if (row.kind === "daypart") return { className: "tpm-price-td" };
+          if (row.kind === "daypart") {
+            const kind = surchargeConfig && getSurchargeSeatKind(seat.positionCode);
+            return { className: cn("tpm-price-td", kind && `tpm-seat-${kind.toLowerCase()}`) };
+          }
           return index === 0
             ? { colSpan: seatCount, className: cn("tpm-group-td tpm-group-fill", groupClass(row)) }
             : { colSpan: 0 };
@@ -198,9 +206,20 @@ const PriceMatrixTable = ({
             row.daypart.name,
             seat.name
           ].join(" · ");
+          const cell = row.cells[seat.positionId];
           return (
             <PriceCell
-              cell={row.cells[seat.positionId]}
+              cell={cell}
+              surchargedPrice={
+                cell &&
+                getSurchargedPrice({
+                  basePrice: cell.effective.price,
+                  positionCode: seat.positionCode,
+                  versionCode: row.versionCode,
+                  dateTypeId: row.dateTypeId,
+                  config: surchargeConfig
+                })
+              }
               label={dayLabel ? `${label} · ngày ${dayLabel}` : label}
               actions={actions}
               versionCode={row.versionCode}
@@ -216,7 +235,16 @@ const PriceMatrixTable = ({
         }
       }))
     ],
-    [seatColumns, seatCount, expandedSet, onToggle, actions, defaultLookup, dayLabel]
+    [
+      seatColumns,
+      seatCount,
+      expandedSet,
+      onToggle,
+      actions,
+      defaultLookup,
+      dayLabel,
+      surchargeConfig
+    ]
   );
 
   const rowClassName = useCallback(

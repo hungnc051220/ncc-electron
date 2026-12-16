@@ -486,6 +486,10 @@ describe("Danh sách giá vé: new table by default, old table on demand", { tim
         state.baseDeletes.push(String(params.id));
         return HttpResponse.json({});
       }),
+      // Dòng giá đã gồm phụ thu có test riêng (surchargedPrice.test.tsx).
+      http.get(`${U22_TEST_API}/api/pos/ticket-surcharge/config`, () =>
+        HttpResponse.json({ code: "TICKET_SURCHARGE_CONFIG_UNAVAILABLE" }, { status: 503 })
+      ),
       http.get(`${U22_TEST_API}/api/pos/day-part`, () => paged(DAYPARTS)),
       http.get(`${U22_TEST_API}/api/pos/position`, () => paged(SEAT_TYPES))
     );
