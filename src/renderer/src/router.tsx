@@ -5,6 +5,9 @@ import CancellationTicketsPage from "./features/cancellationTickets/Cancellation
 import ContractTicketSaleDetailPage from "./features/contractTicketSales/ContractTicketSaleDetailPage";
 import ContractTicketSalesPage from "./features/contractTicketSales/ContractTicketSalesPage";
 import CustomerRolesPage from "./features/customerRoles/CustomerRolesPage";
+import CustomerDetailPage from "./features/customers/CustomerDetailPage";
+import CustomersPage from "./features/customers/CustomersPage";
+import U22RequestsPage from "./features/customers/U22RequestsPage";
 import Dashboard from "./features/Dashboard";
 import DiscountSettingsPage from "./features/discountSettings/DiscountSettingsPage";
 import FilmCategoriesPage from "./features/filmCategories/FilmCategoriesPage";
@@ -116,6 +119,18 @@ export const router = createHashRouter([
           {
             path: "/partners/:id",
             element: withAccess("partners", <PartnerDetailPage />)
+          },
+          {
+            path: "/customers",
+            element: withAccess("customers", <CustomersPage />)
+          },
+          {
+            path: "/customers/u22-requests",
+            element: withAccess("customer_u22", <U22RequestsPage />)
+          },
+          {
+            path: "/customers/:id",
+            element: withAccess("customers", <CustomerDetailPage />)
           },
           {
             path: "/settings",

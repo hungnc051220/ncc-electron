@@ -1,0 +1,383 @@
+import { server } from "@renderer/test/msw/server";
+import type { CustomerLoyalty, CustomerSyncLogItem, MemberCustomer } from "@shared/types";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import CustomerDetailPage from "./CustomerDetailPage";
+import {
+  ALL_GRANTS,
+  BASE,
+  clickButton,
+  customerDetail,
+  findModal,
+  grant,
+  page,
+  recordRequests,
+  renderCustomerRoutes,
+  requestInfo,
+  Route,
+  slow,
+  startCustomerApi,
+  type RecordedRequest
+} from "./customerTestUtils";
+
+vi.mock("@renderer/socket/socket", () => ({ connectSocket: vi.fn(), disconnectSocket: vi.fn() }));
+vi.mock("@renderer/features/orderHistory/components/OrderDetailDialog", () => ({
+  default: ({ selectedOrderId }: { selectedOrderId: number }) => (
+    <div>Chi tiết đơn {selectedOrderId}</div>
+  )
+}));
+
+const LOYALTY: CustomerLoyalty = {
+  source: "CRM",
+  readAt: "2026-12-16T03:00:00.000Z",
+  tierCode: "MEMBER",
+  points: 1200,
+  spendingYear: 2026,
+  yearSpending: 1000000,
+  nextTierName: "VIP",
+  nextTierThreshold: 4000000,
+  remainingToNextTier: 3000000
+};
+
+let requests: RecordedRequest[];
+let current: MemberCustomer;
+
+const renderPage = (entry = "/customers/101") =>
+  renderCustomerRoutes(
+    entry,
+    <>
+      <Route path="/customers" element={<div>Danh sách</div>} />
+      <Route path="/customers/:id" element={<CustomerDetailPage />} />
+    </>
+  );
+const open = async (change: Partial<MemberCustomer> = {}, entry?: string) => {
+  current = customerDetail(change);
+  renderPage(entry);
+  return screen.findByRole("heading", { name: current.fullName }, slow);
+};
+const bodyOf = (method: string, path: string) =>
+  requests.find((request) => request.method === method && request.url.pathname.endsWith(path))
+    ?.body;
+
+beforeEach(async () => {
+  await startCustomerApi();
+  requests = recordRequests();
+  grant(ALL_GRANTS);
+  server.use(
+    http.get(`${BASE}/duplicates`, () => HttpResponse.json([])),
+    http.get(`${BASE}/:id`, () => HttpResponse.json(current)),
+    http.get(`${BASE}/:id/loyalty`, () => HttpResponse.json(LOYALTY))
+  );
+});
+
+afterEach(() => {
+  server.events.removeAllListeners();
+});
+
+describe("CustomerDetailPage", { timeout: 60_000 }, () => {
+  it("answers the usual questions on one screen: profile, card, tier, points and spending", async () => {
+    await open({
+      tier: "VIP",
+      tierName: "VIP",
+      u22: { status: "ACTIVE", validUntil: "2027-06-15" },
+      legacyPointReward: 500,
+      u22Reviews: [
+        {
+          id: 1,
+          status: "APPROVED",
+          source: "FORM",
+          submittedAt: "2026-12-10T02:00:00.000Z",
+          validUntil: "2027-06-15",
+          reason: null,
+          reviewedAt: "2026-12-11T02:00:00.000Z",
+          reviewedByName: "letan01"
+        }
+      ]
+    });
+
+    expect(screen.getByText("079205001234")).toBeInTheDocument();
+    expect(screen.getByText("15/06/2005")).toBeInTheDocument();
+    expect(screen.getByText("9000000000001")).toBeInTheDocument();
+    expect(screen.getAllByText("+ U22").length).toBeGreaterThan(0);
+    expect(screen.getByText("Hết hạn 15/06/2027")).toBeInTheDocument();
+    expect(screen.getByText("Duyệt bởi letan01 lúc 09:00 11/12/2026")).toBeInTheDocument();
+    expect(screen.getByText("Điểm thưởng 500 (chưa quy đổi)")).toBeInTheDocument();
+    expect(await screen.findByText("1,200", undefined, slow)).toBeInTheDocument();
+    expect(screen.getByText("Hạng trên CRM là MEMBER, chưa khớp với NCC.")).toBeInTheDocument();
+    // Tiến độ tính từ hạng của CRM, không có nghĩa với khách đang VIP tại NCC
+    expect(screen.queryByText(/để lên VIP/)).not.toBeInTheDocument();
+  });
+
+  it("shows how far the next tier is when NCC and the CRM agree", async () => {
+    await open();
+
+    expect(
+      await screen.findByText(/Còn 3\.000\.000.*để lên VIP/, undefined, slow)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Hạng trên CRM là/)).not.toBeInTheDocument();
+  });
+
+  it("shows the saved numbers with their time while the CRM is down", async () => {
+    server.use(
+      http.get(`${BASE}/:id/loyalty`, () =>
+        HttpResponse.json({ ...LOYALTY, source: "SAVED", nextTierName: null })
+      )
+    );
+    await open();
+
+    expect(
+      await screen.findByText("Chưa đọc được CRM. Số liệu lúc 10:00 16/12/2026.", undefined, slow)
+    ).toBeInTheDocument();
+  });
+
+  it("saves only what was changed, with the revision the form was opened with", async () => {
+    await open();
+    server.use(
+      http.patch(`${BASE}/101`, () => {
+        current = { ...current, address: "Huế", revision: "rev-2" };
+        return HttpResponse.json(current);
+      })
+    );
+
+    clickButton(document.body, "Sửa hồ sơ");
+    const modal = await findModal("Sửa hồ sơ Nguyễn Văn An");
+    fireEvent.change(within(modal).getByLabelText("Địa chỉ"), { target: { value: "Huế" } });
+    clickButton(modal, "Lưu");
+
+    expect(await screen.findByText("Đã lưu hồ sơ khách hàng", undefined, slow)).toBeInTheDocument();
+    expect(bodyOf("PATCH", "/101")).toEqual({ revision: "rev-1", address: "Huế" });
+  });
+
+  it("does not overwrite a change of someone else: reload first", async () => {
+    await open();
+    server.use(
+      http.patch(`${BASE}/101`, () =>
+        HttpResponse.json(
+          {
+            code: "CUSTOMER_CHANGED",
+            message: "Thông tin khách hàng vừa được thay đổi ở nơi khác."
+          },
+          { status: 409 }
+        )
+      )
+    );
+    clickButton(document.body, "Sửa hồ sơ");
+    const modal = await findModal("Sửa hồ sơ Nguyễn Văn An");
+    fireEvent.change(within(modal).getByLabelText("Địa chỉ"), { target: { value: "Huế" } });
+    clickButton(modal, "Lưu");
+
+    await within(modal).findByText(/vừa được thay đổi ở nơi khác/, undefined, slow);
+    expect(within(modal).getByRole("button", { name: "Lưu" })).toBeDisabled();
+    current = { ...current, address: "Đà Nẵng", revision: "rev-9" };
+    clickButton(modal, "Tải lại bản mới nhất");
+
+    await waitFor(
+      () => expect(within(modal).getByLabelText("Địa chỉ")).toHaveValue("Đà Nẵng"),
+      slow
+    );
+    expect(within(modal).getByRole("button", { name: "Lưu" })).toBeEnabled();
+  });
+
+  it("issues a card only to a customer without one", async () => {
+    await open({ cardCode: null, tier: null, tierName: null, cardIssuedAt: null });
+    server.use(
+      http.post(`${BASE}/101/card`, () => {
+        current = customerDetail();
+        return HttpResponse.json(current);
+      })
+    );
+
+    clickButton(document.body, "Cấp mã thẻ");
+
+    expect(await screen.findByText("Đã cấp mã thẻ", undefined, slow)).toBeInTheDocument();
+    expect(await screen.findByText("9000000000001", undefined, slow)).toBeInTheDocument();
+    expect(screen.queryByText("Cấp mã thẻ")).not.toBeInTheDocument();
+  });
+
+  it("explains why a customer is not in the CRM and opens the one in the way", async () => {
+    server.use(
+      http.get(`${BASE}/:id/sync-logs`, () =>
+        HttpResponse.json(
+          page([
+            {
+              id: 1,
+              direction: "TO_CRM",
+              outcome: "CONFLICT",
+              detail: "PHONE_IN_USE phone",
+              attempt: 1,
+              actorName: null,
+              createdAt: "2026-12-16T03:00:00.000Z"
+            }
+          ])
+        )
+      )
+    );
+    await open(
+      {
+        sync: {
+          status: "NEEDS_ATTENTION",
+          errorCode: "PHONE_IN_USE",
+          errorField: "phone",
+          warning: null,
+          conflictCustomerId: 55,
+          lastSyncedAt: null
+        }
+      },
+      "/customers/101?tab=sync"
+    );
+
+    expect(await screen.findByText("CRM chưa nhận", undefined, slow)).toBeInTheDocument();
+    expect(screen.getByText("Lần đồng bộ gần nhất: chưa có")).toBeInTheDocument();
+    expect(
+      screen.getAllByText("Số điện thoại đang thuộc khách hàng khác trên CRM.").length
+    ).toBeGreaterThan(0);
+    clickButton(document.body, "Mở khách hàng 55");
+    await waitFor(
+      () => expect(screen.getByTestId("location")).toHaveTextContent("/customers/55"),
+      slow
+    );
+  });
+
+  it("shows the answer of a resync in the open history without a click", async () => {
+    const logOf = (id: number, outcome: string): CustomerSyncLogItem => ({
+      id,
+      direction: "TO_CRM",
+      outcome,
+      detail: null,
+      attempt: 1,
+      actorName: outcome === "REQUESTED" ? "letan01" : null,
+      createdAt: "2026-12-16T03:00:00.000Z"
+    });
+    let isDone = false;
+    const synced = customerDetail().sync;
+    server.use(
+      http.get(`${BASE}/:id`, () =>
+        HttpResponse.json(isDone ? { ...current, sync: synced } : current)
+      ),
+      http.get(`${BASE}/:id/sync-logs`, () =>
+        HttpResponse.json(page([...(isDone ? [logOf(2, "UNCHANGED")] : []), logOf(1, "REQUESTED")]))
+      )
+    );
+    await open({ sync: { ...synced, status: "WAITING" } }, "/customers/101?tab=sync");
+    expect(await screen.findByText("Yêu cầu đồng bộ lại", undefined, slow)).toBeInTheDocument();
+    isDone = true;
+
+    expect(await screen.findByText("CRM đã có thông tin này", undefined, slow)).toBeInTheDocument();
+  });
+
+  it("lists tickets and opens an order only with the permission to see orders", async () => {
+    server.use(
+      http.get(`${BASE}/:id/orders`, () =>
+        HttpResponse.json(
+          page([
+            {
+              id: 777,
+              barCode: "A1",
+              boughtAt: "2026-12-16T10:05:00",
+              filmName: "Mưa Đỏ",
+              roomName: "Phòng 5",
+              showTime: "2026-12-16T19:30:00",
+              seats: "G7,G8",
+              orderTotal: 55000,
+              orderDiscount: 35000,
+              voucherCode: "U22Ticket",
+              status: "COMPLETED",
+              channel: "POS"
+            }
+          ])
+        )
+      )
+    );
+    grant({ ...ALL_GRANTS, order_history: ["access", "view"] });
+    await open({}, "/customers/101?tab=orders");
+
+    expect(await screen.findByText("Mưa Đỏ", undefined, slow)).toBeInTheDocument();
+    expect(screen.getByText("19:30 16/12/2026 · Phòng 5")).toBeInTheDocument();
+    expect(screen.getByText("Tại quầy")).toBeInTheDocument();
+    expect(screen.getByText("U22")).toBeInTheDocument();
+    clickButton(document.body, "777");
+    expect(await screen.findByText("Chi tiết đơn 777", undefined, slow)).toBeInTheDocument();
+  });
+
+  it("says the CRM did not answer instead of showing an empty history", async () => {
+    server.use(
+      http.get(`${BASE}/:id/points`, () =>
+        HttpResponse.json(
+          {
+            code: "CUSTOMER_CRM_UNAVAILABLE",
+            message: "Chưa đọc được dữ liệu từ CRM. Vui lòng thử lại sau ít phút."
+          },
+          { status: 503 }
+        )
+      )
+    );
+    await open({}, "/customers/101?tab=points");
+
+    expect(
+      await screen.findByText(/Chưa đọc được dữ liệu từ CRM/, undefined, slow)
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Chưa có giao dịch điểm nào")).not.toBeInTheDocument();
+  });
+
+  it("hides every action and the sync tab without their permissions", async () => {
+    grant({ customers: ["access", "view"] });
+    await open({ u22Request: requestInfo(), cardCode: null });
+
+    for (const name of ["Sửa hồ sơ", "Đồng bộ lại", "Duyệt U22", "Cấp mã thẻ"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole("tab", { name: "Đồng bộ CRM" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Voucher" })).toBeInTheDocument();
+  });
+
+  it("reads nothing without the view permission, and reports a customer who does not exist", async () => {
+    grant({ customers: ["access", "list"] });
+    const { unmount } = renderPage();
+    expect(
+      await screen.findByText("Bạn chưa được cấp quyền xem chi tiết khách hàng", undefined, slow)
+    ).toBeInTheDocument();
+    expect(requests).toHaveLength(0);
+    unmount();
+
+    grant(ALL_GRANTS);
+    server.use(
+      http.get(`${BASE}/:id`, () =>
+        HttpResponse.json(
+          { code: "CUSTOMER_NOT_FOUND", message: "Không tìm thấy khách hàng #404." },
+          { status: 404 }
+        )
+      )
+    );
+    renderPage("/customers/404");
+    expect(
+      await screen.findByText("Không tìm thấy khách hàng", undefined, slow)
+    ).toBeInTheDocument();
+    clickButton(document.body, "Về danh sách khách hàng");
+    expect(await screen.findByText("Danh sách", undefined, slow)).toBeInTheDocument();
+  });
+
+  it("approves a waiting U22 request from the profile", async () => {
+    await open({ u22: { status: "PENDING", validUntil: null }, u22Request: requestInfo() });
+    server.use(
+      http.post(`${BASE}/101/u22/approve`, () => {
+        current = customerDetail({
+          tier: "U22",
+          u22: { status: "ACTIVE", validUntil: "2027-06-15" }
+        });
+        return HttpResponse.json(current);
+      })
+    );
+
+    clickButton(document.body, "Duyệt U22");
+    const modal = await findModal("Duyệt U22");
+    expect(within(modal).getByText("15/06/2005 (21 tuổi)")).toBeInTheDocument();
+    fireEvent.click(within(modal).getByRole("checkbox"));
+    clickButton(modal, "Duyệt U22");
+
+    expect(
+      await screen.findByText("Đã duyệt U22 cho Nguyễn Văn An", undefined, slow)
+    ).toBeInTheDocument();
+    expect(bodyOf("POST", "/u22/approve")).toEqual({ revision: "rev-1", documentsChecked: true });
+  });
+});

@@ -1,0 +1,76 @@
+import type {
+  CreateMemberCustomerDto,
+  CustomerDuplicate,
+  CustomerDuplicateQuery,
+  CustomerListQuery,
+  CustomerLoyalty,
+  CustomerOrderItem,
+  CustomerPage,
+  CustomerPageQuery,
+  CustomerPointItem,
+  CustomerSummary,
+  CustomerSyncLogItem,
+  CustomerTierHistoryItem,
+  CustomerVoucherItem,
+  MemberCustomer,
+  MemberCustomerListItem,
+  U22Request,
+  U22RequestQuery,
+  UpdateMemberCustomerDto
+} from "@shared/types";
+import { api } from "./client";
+
+export const CUSTOMERS_URL = "/api/pos/customers";
+
+/** Bỏ tham số rỗng để backend dùng mặc định. */
+const toParams = (query: object) =>
+  Object.fromEntries(
+    Object.entries(query).filter(
+      ([, value]) => value !== undefined && value !== null && value !== ""
+    )
+  );
+
+const get = async <T>(path: string, query: object = {}): Promise<T> => {
+  const res = await api.get<T>(`${CUSTOMERS_URL}${path}`, { params: toParams(query) });
+  return res.data;
+};
+
+const post = async <T>(path: string, body?: object): Promise<T> => {
+  const res = await api.post<T>(`${CUSTOMERS_URL}${path}`, body);
+  return res.data;
+};
+
+/** Lịch sử theo trang của một khách hàng. */
+const getHistory =
+  <T>(path: string) =>
+  ({ id, query }: { id: number; query: CustomerPageQuery }) =>
+    get<CustomerPage<T>>(`/${id}/${path}`, query);
+
+/**
+ * API "Quản lý khách hàng" (quyền `customers`, `customer_u22`, `customer_sync`, backend kiểm tra lại từng route).
+ * Không có API đổi hạng, điểm, mã thẻ hay xoá khách hàng. `customer.api.ts` là API tra thẻ khi bán vé.
+ */
+export const customersApi = {
+  getPage: (query: CustomerListQuery) => get<CustomerPage<MemberCustomerListItem>>("", query),
+  getSummary: () => get<CustomerSummary>("/summary"),
+  getDuplicates: (query: CustomerDuplicateQuery) => get<CustomerDuplicate[]>("/duplicates", query),
+  getU22Requests: (query: U22RequestQuery) => get<CustomerPage<U22Request>>("/u22-requests", query),
+  getById: (id: number) => get<MemberCustomer>(`/${id}`),
+  create: (dto: CreateMemberCustomerDto) => post<MemberCustomer>("", dto),
+  update: async ({ id, dto }: { id: number; dto: UpdateMemberCustomerDto }) => {
+    const res = await api.patch<MemberCustomer>(`${CUSTOMERS_URL}/${id}`, dto);
+    return res.data;
+  },
+  issueCard: (id: number) => post<MemberCustomer>(`/${id}/card`),
+  resync: (id: number) => post<MemberCustomer>(`/${id}/resync`),
+  approveU22: ({ id, revision }: { id: number; revision: string }) =>
+    post<MemberCustomer>(`/${id}/u22/approve`, { revision, documentsChecked: true }),
+  rejectU22: ({ id, reason }: { id: number; reason: string }) =>
+    post<MemberCustomer>(`/${id}/u22/reject`, { reason }),
+  getLoyalty: (id: number) => get<CustomerLoyalty>(`/${id}/loyalty`),
+  getTierHistory: getHistory<CustomerTierHistoryItem>("tier-history"),
+  getPoints: getHistory<CustomerPointItem>("points"),
+  getOrders: getHistory<CustomerOrderItem>("orders"),
+  getVouchers: getHistory<CustomerVoucherItem>("vouchers"),
+  getSyncLogs: getHistory<CustomerSyncLogItem>("sync-logs")
+};

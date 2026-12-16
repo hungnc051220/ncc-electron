@@ -21,3 +21,4 @@ export * from "./vnpaySpos.types";
 export * from "./festival.types";
 export * from "./news.types";
 export * from "./partner.types";
+export * from "./customer.types";
