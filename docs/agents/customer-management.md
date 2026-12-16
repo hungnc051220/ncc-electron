@@ -48,6 +48,8 @@ Số yêu cầu U22 và màn chờ duyệt: mỗi phút. Chi tiết khách đang
 npx vitest run src/renderer/src/features/customers
 ```
 
+E2E với backend và CRM thật trên máy này: `e2e/electron/customer-management.spec.ts`. Lệnh chạy ghi ở đầu file. Bài này ghi dữ liệu nên mỗi lần chạy cần `uat.js reset` trước.
+
 Chạy thật với backend và CRM trên máy này: xem `docs/agents/customer-management/04-moi-truong-local.md` của repo backend. Mở POS với hồ sơ cấu hình riêng để không đổi cấu hình đang dùng:
 
 ```bash
