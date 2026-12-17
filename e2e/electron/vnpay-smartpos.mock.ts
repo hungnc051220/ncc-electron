@@ -171,6 +171,7 @@ export interface MockState {
 export const availableConfig = (
   supported: PaymentType[] = ["VNPAY_QRCODE", "VNPAY_SPOS_CARD"]
 ) => ({
+  // Backend luôn trả true (SmartPOS không có công tắc); POS không đọc trường này.
   featureEnabled: true,
   providerReady: true,
   available: true,

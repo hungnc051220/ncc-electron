@@ -29,27 +29,17 @@ import {
 
 type DrawerState = { terminal: VnpaySposTerminal | null } | null;
 
-/** pos-config chỉ cần một mã hợp lệ để đọc trạng thái toàn rạp (bật tính năng, kết nối VNPay). */
+/** pos-config chỉ cần một mã hợp lệ để đọc trạng thái toàn rạp (kết nối VNPay). */
 const SITE_CHECK_POS = "ADMIN";
 
 /** Lý do toàn rạp chưa thanh toán SmartPOS được (mọi quầy), hoặc null. */
-const getSiteWarning = (config?: { featureEnabled: boolean; providerReady: boolean } | null) => {
-  if (!config) return null;
-  if (!config.featureEnabled) {
-    return {
-      title: "Thanh toán VNPay SmartPOS đang tắt",
-      description:
-        "Không quầy nào thấy SmartPOS ở màn bán vé. Bật trên backend (VNPAY_SPOS_ENABLED) khi rạp sẵn sàng."
-    };
-  }
-  if (!config.providerReady) {
-    return {
-      title: "Chưa cấu hình kết nối VNPay",
-      description:
-        "Backend chưa có đủ cấu hình VNPay SmartPOS (khóa khởi tạo giao dịch): không tạo được thanh toán. Liên hệ DevOps."
-    };
-  }
-  return null;
+const getSiteWarning = (config?: { providerReady: boolean } | null) => {
+  if (!config || config.providerReady) return null;
+  return {
+    title: "Chưa cấu hình kết nối VNPay",
+    description:
+      "Hệ thống chưa có đủ khóa kết nối VNPay SmartPOS nên chưa thanh toán được. Các phương thức khác vẫn dùng bình thường. Liên hệ DevOps."
+  };
 };
 
 const NOWRAP = "whitespace-nowrap";

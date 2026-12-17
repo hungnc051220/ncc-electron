@@ -140,7 +140,6 @@ const terminal = {
 };
 
 const availableConfig = {
-  featureEnabled: true,
   providerReady: true,
   available: true,
   posShortName: "M3",
@@ -413,17 +412,43 @@ describe("Actions · VNPay SmartPOS", { timeout: 20_000 }, () => {
     expect(screen.getByLabelText("Quét VietQR")).not.toBeDisabled();
   });
 
-  it("feature flag tắt (VNPAY_SPOS_ENABLED=false): radio SmartPOS bị khóa", async () => {
+  it("chưa có khóa VNPay: radio SmartPOS bị khóa, phương thức khác vẫn chọn được", async () => {
     backend.config = {
       ...availableConfig,
-      featureEnabled: false,
+      providerReady: false,
       available: false,
       terminal: null,
-      unavailableReason: "FEATURE_DISABLED"
+      unavailableReason: "PROVIDER_NOT_CONFIGURED"
     };
     renderActions();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(smartPosRadio()).toBeDisabled();
+    expect(screen.getByLabelText("Quét VietQR")).not.toBeDisabled();
+  });
+
+  it("khóa VNPay bị gỡ giữa chừng (503 khi tạo đơn): báo đúng lý do, không báo mất kết nối, không gửi gì", async () => {
+    mocks.createOrderMutate.mockImplementationOnce(
+      (_body: unknown, options: { onError: (error: unknown) => void }) =>
+        options.onError({
+          isAxiosError: true,
+          response: {
+            status: 503,
+            data: {
+              statusCode: 503,
+              code: "SPOS_PROVIDER_NOT_CONFIGURED",
+              message: "Hệ thống chưa cấu hình kết nối VNPay SmartPOS."
+            }
+          }
+        })
+    );
+    renderActions();
+    await startPayment("Quét mã QR");
+    await waitFor(() =>
+      expect(mocks.message.error.mock.calls).toEqual([
+        ["Rạp chưa cấu hình kết nối VNPay SmartPOS. Chọn phương thức khác và báo quản trị."]
+      ])
+    );
+    expect(backend.createCalls).toHaveLength(0);
   });
 
   it("QR thành công: một đơn SmartPOS, không create-qr, chỉ PAID từ backend mới in vé (một lần)", async () => {

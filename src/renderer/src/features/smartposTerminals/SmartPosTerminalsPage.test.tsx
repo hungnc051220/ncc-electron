@@ -50,7 +50,6 @@ const serveList = (rows: Record<string, unknown>[]) =>
   server.use(http.get(`${SPOS}/terminals`, () => HttpResponse.json(rows)));
 
 const siteConfig = (patch: Record<string, unknown> = {}) => ({
-  featureEnabled: true,
   providerReady: true,
   available: false,
   posShortName: "SPOSQA",
@@ -81,11 +80,6 @@ describe("SmartPosTerminalsPage", () => {
     const { unmount } = renderPage();
     expect(await screen.findByText("Chưa cấu hình kết nối VNPay")).toBeTruthy();
     unmount();
-
-    servePosConfig(siteConfig({ featureEnabled: false, unavailableReason: "FEATURE_DISABLED" }));
-    const second = renderPage();
-    expect(await screen.findByText("Thanh toán VNPay SmartPOS đang tắt")).toBeTruthy();
-    second.unmount();
 
     servePosConfig(siteConfig());
     renderPage();

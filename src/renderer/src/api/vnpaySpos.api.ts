@@ -22,7 +22,6 @@ const VNPAY_SPOS_BASE_PATH = "/api/pos/vnpay/spos";
 export const VNPAY_SPOS_DEFAULT_POLL_INTERVAL_SECONDS = 3;
 
 const SERVER_UNAVAILABLE_REASONS: VnpaySposClientUnavailableReason[] = [
-  "FEATURE_DISABLED",
   "PROVIDER_NOT_CONFIGURED",
   "POS_NOT_MAPPED",
   "TERMINAL_DISABLED"
@@ -32,7 +31,6 @@ const createUnavailableConfig = (
   posShortName: string,
   unavailableReason: VnpaySposClientUnavailableReason
 ): VnpaySposPosConfigResult => ({
-  featureEnabled: false,
   providerReady: false,
   available: false,
   posShortName,

@@ -34,7 +34,6 @@ describe("vnpaySposApi", () => {
 
   it("returns the backend pos-config as-is", async () => {
     const mockConfig: VnpaySposPosConfig = {
-      featureEnabled: true,
       providerReady: true,
       available: true,
       posShortName: "M3",
@@ -64,7 +63,6 @@ describe("vnpaySposApi", () => {
     const actual = await vnpaySposApi.getPosConfig("M3");
 
     expect(actual).toEqual({
-      featureEnabled: false,
       providerReady: false,
       available: false,
       posShortName: "M3",

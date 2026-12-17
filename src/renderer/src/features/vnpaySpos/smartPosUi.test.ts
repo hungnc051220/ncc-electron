@@ -157,7 +157,9 @@ describe("getSmartPosStatusContent (semantic color đã duyệt)", () => {
 describe("thông điệp SmartPOS", () => {
   it("lý do khóa radio theo pos-config", () => {
     expect(getSmartPosUnavailableMessage("BACKEND_UNSUPPORTED")).toBe("SmartPOS chưa được hỗ trợ");
-    expect(getSmartPosUnavailableMessage("FEATURE_DISABLED")).toMatch(/đang tắt/);
+    expect(getSmartPosUnavailableMessage("PROVIDER_NOT_CONFIGURED")).toMatch(
+      /chưa cấu hình kết nối VNPay SmartPOS/
+    );
     expect(getSmartPosUnavailableMessage("POS_NOT_MAPPED")).toMatch(/chưa được gán máy SmartPOS/);
     expect(getSmartPosUnavailableMessage("TERMINAL_DISABLED", "SPOS-Q3")).toMatch(/SPOS-Q3/);
   });
@@ -185,7 +187,9 @@ describe("thông điệp SmartPOS", () => {
     });
     expect(busy.canResend).toBe(true);
     expect(busy.description).toMatch(/Đơn #412300/);
-    expect(getSmartPosSendErrorContent("SPOS_DISABLED", { terminal: "x" }).canResend).toBe(false);
+    expect(
+      getSmartPosSendErrorContent("SPOS_PROVIDER_NOT_CONFIGURED", { terminal: "x" }).canResend
+    ).toBe(false);
     expect(
       getSmartPosSendErrorContent("REQUEST_OWNED_BY_OTHER_STAFF", { terminal: "x" }).canResend
     ).toBe(false);
