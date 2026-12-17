@@ -418,7 +418,12 @@ test("Thẻ: đang xử lý → kiểm tra lại → hủy yêu cầu → chờ 
 
 test("máy bận → Gửi lại cùng đơn; thất bại → Thử lại; hết hạn → Đóng", async ({}, testInfo) => {
   const state = createMockState();
-  state.createError = { status: 409, code: "TERMINAL_BUSY", details: { orderId: 412300 } };
+  // Máy dùng chung: đang thanh toán ở Quầy 01 (backend nêu tên quầy, không nêu đơn của quầy khác).
+  state.createError = {
+    status: 409,
+    code: "TERMINAL_BUSY",
+    details: { terminalCode: "SPOS-Q3", busyPosShortName: "M1", busyPosName: "Quầy 01" }
+  };
   await run(
     testInfo,
     async (pos) => {
@@ -429,9 +434,10 @@ test("máy bận → Gửi lại cùng đơn; thất bại → Thử lại; hế
       const chooser = modal(pos, "Khách thanh toán trên máy bằng:");
       await chooser.getByRole("radio", { name: /Quét mã QR/ }).click();
       await chooser.getByRole("button", { name: /Gửi sang SmartPOS/ }).click();
-      const busy = modal(pos, "Máy SmartPOS đang xử lý đơn khác");
+      const busy = modal(pos, "Máy SmartPOS đang được sử dụng");
       await expect(busy).toBeVisible();
-      await expect(busy.getByText(/Đơn #412300/)).toBeVisible();
+      await expect(busy.getByText(/đang được sử dụng tại Quầy 01/)).toBeVisible();
+      await expect(busy.getByText(/[Mm]ất kết nối/)).toHaveCount(0);
       await shot(pos, "13-terminal-busy");
 
       pos.state.createError = null;
@@ -718,8 +724,10 @@ test("Quản lý SmartPOS: cảnh báo rạp chưa sẵn sàng; gán máy bán v
       await shot(pos, "23-admin-not-ready");
       await pos.page.getByLabel("Thao tác SPOS-Q3").click();
       await pos.page.getByText("Sửa", { exact: true }).click();
-      await pos.page.getByRole("button", { name: `Dùng mã của máy này: ${POS}` }).click();
-      await expect(pos.page.getByLabel("Máy bán vé (Mã máy POS)")).toHaveValue(POS);
+      await pos.page.getByRole("button", { name: `Thêm quầy của máy này: ${POS}` }).click();
+      await expect(
+        pos.page.getByTestId("smartpos-counters-select").getByText(POS, { exact: true })
+      ).toBeVisible();
       await shot(pos, "24-admin-assign");
       await pos.page.getByRole("button", { name: "Lưu" }).click();
       await expect
@@ -730,11 +738,144 @@ test("Quản lý SmartPOS: cảnh báo rạp chưa sẵn sàng; gán máy bán v
             )?.body
         )
         .toMatchObject({
-          posShortName: POS,
+          posShortNames: [POS],
           merchantId: "NCC0145",
           terminalId: "SQ0003",
           isActive: true
         });
+    },
+    state
+  );
+});
+
+test("Quản lý SmartPOS dùng chung: nhiều quầy, trạng thái, quầy đang dùng; chuyển quầy phải xác nhận", async ({}, testInfo) => {
+  const state = createMockState();
+  const base = {
+    merchantId: "NCC0145",
+    supportedPaymentTypes: ["VNPAY_QRCODE", "VNPAY_SPOS_CARD"],
+    isActive: true,
+    createdAt: new Date().toISOString(),
+    updatedAt: null
+  };
+  state.terminals = [
+    {
+      ...base,
+      terminalCode: "SPOS-01",
+      terminalName: "SmartPOS 01",
+      terminalId: "SQ0001",
+      posShortName: null,
+      posShortNames: ["M1", "M2", POS],
+      status: "BUSY",
+      busyPosShortName: "M2",
+      busyPosName: "Quầy 02",
+      busyOrderId: 412300
+    },
+    {
+      ...base,
+      terminalCode: "SPOS-02",
+      terminalName: "SmartPOS 02",
+      terminalId: "SQ0002",
+      posShortName: "M4",
+      posShortNames: ["M4"],
+      status: "READY"
+    }
+  ];
+  state.counters = [
+    { posShortName: "M1", posName: "Quầy 01", terminalCode: "SPOS-01" },
+    { posShortName: "M2", posName: "Quầy 02", terminalCode: "SPOS-01" },
+    { posShortName: POS, posName: "Quầy 03", terminalCode: "SPOS-01" },
+    { posShortName: "M4", posName: "Quầy 04", terminalCode: "SPOS-02" },
+    { posShortName: "M5", posName: "Quầy 05", terminalCode: null }
+  ];
+  await run(
+    testInfo,
+    async (pos) => {
+      await go(pos, "#/smartpos-terminals");
+      const counters = pos.page.getByTestId("smartpos-counters-SPOS-01");
+      await expect(counters).toContainText(`M1, M2, ${POS}`, { timeout: 20_000 });
+      await expect(counters).toContainText("3 quầy dùng chung");
+      const busy = pos.page.getByTestId("smartpos-state-SPOS-01");
+      await expect(busy).toContainText("Đang thanh toán");
+      await expect(busy).toContainText("Quầy đang dùng: Quầy 02");
+      await expect(pos.page.getByTestId("smartpos-state-SPOS-02")).toHaveText("Sẵn sàng");
+      // 1024×768: bảng không tràn khỏi màn hình (cuộn ngang trong bảng nếu cần).
+      const width = await pos.page.evaluate(() => document.documentElement.scrollWidth);
+      expect(width).toBeLessThanOrEqual(SIZE.width);
+      await shot(pos, "25-admin-shared-list");
+
+      await pos.page.getByLabel("Thao tác SPOS-02").click();
+      await pos.page.getByText("Sửa", { exact: true }).click();
+      const select = pos.page.getByTestId("smartpos-counters-select");
+      await select.click();
+      await pos.page.keyboard.type("M1");
+      await pos.page.getByTitle("Quầy 01 (M1) · đang dùng SPOS-01").click();
+      await pos.page.keyboard.type("M5");
+      await pos.page.getByTitle("Quầy 05 (M5)").click();
+      await pos.page.keyboard.press("Escape");
+      await expect(pos.page.getByTestId("smartpos-counter-elsewhere")).toContainText(
+        "M1 đang dùng SPOS-01"
+      );
+      await shot(pos, "26-admin-shared-edit");
+      await pos.page.getByRole("button", { name: "Lưu" }).click();
+      await expect(pos.page.getByTestId("smartpos-move-confirm")).toContainText(
+        "Quầy 01 (M1): đang dùng SPOS-01"
+      );
+      expect(pos.state.calls.filter((call) => call.method === "PUT")).toHaveLength(0);
+      await shot(pos, "27-admin-shared-move-confirm");
+      await pos.page.getByRole("button", { name: "Chuyển quầy" }).click();
+      await expect
+        .poll(
+          () =>
+            pos.state.calls.find(
+              (call) => call.method === "PUT" && call.path.endsWith("/terminals/SPOS-02")
+            )?.body
+        )
+        .toMatchObject({ posShortNames: ["M4", "M1", "M5"], moveFromOtherTerminals: true });
+
+      await pos.page.getByLabel("Thao tác SPOS-01").click();
+      await pos.page
+        .locator(".ant-dropdown:not(.ant-dropdown-hidden)")
+        .getByText("Sửa", { exact: true })
+        .click();
+      await expect(pos.page.getByTestId("smartpos-busy-info")).toContainText(
+        "Máy đang thanh toán tại Quầy 02"
+      );
+      await shot(pos, "28-admin-shared-busy");
+    },
+    state
+  );
+});
+
+test("SmartPOS dùng chung đang bận ở quầy khác: báo tên quầy, không tạo đơn, không báo mất kết nối", async ({}, testInfo) => {
+  const state = createMockState();
+  state.orderCreateError = {
+    status: 409,
+    code: "TERMINAL_BUSY",
+    message:
+      "Máy SmartPOS đang được sử dụng tại Quầy 01. Vui lòng thử lại sau hoặc chọn phương thức thanh toán khác",
+    details: { terminalCode: "SPOS-Q3", busyPosShortName: "M1", busyPosName: "Quầy 01" }
+  };
+  await run(
+    testInfo,
+    async (pos) => {
+      await openScreening(pos);
+      await selectSeats(pos);
+      await expect(smartPosRadio(pos)).toBeEnabled({ timeout: 15_000 });
+      await smartPosRadio(pos).check();
+      await pos.page.getByRole("button", { name: /In vé/ }).click();
+      const chooser = modal(pos, "Khách thanh toán trên máy bằng:");
+      await chooser.getByRole("radio", { name: /Quét mã QR/ }).click();
+      await chooser.getByRole("button", { name: /Gửi sang SmartPOS/ }).click();
+      await expect
+        .poll(() => messages(pos))
+        .toContain(
+          "Máy SmartPOS đang được sử dụng tại Quầy 01. Vui lòng thử lại sau hoặc chọn phương thức thanh toán khác."
+        );
+      expect((await messages(pos)).join(" ")).not.toMatch(/[Mm]ất kết nối/);
+      await expect(waitingDialog(pos)).toHaveCount(0);
+      expect(pos.state.createdOrders).toBe(0);
+      expect(requestCalls(pos)).toBe(0);
+      await shot(pos, "29-shared-busy-at-order");
     },
     state
   );

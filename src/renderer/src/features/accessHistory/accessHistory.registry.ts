@@ -630,6 +630,25 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       })
     }
   },
+  // Hệ thống › Quản lý SmartPOS: BE ghi StaffAuditLog model `VnpaySposTerminal` (EntityId = mã SmartPOS NCC) khi thêm
+  // máy (CREATE, đủ cột) và khi sửa (UPDATE, chỉ cột đổi), gồm cả danh sách quầy dùng chung (`posShortNames`, các mã
+  // quầy cách nhau dấu phẩy). Máy bị chuyển bớt quầy sang máy khác cũng có một dòng UPDATE riêng.
+  VnpaySposTerminal: {
+    label: "SmartPOS",
+    sentenceLabel: "máy SmartPOS",
+    entityNamePaths: ["terminalName"],
+    allowCommonFields: false,
+    fields: {
+      terminalName: field("Tên máy", "text", 1),
+      posShortNames: field("Quầy sử dụng", "text", 2),
+      isActive: field("Trạng thái", "boolean", 3, {
+        booleanLabels: { true: "Đang bật", false: "Đang tắt" }
+      }),
+      merchantId: field("Merchant Code (VNPay)", "text", 4),
+      terminalId: field("Terminal Code (VNPay)", "text", 5),
+      supportedPaymentTypes: field("Hình thức thanh toán", "text", 6)
+    }
+  },
   // Quản lý bài viết: BE ghi StaffAuditLog model `News` (`api/pos/news`, `toAuditValues`): CREATE là ảnh chụp các
   // cột ghi, UPDATE chỉ các cột đổi. Nhãn theo form Thêm/Sửa bài viết. `full` được BE rút gọn thành "[HTML n ký tự]".
   // Ẩn những gì người dùng không thao tác trên POS: `endDate` (bài viết không còn ngày kết thúc, BE tự ghi 2099-12-31
