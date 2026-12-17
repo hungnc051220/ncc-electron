@@ -746,20 +746,44 @@ describe("Actions · VNPay SmartPOS", { timeout: 20_000 }, () => {
     );
   });
 
-  it("suất Liên hoan phim: SmartPOS vẫn bán đúng giá, đơn không mang ưu đãi", async () => {
-    renderActions(vi.fn(), {
-      ...planScreening,
-      filmInfo: { ...planScreening.filmInfo, statusCode: "FESTIVAL" }
-    });
-    await startPayment("Quét mã QR");
+  it.each([
+    ["Liên hoan phim", "FESTIVAL", "Quét mã QR", "VNPAY_QRCODE"],
+    ["Liên hoan phim", "FESTIVAL", "Thanh toán thẻ", "VNPAY_SPOS_CARD"],
+    ["thường", "SHOWING", "Quét mã QR", "VNPAY_QRCODE"],
+    ["thường", "SHOWING", "Thanh toán thẻ", "VNPAY_SPOS_CARD"]
+  ] as const)(
+    "suất %s (%s) · %s: một đơn, đúng hình thức, số tiền hiển thị bằng giá vé",
+    async (_label, statusCode, method, expectedPaymentType) => {
+      renderActions(vi.fn(), {
+        ...planScreening,
+        filmInfo: { ...planScreening.filmInfo, statusCode }
+      });
+      await startPayment(method);
 
-    await waitFor(() => expect(mocks.createOrderMutate).toHaveBeenCalledTimes(1));
-    const actualBody = mocks.createOrderMutate.mock.calls[0][0];
-    expect(actualBody).toMatchObject({ paymentMethodSystemName: PaymentType.VNPAY_SPOS });
-    for (const key of ["discountGroups", "voucherCode", "expectedU22Price", "pointReward"]) {
-      expect(actualBody).not.toHaveProperty(key);
+      const dialog = await paymentDialog();
+      await waitFor(() => expect(backend.createCalls).toHaveLength(1));
+      expect(mocks.createOrderMutate).toHaveBeenCalledTimes(1);
+      expect(backend.createCalls[0]).toMatchObject({
+        orderId: ORDER_ID,
+        paymentType: expectedPaymentType
+      });
+      expect(dialog.textContent?.replace(/\s/g, "")).toContain("180.000");
+      const actualBody = mocks.createOrderMutate.mock.calls[0][0];
+      expect(actualBody).toMatchObject({ paymentMethodSystemName: PaymentType.VNPAY_SPOS });
+      if (statusCode !== "FESTIVAL") return;
+      for (const key of [
+        "discountGroups",
+        "discountId",
+        "voucherCode",
+        "expectedU22Price",
+        "pointCard",
+        "pointReward",
+        "paperVouchers"
+      ]) {
+        expect(actualBody).not.toHaveProperty(key);
+      }
     }
-  });
+  );
 
   it("đơn tổng 0đ: radio SmartPOS bị khóa", async () => {
     const freeSeats = seats.map((seat) => ({ ...seat, price: 0 }));
