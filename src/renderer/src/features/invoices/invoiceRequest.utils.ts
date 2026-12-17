@@ -1,8 +1,8 @@
-import type { InvoiceIssueMode, InvoiceProps } from "@shared/types";
+import { InvoiceStatus, type InvoiceIssueMode, type InvoiceProps } from "@shared/types";
 
 /**
  * Kiểm tra giống backend (`findBuyerProblems` trong ncc-online-be-nestjs, `modules/invoice/utils/invoice-request.ts`)
- * để kế toán biết thiếu gì trước khi bấm Xuất. Backend vẫn kiểm lại và trả 400 nếu chưa hợp lệ.
+ * để kế toán biết thiếu gì trước khi bấm Xuất lại. Backend vẫn kiểm lại và trả 400 nếu chưa hợp lệ.
  */
 type BuyerDetails = Pick<InvoiceProps, "invoiceType" | "partyA" | "address" | "taxCode" | "email">;
 
@@ -65,10 +65,12 @@ export const findTaxCodeProblem = (
   return "Mã số thuế không đúng, vui lòng kiểm tra lại từng số";
 };
 
-export const ISSUE_MODE_LABELS: Record<InvoiceIssueMode, string> = {
-  now: "Xuất ngay",
-  later: "Xuất sau"
-};
-
 export const getIssueModeLabel = (issueMode?: InvoiceIssueMode | null) =>
-  issueMode ? ISSUE_MODE_LABELS[issueMode] : "Xuất tay";
+  issueMode ? "Tự động" : "Xuất tay";
+
+/**
+ * Yêu cầu xuất tự động chỉ sửa được khi lỗi: đang xuất hoặc đã xuất thì thông tin đã nằm trên hóa đơn.
+ * Hóa đơn của luồng xuất tay (vé hợp đồng) sửa như cũ.
+ */
+export const isInvoiceEditable = (invoice: Pick<InvoiceProps, "issueMode" | "status">) =>
+  !invoice.issueMode || invoice.status === InvoiceStatus.FAILED;

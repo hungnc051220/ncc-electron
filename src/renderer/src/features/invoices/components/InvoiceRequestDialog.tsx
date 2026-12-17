@@ -1,42 +1,30 @@
-import type { InvoiceDto } from "@renderer/api/invoice.api";
-import { useCreateInvoice } from "@renderer/hooks/invoices/useCreateInvoice";
+import type { InvoiceRequestDto } from "@renderer/api/invoice.api";
 import { useLatestInvoiceBuyer } from "@renderer/hooks/invoices/useLatestInvoiceBuyer";
-import { useOrderDetail } from "@renderer/hooks/orders/useOrderDetail";
-import { useAntdApp } from "@renderer/hooks/useAntdApp";
-import { getApiErrorMessage } from "@renderer/lib/apiError";
-import type { InvoiceIssueMode, InvoiceProps } from "@shared/types";
+import type { InvoiceProps } from "@shared/types";
 import type { FormProps } from "antd";
 import { Form, Input, Modal, Radio } from "antd";
 import { useEffect } from "react";
-import { findTaxCodeProblem, ISSUE_MODE_LABELS, normalizeTaxCode } from "../invoiceRequest.utils";
+import { findTaxCodeProblem, normalizeTaxCode } from "../invoiceRequest.utils";
 
 interface InvoiceRequestDialogProps {
   open: boolean;
-  onOpenChange: (open: boolean) => void;
-  orderId: number;
+  /** Khách thẻ đã chọn: điền sẵn từ lần lấy hóa đơn gần nhất. Khách lẻ để trống. */
+  customerId?: number;
+  /** Thông tin đã nhập của lần bán này (mở lại để sửa). */
+  initialRequest?: InvoiceRequestDto | null;
+  onCancel: () => void;
+  onConfirm: (request: InvoiceRequestDto) => void;
 }
 
-interface FormValues {
-  issueMode: InvoiceIssueMode;
-  invoiceType: InvoiceProps["invoiceType"];
-  partyA?: string;
-  taxCode?: string;
-  address?: string;
-  email?: string;
-  phoneNumber?: string;
-  representative?: string;
-  citizenId?: string;
-  note?: string;
-}
+type FormValues = Omit<InvoiceRequestDto, "issueMode">;
 
-const INITIAL_VALUES: FormValues = { issueMode: "now", invoiceType: "business" };
+const INITIAL_VALUES: FormValues = { invoiceType: "business" };
 
 const optional = (value?: string | null) => value?.trim() || undefined;
 
 /** Bỏ trường trống: backend coi chuỗi rỗng là giá trị sai (vd. email), không phải "không nhập". */
-const toInvoiceDto = (orderId: number, values: FormValues): InvoiceDto => ({
-  orderId,
-  issueMode: values.issueMode,
+const toInvoiceRequest = (values: FormValues): InvoiceRequestDto => ({
+  issueMode: "now",
   invoiceType: values.invoiceType,
   partyA: optional(values.partyA),
   taxCode: optional(normalizeTaxCode(values.taxCode)),
@@ -48,22 +36,24 @@ const toInvoiceDto = (orderId: number, values: FormValues): InvoiceDto => ({
   note: optional(values.note)
 });
 
+const toInvoiceType = (value?: string | null): InvoiceProps["invoiceType"] =>
+  value === "personal" ? "personal" : "business";
+
 /**
- * "Lấy hóa đơn" tại quầy, mở sau khi đơn đã thanh toán. Xuất ngay: cron gửi Viettel trong khoảng 1 phút;
- * xuất sau: yêu cầu nằm ở tab "Chờ xuất" cho kế toán.
+ * "Lấy hóa đơn" tại quầy, nhập trước khi thu tiền: thông tin đi kèm đơn nên hóa đơn luôn được xuất ngay sau
+ * khi thanh toán, không có đơn nào bị bỏ sót hóa đơn vì form chưa lưu.
  */
-const InvoiceRequestDialog = ({ open, onOpenChange, orderId }: InvoiceRequestDialogProps) => {
-  const { message, modal } = useAntdApp();
+const InvoiceRequestDialog = ({
+  open,
+  customerId,
+  initialRequest,
+  onCancel,
+  onConfirm
+}: InvoiceRequestDialogProps) => {
   const [form] = Form.useForm<FormValues>();
-  const createInvoice = useCreateInvoice();
+  const { data: latestBuyer } = useLatestInvoiceBuyer(initialRequest ? undefined : customerId);
 
-  // Đơn của khách lẻ không có customerId, nên không điền sẵn thông tin của người khác.
-  const { data: orderDetail } = useOrderDetail(orderId);
-  const { data: latestBuyer } = useLatestInvoiceBuyer(orderDetail?.order?.customerId);
-
-  const issueMode = Form.useWatch("issueMode", form) ?? INITIAL_VALUES.issueMode;
   const invoiceType = Form.useWatch("invoiceType", form) ?? INITIAL_VALUES.invoiceType;
-  const isNow = issueMode === "now";
   const isBusiness = invoiceType === "business";
 
   useEffect(() => {
@@ -71,7 +61,7 @@ const InvoiceRequestDialog = ({ open, onOpenChange, orderId }: InvoiceRequestDia
     if (!latestBuyer || form.isFieldsTouched()) return;
 
     form.setFieldsValue({
-      invoiceType: latestBuyer.invoiceType === "personal" ? "personal" : "business",
+      invoiceType: toInvoiceType(latestBuyer.invoiceType),
       partyA: optional(latestBuyer.partyA),
       taxCode: optional(latestBuyer.taxCode),
       address: optional(latestBuyer.address),
@@ -83,57 +73,26 @@ const InvoiceRequestDialog = ({ open, onOpenChange, orderId }: InvoiceRequestDia
   }, [form, latestBuyer]);
 
   const handleValuesChange = (changed: Partial<FormValues>) => {
-    if (changed.invoiceType) {
-      // Tên và MST của đơn vị không dùng cho cá nhân (và ngược lại): giữ lại sẽ in sai ô trên hóa đơn.
-      form.setFieldsValue({ partyA: undefined, taxCode: undefined });
-    }
-    if (changed.invoiceType || changed.issueMode) {
-      // Trường bắt buộc thay đổi theo lựa chọn: xóa báo lỗi cũ, kiểm lại khi bấm Lưu.
-      form.setFields(
-        (["partyA", "taxCode", "address", "email"] as const).map((name) => ({ name, errors: [] }))
-      );
-    }
+    if (!changed.invoiceType) return;
+    // Tên và MST của đơn vị không dùng cho cá nhân (và ngược lại): giữ lại sẽ in sai ô trên hóa đơn.
+    form.setFieldsValue({ partyA: undefined, taxCode: undefined });
+    // Trường bắt buộc thay đổi theo loại: xóa báo lỗi cũ, kiểm lại khi bấm Lưu.
+    form.setFields(
+      (["partyA", "taxCode", "address", "email"] as const).map((name) => ({ name, errors: [] }))
+    );
   };
 
-  const handleCancel = () => {
-    modal.confirm({
-      title: "Đơn này chưa có hóa đơn",
-      content:
-        "Nếu đóng, hệ thống không tự xuất hóa đơn cho đơn này và kế toán không thấy yêu cầu. Nếu khách chưa đủ thông tin, hãy chọn Xuất sau.",
-      okText: "Nhập tiếp",
-      cancelText: "Vẫn đóng",
-      onCancel: () => onOpenChange(false)
-    });
-  };
-
-  const onFinish: FormProps<FormValues>["onFinish"] = (values) => {
-    createInvoice.mutate(toInvoiceDto(orderId, values), {
-      onSuccess: () => {
-        message.success(
-          values.issueMode === "now"
-            ? "Đã gửi xuất hóa đơn. Kết quả có sau khoảng 1 phút."
-            : 'Đã lưu yêu cầu vào danh sách "Chờ xuất" cho kế toán.'
-        );
-        onOpenChange(false);
-      },
-      onError: (error: unknown) => {
-        message.error(getApiErrorMessage(error, "Lưu thông tin hóa đơn thất bại"));
-      }
-    });
-  };
+  const onFinish: FormProps<FormValues>["onFinish"] = (values) =>
+    onConfirm(toInvoiceRequest(values));
 
   return (
     <Modal
       open={open}
-      title={`Lấy hóa đơn điện tử - đơn ${orderId}`}
-      okText={isNow ? "Xuất hóa đơn" : "Lưu"}
-      cancelText="Đóng"
+      title="Lấy hóa đơn điện tử"
+      okText="Lưu thông tin"
+      cancelText="Không lấy hóa đơn"
       onOk={() => form.submit()}
-      onCancel={handleCancel}
-      okButtonProps={{ loading: createInvoice.isPending }}
-      cancelButtonProps={{ disabled: createInvoice.isPending }}
-      closable={!createInvoice.isPending}
-      keyboard={!createInvoice.isPending}
+      onCancel={onCancel}
       width={640}
       style={{ top: 20 }}
       mask={{ closable: false }}
@@ -141,30 +100,17 @@ const InvoiceRequestDialog = ({ open, onOpenChange, orderId }: InvoiceRequestDia
       <Form
         form={form}
         layout="vertical"
-        initialValues={INITIAL_VALUES}
+        initialValues={initialRequest ?? INITIAL_VALUES}
         onValuesChange={handleValuesChange}
         onFinish={onFinish}
       >
+        <p className="mb-3 text-sm text-slate-600 dark:text-stone-300">
+          Nhập trước khi thu tiền và kiểm tra kỹ với khách: hóa đơn tự xuất ngay sau khi thanh toán,
+          đã xuất thì không sửa được. Khách chưa đủ thông tin thì chọn &quot;Không lấy hóa
+          đơn&quot;.
+        </p>
         <div className="grid grid-cols-2 gap-x-4">
-          <Form.Item<FormValues>
-            name="issueMode"
-            label="Thời điểm xuất"
-            extra={
-              isNow
-                ? "Kiểm tra kỹ với khách: hóa đơn đã xuất không sửa được."
-                : "Có thể thiếu thông tin, kế toán bổ sung rồi xuất."
-            }
-          >
-            <Radio.Group
-              optionType="button"
-              buttonStyle="solid"
-              options={[
-                { value: "now", label: ISSUE_MODE_LABELS.now },
-                { value: "later", label: ISSUE_MODE_LABELS.later }
-              ]}
-            />
-          </Form.Item>
-          <Form.Item<FormValues> name="invoiceType" label="Loại hóa đơn">
+          <Form.Item<FormValues> name="invoiceType" label="Loại hóa đơn" className="col-span-2">
             <Radio.Group
               optionType="button"
               buttonStyle="solid"
@@ -177,7 +123,6 @@ const InvoiceRequestDialog = ({ open, onOpenChange, orderId }: InvoiceRequestDia
           <Form.Item<FormValues>
             name="partyA"
             label={isBusiness ? "Tên đơn vị" : "Họ tên người mua"}
-            // Backend bắt buộc tên ở cả hai chế độ.
             rules={[
               {
                 required: true,
@@ -194,7 +139,7 @@ const InvoiceRequestDialog = ({ open, onOpenChange, orderId }: InvoiceRequestDia
             validateTrigger="onBlur"
             rules={[
               {
-                required: isNow && isBusiness,
+                required: isBusiness,
                 whitespace: true,
                 message: "Vui lòng nhập mã số thuế"
               },
@@ -213,7 +158,7 @@ const InvoiceRequestDialog = ({ open, onOpenChange, orderId }: InvoiceRequestDia
             label="Địa chỉ"
             rules={[
               {
-                required: isNow && isBusiness,
+                required: isBusiness,
                 whitespace: true,
                 message: "Vui lòng nhập địa chỉ đơn vị"
               }
@@ -227,7 +172,7 @@ const InvoiceRequestDialog = ({ open, onOpenChange, orderId }: InvoiceRequestDia
             validateTrigger="onBlur"
             normalize={(value?: string) => value?.trim()}
             rules={[
-              { required: isNow, message: "Vui lòng nhập email nhận hóa đơn" },
+              { required: true, message: "Vui lòng nhập email nhận hóa đơn" },
               { type: "email", message: "Email không hợp lệ" }
             ]}
           >
