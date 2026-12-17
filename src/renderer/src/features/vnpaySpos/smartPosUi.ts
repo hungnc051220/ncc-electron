@@ -356,10 +356,8 @@ export const getSmartPosUnavailableMessage = (
   posShortName?: string | null
 ) => {
   switch (reason) {
-    case "FEATURE_DISABLED":
-      return "Thanh toán VNPay SmartPOS đang tắt tại rạp này.";
     case "PROVIDER_NOT_CONFIGURED":
-      return "Rạp chưa cấu hình kết nối VNPay SmartPOS. Liên hệ quản trị.";
+      return "Rạp chưa cấu hình kết nối VNPay SmartPOS. Chọn phương thức khác và báo quản trị.";
     case "POS_NOT_MAPPED":
       return `Máy bán vé ${posShortName?.trim() || "này"} chưa được gán máy SmartPOS. Báo quản trị viên gán ở Hệ thống › Quản lý SmartPOS.`;
     case "TERMINAL_DISABLED":
@@ -436,12 +434,6 @@ export const getSmartPosSendErrorContent = (
       return {
         title: "Quầy chưa được gán máy SmartPOS",
         description: getSmartPosUnavailableMessage("POS_NOT_MAPPED", null, posShortName),
-        canResend: false
-      };
-    case "SPOS_DISABLED":
-      return {
-        title: "Thanh toán VNPay SmartPOS đang tắt",
-        description: getSmartPosUnavailableMessage("FEATURE_DISABLED"),
         canResend: false
       };
     case "SPOS_PROVIDER_NOT_CONFIGURED":

@@ -55,7 +55,6 @@ export type VnpaySposFailureSource =
 
 /** `unavailableReason` của `GET pos-config` (§5.1). */
 export type VnpaySposUnavailableReason =
-  | "FEATURE_DISABLED"
   | "PROVIDER_NOT_CONFIGURED"
   | "POS_NOT_MAPPED"
   | "TERMINAL_DISABLED";
@@ -65,7 +64,6 @@ export type VnpaySposClientUnavailableReason = VnpaySposUnavailableReason | "BAC
 
 /** Mã lỗi (`code`) backend trả cho các API Electron (§2, §5.1). Client chỉ dựa vào `code`. */
 export type VnpaySposErrorCode =
-  | "SPOS_DISABLED"
   | "SPOS_PROVIDER_NOT_CONFIGURED"
   | "POS_NOT_MAPPED"
   | "TERMINAL_DISABLED"
@@ -100,7 +98,6 @@ export interface VnpaySposTerminalSummary {
 
 /** `GET /api/pos/vnpay/spos/pos-config?posShortName=` (E1). Luôn 200 trên backend mới. */
 export interface VnpaySposPosConfig {
-  featureEnabled: boolean;
   providerReady: boolean;
   /** Chỉ hiện tùy chọn SmartPOS khi `available === true`. */
   available: boolean;

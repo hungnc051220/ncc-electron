@@ -259,14 +259,14 @@ test.afterEach(async () => {
   current = null;
 });
 
-test("feature flag tắt / backend cũ: SmartPOS khóa, bán vé như hiện tại", async ({}, testInfo) => {
+test("chưa có khóa VNPay / backend cũ: SmartPOS khóa, bán vé như hiện tại", async ({}, testInfo) => {
   const state = createMockState();
   state.posConfig = {
     ...availableConfig(),
-    featureEnabled: false,
+    providerReady: false,
     available: false,
     terminal: null,
-    unavailableReason: "FEATURE_DISABLED"
+    unavailableReason: "PROVIDER_NOT_CONFIGURED"
   };
   await run(
     testInfo,
@@ -277,9 +277,11 @@ test("feature flag tắt / backend cũ: SmartPOS khóa, bán vé như hiện t�
       await expect(pos.page.getByLabel("Quét VietQR")).toBeEnabled();
       await smartPosRadio(pos).hover({ force: true });
       await expect(
-        pos.page.getByText("Thanh toán VNPay SmartPOS đang tắt tại rạp này.")
+        pos.page.getByText(
+          "Rạp chưa cấu hình kết nối VNPay SmartPOS. Chọn phương thức khác và báo quản trị."
+        )
       ).toBeVisible();
-      await shot(pos, "10-flag-off");
+      await shot(pos, "10-not-configured");
 
       // Backend cũ (404 pos-config): giữ nguyên như develop.
       pos.state.posConfig = null;

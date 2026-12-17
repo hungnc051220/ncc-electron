@@ -150,6 +150,7 @@ import {
   type SmartPosCreatedOrder
 } from "@renderer/features/vnpaySpos/useSmartPosCheckout";
 import {
+  getSmartPosUnavailableMessage,
   SMART_POS_PAPER_VOUCHER_MESSAGE,
   SMART_POS_ZERO_AMOUNT_MESSAGE
 } from "@renderer/features/vnpaySpos/smartPosUi";
@@ -1137,6 +1138,11 @@ const Actions = ({
       }
       if (isU22PriceError(error)) {
         message.error(getU22PriceErrorMessage(error));
+        return null;
+      }
+      // 503 nhưng không phải mất kết nối: backend từ chối trước khi tạo đơn, không ghế nào bị giữ.
+      if (getApiErrorCode(error) === "SPOS_PROVIDER_NOT_CONFIGURED") {
+        message.error(getSmartPosUnavailableMessage("PROVIDER_NOT_CONFIGURED"));
         return null;
       }
       if (isRetryableApiError(error)) {
