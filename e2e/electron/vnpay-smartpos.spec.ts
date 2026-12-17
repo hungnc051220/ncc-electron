@@ -32,6 +32,7 @@ import {
   MOCK_BASE,
   ORDER_ID,
   permissions,
+  planScreening,
   POS,
   SCREENING_ID,
   type MockState,
@@ -373,6 +374,73 @@ test("QR thành công: 1 đơn, 1 yêu cầu (double click), không create-qr; P
     expect(orderCalls(pos)).toBe(1);
   });
 });
+
+for (const [label, statusCode, method, paymentType] of [
+  ["Liên hoan phim", "FESTIVAL", "Quét mã QR", "VNPAY_QRCODE"],
+  ["Liên hoan phim", "FESTIVAL", "Thanh toán thẻ", "VNPAY_SPOS_CARD"],
+  ["thường", "SHOWING", "Quét mã QR", "VNPAY_QRCODE"],
+  ["thường", "SHOWING", "Thanh toán thẻ", "VNPAY_SPOS_CARD"]
+] as const) {
+  test(`suất ${label} · ${method}: đúng giá vé từ POS tới SmartPOS, trả tiền xong in 1 lần`, async ({}, testInfo) => {
+    const isFestival = statusCode === "FESTIVAL";
+    const originalStatusCode = planScreening.filmInfo.statusCode;
+    planScreening.filmInfo.statusCode = statusCode;
+    const state = createMockState();
+    state.status = buildStatus("WAITING_PAYMENT", { paymentType });
+    try {
+      await run(
+        testInfo,
+        async (pos) => {
+          await openScreening(pos);
+          await selectSeats(pos);
+          const voucherButton = pos.page.getByRole("button", { name: "Voucher giấy" });
+          const discountButton = pos.page.getByText("Chọn giảm giá", { exact: true });
+          if (isFestival) {
+            await expect(voucherButton).toBeDisabled();
+            await expect(discountButton).toHaveCount(0);
+          } else {
+            await expect(voucherButton).toBeEnabled();
+            await expect(discountButton).toBeVisible();
+          }
+          await smartPosRadio(pos).check();
+          await pos.page.getByRole("button", { name: /In vé/ }).click();
+          const chooser = modal(pos, "Khách thanh toán trên máy bằng:");
+          await chooser.getByRole("radio", { name: new RegExp(method) }).click();
+          await chooser.getByRole("button", { name: /Gửi sang SmartPOS/ }).dblclick();
+          const dialog = waitingDialog(pos);
+          await expect(dialog).toBeVisible();
+          await expect(dialog).toContainText("180.000");
+
+          const order = pos.state.calls.find((call) => call.path === "/api/pos/order");
+          expect(order?.body).toMatchObject({ paymentMethodSystemName: "Payments.VNPay.SmartPOS" });
+          const promotionKeys = [
+            "discountGroups",
+            "voucherCode",
+            "expectedU22Price",
+            "pointCard",
+            "pointReward",
+            "paperVouchers"
+          ];
+          if (isFestival) {
+            const sent = Object.keys((order?.body ?? {}) as Record<string, unknown>);
+            expect(sent.filter((key) => promotionKeys.includes(key))).toEqual([]);
+          }
+          const request = pos.state.calls.find((call) => call.path.endsWith("/payment-requests"));
+          expect(request?.body).toEqual({ orderId: ORDER_ID, posShortName: POS, paymentType });
+
+          setStatus(pos, "PAID", { paymentType });
+          emitTwice(pos);
+          await expect.poll(() => printCount(pos), { timeout: 15_000 }).toBe(1);
+          expect(orderCalls(pos)).toBe(1);
+          expect(requestCalls(pos)).toBe(1);
+        },
+        state
+      );
+    } finally {
+      planScreening.filmInfo.statusCode = originalStatusCode;
+    }
+  });
+}
 
 test("Thẻ: đang xử lý → kiểm tra lại → hủy yêu cầu → chờ xác nhận hủy → đã hủy → Đóng trả ghế", async ({}, testInfo) => {
   const state = createMockState();
