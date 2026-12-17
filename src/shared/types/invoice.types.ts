@@ -20,14 +20,15 @@ export interface InvoiceProps {
   updatedAt: string;
   invoiceType: "personal" | "business";
   contractCode?: string;
-  /** Yêu cầu "Lấy hóa đơn": now = tự xuất khi thanh toán, later = chờ kế toán xuất; null = luồng xuất tay cũ. */
+  /** Yêu cầu "Lấy hóa đơn": now = tự xuất khi thanh toán; null = luồng xuất tay cũ (vé hợp đồng). */
   issueMode?: InvoiceIssueMode | null;
   /** Lý do lần xuất tự động gần nhất thất bại (thông báo của Viettel hoặc của hệ thống). */
   errorMessage?: string | null;
   order: OrderResponseProps;
 }
 
-export type InvoiceIssueMode = "now" | "later";
+/** Hóa đơn máy tính tiền phải xuất ngay khi bán: backend không nhận giá trị nào khác. */
+export type InvoiceIssueMode = "now";
 
 /** `GET /api/pos/invoices/latest-buyer`: điền sẵn form lấy hóa đơn. */
 export type LatestInvoiceBuyer = {
@@ -45,6 +46,33 @@ export type LatestInvoiceBuyer = {
 export interface PendingInvoiceList {
   total: number;
   items: InvoiceProps[];
+}
+
+/** Đơn đã thanh toán nhưng không có hóa đơn và không có yêu cầu "Lấy hóa đơn". */
+export interface MissingInvoice {
+  orderId: number;
+  barCode: string | null;
+  /** Giờ bán theo giờ Việt Nam. */
+  createdOnUtc: string;
+  orderTotal: number;
+  platform: string | null;
+  isOnline: boolean;
+  paymentMethodSystemName: string | null;
+  /** `null`: hệ thống không ghi lại lý do. */
+  errorMessage: string | null;
+  /** Đang chờ cron xuất (cron chạy mỗi phút). */
+  isQueued: boolean;
+  /** Đơn có đánh dấu xuất hóa đơn nhưng không lưu được thông tin người mua. */
+  hasManualInvoice: boolean;
+}
+
+/** `GET /api/pos/invoices/missing`: mới nhất trước, tối đa 500 dòng; tổng tính trên cả khoảng ngày. */
+export interface MissingInvoiceList {
+  total: number;
+  totalAmount: number;
+  fromDate: string;
+  toDate: string;
+  items: MissingInvoice[];
 }
 
 export enum InvoiceStatus {

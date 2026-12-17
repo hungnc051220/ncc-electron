@@ -7,7 +7,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { App, ConfigProvider } from "antd";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { findBuyerProblems } from "../invoiceRequest.utils";
+import { findBuyerProblems, isInvoiceEditable } from "../invoiceRequest.utils";
 import PendingInvoicesTable from "./PendingInvoicesTable";
 
 const TEST_API = "http://invoice.test";
@@ -22,8 +22,8 @@ const invoice = (override: Partial<InvoiceProps>): InvoiceProps =>
     taxCode: "0107003437",
     address: "123 Nguyễn Huệ, Quận 1",
     email: "ketoan@abc.vn",
-    status: InvoiceStatus.NEW,
-    issueMode: "later",
+    status: InvoiceStatus.FAILED,
+    issueMode: "now",
     errorMessage: null,
     createdAt: "2026-12-14T09:50:00.000Z",
     order: {
@@ -57,10 +57,8 @@ const findRow = async (text: string) => {
 };
 
 const issueButton = (row: HTMLElement) => {
-  const button = within(row)
-    .getByText(/^Xuất( lại)?$/)
-    .closest("button");
-  if (!button) throw new Error("Không tìm thấy nút Xuất");
+  const button = within(row).getByText("Xuất lại").closest("button");
+  if (!button) throw new Error("Không tìm thấy nút Xuất lại");
   return button;
 };
 
@@ -89,6 +87,15 @@ describe("findBuyerProblems", () => {
   });
 });
 
+describe("isInvoiceEditable", () => {
+  it("only lets a failed automatic request be edited; the manual flow stays editable", () => {
+    expect(isInvoiceEditable(invoice({ status: InvoiceStatus.FAILED }))).toBe(true);
+    expect(isInvoiceEditable(invoice({ status: InvoiceStatus.PROCESSING }))).toBe(false);
+    expect(isInvoiceEditable(invoice({ status: InvoiceStatus.COMPLETED }))).toBe(false);
+    expect(isInvoiceEditable(invoice({ status: InvoiceStatus.NEW, issueMode: null }))).toBe(true);
+  });
+});
+
 describe("PendingInvoicesTable", () => {
   beforeEach(async () => {
     await initApi(TEST_API);
@@ -99,8 +106,6 @@ describe("PendingInvoicesTable", () => {
     const issued: number[] = [];
     let items = [
       invoice({
-        status: InvoiceStatus.FAILED,
-        issueMode: "now",
         errorMessage: "INVOICE_VALID_INPUT_INVALID_BUYER_TAX_CODE"
       })
     ];
@@ -116,8 +121,7 @@ describe("PendingInvoicesTable", () => {
     const row = await findRow("10207315");
 
     // Act
-    expect(within(row).getByText("INVOICE_VALID_INPUT_INVALID_BUYER_TAX_CODE")).toBeInTheDocument();
-    expect(within(row).getByText("Xuất ngay")).toBeInTheDocument();
+    expect(within(row).getByText(/Mã số thuế người mua không hợp lệ/)).toBeInTheDocument();
     expect(within(row).getByText("16:51 14/12/2026")).toBeInTheDocument();
     fireEvent.click(issueButton(row));
     const confirm = await screen.findByRole("dialog");
@@ -128,10 +132,10 @@ describe("PendingInvoicesTable", () => {
     expect(
       await screen.findByText("Đã gửi xuất hóa đơn. Kết quả có sau khoảng 1 phút.")
     ).toBeInTheDocument();
-    expect(await screen.findByText("Không có yêu cầu hóa đơn nào đang chờ")).toBeInTheDocument();
+    expect(await screen.findByText("Không có hóa đơn nào bị lỗi")).toBeInTheDocument();
   });
 
-  it("keeps Xuất disabled and says what is missing while details are incomplete", async () => {
+  it("keeps Xuất lại disabled and says what is missing while details are incomplete", async () => {
     // Arrange
     server.use(
       http.get(PENDING_URL, () =>
@@ -146,6 +150,20 @@ describe("PendingInvoicesTable", () => {
     // Assert
     expect(within(row).getByText("Thiếu mã số thuế, địa chỉ")).toBeInTheDocument();
     expect(issueButton(row)).toBeDisabled();
+  });
+
+  it("says when a request was never issued", async () => {
+    server.use(
+      http.get(PENDING_URL, () =>
+        HttpResponse.json({ total: 1, items: [invoice({ status: InvoiceStatus.NEW })] })
+      )
+    );
+
+    renderTable();
+    const row = await findRow("10207315");
+
+    expect(within(row).getByText("Chưa được xuất, hãy bấm Xuất lại")).toBeInTheDocument();
+    expect(issueButton(row)).toBeEnabled();
   });
 
   it("shows the backend message when issuing is refused", async () => {
@@ -165,7 +183,7 @@ describe("PendingInvoicesTable", () => {
     // Act
     fireEvent.click(issueButton(row));
     const confirm = await screen.findByRole("dialog");
-    fireEvent.click(within(confirm).getByRole("button", { name: "Xuất" }));
+    fireEvent.click(within(confirm).getByRole("button", { name: "Xuất lại" }));
 
     // Assert
     expect(
@@ -196,6 +214,6 @@ describe("PendingInvoicesTable", () => {
 
     // Assert
     expect(within(row).queryByLabelText("Sửa hóa đơn đơn 10207315")).toBeNull();
-    expect(within(row).queryByText("Xuất")).toBeNull();
+    expect(within(row).queryByText("Xuất lại")).toBeNull();
   });
 });

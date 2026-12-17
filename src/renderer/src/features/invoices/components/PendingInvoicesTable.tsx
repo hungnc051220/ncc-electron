@@ -6,11 +6,12 @@ import { getApiErrorMessage } from "@renderer/lib/apiError";
 import { formatMoney } from "@renderer/lib/utils";
 import { InvoiceProps } from "@shared/types";
 import type { TableProps } from "antd";
-import { Button, Space, Tag, Tooltip, Typography } from "antd";
+import { Button, Space, Tooltip, Typography } from "antd";
 import dayjs from "dayjs";
 import { Eye, FileCheck, SquarePen } from "lucide-react";
 import { useCallback } from "react";
-import { findBuyerProblems, getIssueModeLabel } from "../invoiceRequest.utils";
+import { findBuyerProblems } from "../invoiceRequest.utils";
+import InvoiceErrorText from "./InvoiceErrorText";
 import { InvoiceStatusBadge } from "./InvoiceStatusBadge";
 
 interface PendingInvoicesTableProps {
@@ -23,7 +24,10 @@ interface PendingInvoicesTableProps {
 const formatDateTime = (value?: string | null) =>
   value ? dayjs(value).format("HH:mm DD/MM/YYYY") : "";
 
-/** Yêu cầu "Lấy hóa đơn" chờ kế toán: sửa thông tin người mua rồi bấm Xuất (hoặc Xuất lại khi lỗi). */
+/**
+ * Yêu cầu "Lấy hóa đơn" xuất lỗi: kế toán sửa thông tin người mua rồi bấm Xuất lại. Backend trả cả yêu cầu
+ * quá 10 phút chưa được xuất (trạng thái "Mới") để không đơn nào bị sót hóa đơn.
+ */
 const PendingInvoicesTable = ({
   canView,
   canUpdate,
@@ -36,11 +40,10 @@ const PendingInvoicesTable = ({
 
   const handleIssue = useCallback(
     (item: InvoiceProps) => {
-      const retry = item.status === "failed";
       modal.confirm({
-        title: retry ? "Xuất lại hóa đơn" : "Xuất hóa đơn",
-        content: `Xuất hóa đơn điện tử cho đơn ${item.orderId} với người mua "${item.partyA}"? Sau khi xuất, muốn đổi thông tin phải lập hóa đơn thay thế.`,
-        okText: retry ? "Xuất lại" : "Xuất",
+        title: "Xuất lại hóa đơn",
+        content: `Xuất lại hóa đơn điện tử cho đơn ${item.orderId} với người mua "${item.partyA}"? Sau khi xuất, muốn đổi thông tin phải lập hóa đơn thay thế.`,
+        okText: "Xuất lại",
         cancelText: "Hủy",
         onOk: () =>
           issueInvoice.mutateAsync(item.id).then(
@@ -48,7 +51,7 @@ const PendingInvoicesTable = ({
               message.success("Đã gửi xuất hóa đơn. Kết quả có sau khoảng 1 phút.");
             },
             (error: unknown) => {
-              message.error(getApiErrorMessage(error, "Xuất hóa đơn thất bại"));
+              message.error(getApiErrorMessage(error, "Xuất lại hóa đơn thất bại"));
             }
           )
       });
@@ -86,15 +89,6 @@ const PendingInvoicesTable = ({
       width: 110
     },
     {
-      title: "Chế độ",
-      key: "issueMode",
-      dataIndex: "issueMode",
-      render: (value: InvoiceProps["issueMode"]) => (
-        <Tag color={value === "now" ? "blue" : "default"}>{getIssueModeLabel(value)}</Tag>
-      ),
-      width: 100
-    },
-    {
       title: "Loại",
       key: "invoiceType",
       dataIndex: "invoiceType",
@@ -126,7 +120,7 @@ const PendingInvoicesTable = ({
       width: 260
     },
     {
-      title: "Cần xử lý",
+      title: "Nguyên nhân",
       key: "problems",
       width: 280,
       render: (_, record) => {
@@ -134,7 +128,10 @@ const PendingInvoicesTable = ({
         return (
           <Space direction="vertical" size={2}>
             {record.status === "failed" && record.errorMessage && (
-              <Typography.Text type="danger">{record.errorMessage}</Typography.Text>
+              <InvoiceErrorText error={record.errorMessage} />
+            )}
+            {record.status === "new" && (
+              <Typography.Text type="danger">Chưa được xuất, hãy bấm Xuất lại</Typography.Text>
             )}
             {problems.map((problem) => (
               <Typography.Text key={problem} type="warning">
@@ -193,7 +190,7 @@ const PendingInvoicesTable = ({
                   loading={issuing}
                   onClick={() => handleIssue(record)}
                 >
-                  {record.status === "failed" ? "Xuất lại" : "Xuất"}
+                  Xuất lại
                 </Button>
               </Tooltip>
             )}
@@ -212,7 +209,7 @@ const PendingInvoicesTable = ({
       size="small"
       loading={isFetching}
       pagination={false}
-      locale={{ emptyText: "Không có yêu cầu hóa đơn nào đang chờ" }}
+      locale={{ emptyText: "Không có hóa đơn nào bị lỗi" }}
     />
   );
 };

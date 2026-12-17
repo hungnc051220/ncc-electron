@@ -5,6 +5,7 @@ import {
   OrderQuoteDto,
   ordersApi
 } from "@renderer/api/orders.api";
+import type { InvoiceRequestDto } from "@renderer/api/invoice.api";
 import {
   getApiErrorCode,
   getApiErrorDetails,
@@ -435,9 +436,12 @@ const Actions = ({
   const [paymentMethod, setPaymentMethod] = useState<string[]>([]);
   const [openQrDialog, setOpenQrDialog] = useState(false);
   const [openVipCardDialog, setOpenVipCardDialog] = useState(false);
-  const [exportInvoice, setExportInvoice] = useState(false);
+  // "Lấy hóa đơn" của lần bán này: nhập trước khi thu tiền, gửi kèm lúc tạo đơn.
+  const [invoiceRequest, setInvoiceRequest] = useState<InvoiceRequestDto | null>(null);
+  /** Giữ lại khi bỏ tick, để tick lại sửa được mà không phải nhập từ đầu. */
+  const [invoiceDraft, setInvoiceDraft] = useState<InvoiceRequestDto | null>(null);
   const [openInvoiceDialog, setOpenInvoiceDialog] = useState(false);
-  const [invoiceOrderId, setInvoiceOrderId] = useState<number | undefined>(undefined);
+  const exportInvoice = invoiceRequest !== null;
   const [qrData, setQrData] = useState<QrDialogData | undefined>(undefined);
   const qrDataRef = useRef<QrDialogData | undefined>(undefined);
   const [openCancelSeats, setOpenCancelSeats] = useState(false);
@@ -701,17 +705,10 @@ const Actions = ({
       setQrUnavailableMessage(undefined);
       qrDataRef.current = undefined;
       window.api?.sendQrClose();
-
-      if (exportInvoice && canUpdate) {
-        setInvoiceOrderId(orderId);
-        setOpenInvoiceDialog(true);
-      }
     },
     [
       canPrint,
-      canUpdate,
       clearPaperVoucherSale,
-      exportInvoice,
       handlePrint,
       message,
       planScreenId,
@@ -720,6 +717,14 @@ const Actions = ({
       syncLastSaleTotal
     ]
   );
+
+  // Ghế được bỏ chọn hết (bán xong, kết thúc đơn, đổi khách): không để thông tin hóa đơn sang khách sau.
+  const hasSelectedSeats = selectedSeats.length > 0;
+  useEffect(() => {
+    if (hasSelectedSeats) return;
+    setInvoiceRequest(null);
+    setInvoiceDraft(null);
+  }, [hasSelectedSeats]);
 
   useEffect(() => {
     const cleanup = onOrderPaymentUpdated((data) => {
@@ -917,6 +922,7 @@ const Actions = ({
 
     const body: OrderDto = {
       ...paperVoucherQuoteDto,
+      invoiceRequest: invoiceRequest ?? undefined,
       paymentMethodSystemName: selectedPaymentMethod,
       paperVoucherQuoteHash: quote.quoteHash,
       expectedRemainingPayable: quote.remainingPayable
@@ -1111,6 +1117,7 @@ const Actions = ({
       pointReward: params?.pointReward,
       discountGroups: discountGroupsPayload,
       hasManualInvoice: exportInvoice,
+      invoiceRequest: invoiceRequest ?? undefined,
       ...buildSeatFieldsByFloor(selectedSeats)
     };
     // Suất Liên hoan phim: thẻ thành viên chỉ để nhận diện khách, không gửi bất kỳ ưu đãi nào.
@@ -1221,10 +1228,6 @@ const Actions = ({
       syncLastSaleTotal(status.bill?.amount ?? summary?.orderTotal ?? 0);
       setSelectedSeats([]);
       setSelectedDiscountGroups({});
-      if (exportInvoice && canUpdate) {
-        setInvoiceOrderId(Number(status.orderId));
-        setOpenInvoiceDialog(true);
-      }
     },
     onReleased: () => {
       setSelectedSeats([]);
@@ -1300,7 +1303,8 @@ const Actions = ({
       pointCard: params?.pointCard,
       pointReward: params?.pointReward,
       discountGroups: discountGroupsPayload,
-      hasManualInvoice: exportInvoice ? true : false,
+      hasManualInvoice: exportInvoice,
+      invoiceRequest: invoiceRequest ?? undefined,
       ...buildSeatFieldsByFloor(selectedSeats)
     };
     // Suất Liên hoan phim: thẻ thành viên chỉ để nhận diện khách, không gửi bất kỳ ưu đãi nào.
@@ -1412,11 +1416,6 @@ const Actions = ({
         }
         if (canPrint) {
           handlePrint(order.id);
-        }
-
-        if (exportInvoice && canUpdate) {
-          setInvoiceOrderId(order.id);
-          setOpenInvoiceDialog(true);
         }
       },
       onError: (error: unknown) => {
@@ -2325,7 +2324,9 @@ const Actions = ({
               className={COMPACT_CHECKBOX_CLASS}
               checked={exportInvoice}
               disabled={!canUpdate || isPlanScreeningPast || cancelMode}
-              onChange={(e) => setExportInvoice(e.target.checked)}
+              onChange={(e) =>
+                e.target.checked ? setOpenInvoiceDialog(true) : setInvoiceRequest(null)
+              }
               styles={COMPACT_CHECKBOX_STYLES}
             >
               <span className="text-[11.5px] leading-4.5 font-medium text-slate-800 xl:text-[13px] dark:text-stone-100 in-[.ant-checkbox-wrapper-disabled]:text-slate-500 dark:in-[.ant-checkbox-wrapper-disabled]:text-stone-400">
@@ -2609,16 +2610,20 @@ const Actions = ({
         />
       )}
 
-      {openInvoiceDialog && invoiceOrderId && (
+      {openInvoiceDialog && (
         <InvoiceRequestDialog
           open={openInvoiceDialog}
-          onOpenChange={(open) => {
-            setOpenInvoiceDialog(open);
-            if (!open) {
-              setInvoiceOrderId(undefined);
-            }
+          customerId={vipSelection?.customerId}
+          initialRequest={invoiceDraft}
+          onCancel={() => {
+            setInvoiceRequest(null);
+            setOpenInvoiceDialog(false);
           }}
-          orderId={invoiceOrderId}
+          onConfirm={(request) => {
+            setInvoiceRequest(request);
+            setInvoiceDraft(request);
+            setOpenInvoiceDialog(false);
+          }}
         />
       )}
     </div>
