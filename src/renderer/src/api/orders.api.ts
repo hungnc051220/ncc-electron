@@ -216,7 +216,7 @@ export interface ValidateVoucherResponse {
   isValid: boolean;
   discountAmount: number;
   reason?: string;
-  /** U22Ticket: giá U22 của ngày suất chiếu (cấu hình `U22PriceConfig`). Backend cũ không trả. */
+  /** U22Ticket: giá U22 cuối cùng của vé (giá U22 theo ngày + phụ thu 3D, phim dài của suất). Backend cũ không trả. */
   u22Price?: number;
   /** U22Ticket, `reason = "holiday"`: tên ngày lễ. */
   holidayName?: string | null;

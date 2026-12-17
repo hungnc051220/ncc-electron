@@ -202,12 +202,14 @@ export interface OrderDetailProps {
   planDetails: OrderDetailProps[];
   /** Chỉ có ở API chi tiết đơn; `null` với đơn không dùng voucher giấy, thiếu ở danh sách đơn. */
   paperVoucher?: OrderPaperVoucherDetail | null;
-  /** Vé U22 có phụ thu phim dài (API chi tiết đơn): giá U22 cuối = giá U22 theo ngày + phụ thu. */
+  /** Vé U22 (API chi tiết đơn): giá U22 cuối = giá U22 theo ngày + phụ thu 3D + phụ thu phim dài. */
   u22Surcharge?: OrderU22SurchargeDetail | null;
 }
 
 export interface OrderU22SurchargeDetail {
   u22ConfigPrice: number;
+  /** Backend cũ không trả. */
+  versionSurcharge?: number;
   filmSurcharge: number;
   u22Price: number;
 }

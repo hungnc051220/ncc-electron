@@ -5,7 +5,7 @@ import {
   getU22CheckboxState,
   getScreeningU22Status,
   getU22PolicyInvalidMessage,
-  U22_NOT_2D_MESSAGE,
+  U22_VERSION_MESSAGE,
   U22_PROMOTION_EXCLUDED_MESSAGE,
   U22_SCHEMA_MISSING_MESSAGE,
   U22_UNIFORM_PRICE_MESSAGE,
@@ -108,11 +108,45 @@ describe("getU22CheckboxState (Áp dụng ưu đãi U22 khi thêm ca chiếu)", 
     expect(actual).toMatchObject({ checked: false, disabled: true, reason: expectedReason });
   });
 
-  it.each(["3D", "4D", "IMAX 3D"])("version %s: OFF and locked (U22 is 2D only)", (versionCode) => {
-    expect(getU22CheckboxState(input({ versionCode }))).toMatchObject({
+  it.each([
+    ["3D", "LEGACY"],
+    ["3D", undefined],
+    ["4D", "LEGACY"],
+    ["4D", "CONFIG"],
+    ["IMAX 3D", "CONFIG"]
+  ] as const)("version %s with %s prices: OFF and locked", (versionCode, surchargeMode) => {
+    const pricing = { ...NORMAL_DAY, surchargeMode };
+
+    expect(getU22CheckboxState(input({ versionCode, pricing }))).toMatchObject({
       checked: false,
       disabled: true,
-      reason: U22_NOT_2D_MESSAGE
+      undetermined: false,
+      reason: U22_VERSION_MESSAGE
+    });
+  });
+
+  it("3D with the new prices: ON by default, editable; the other conditions still lock it", () => {
+    const pricing = { ...NORMAL_DAY, surchargeMode: "CONFIG" as const };
+
+    expect(getU22CheckboxState(input({ versionCode: "3D", pricing }))).toMatchObject({
+      checked: true,
+      disabled: false
+    });
+    expect(
+      getU22CheckboxState(input({ versionCode: "3D", pricing, userChoice: false })).checked
+    ).toBe(false);
+    expect(
+      getU22CheckboxState(input({ versionCode: "3D", pricing: { ...pricing, isHoliday: true } }))
+    ).toMatchObject({ checked: false, disabled: true });
+    expect(getU22CheckboxState(input({ versionCode: "3D", pricing, isUniform: true })).reason).toBe(
+      U22_UNIFORM_PRICE_MESSAGE
+    );
+  });
+
+  it("3D while the price is loading: the price table is unknown, no conclusion", () => {
+    expect(getU22CheckboxState(input({ versionCode: "3D", isPricingReady: false }))).toMatchObject({
+      checked: false,
+      undetermined: true
     });
   });
 
@@ -169,7 +203,7 @@ describe("getU22PolicyInvalidMessage", () => {
     ["UNIFORM_PRICE", U22_UNIFORM_PRICE_MESSAGE],
     ["HOLIDAY", "Ngày chiếu là ngày lễ: không áp dụng ưu đãi U22."],
     ["PROMOTION_EXCLUDED", U22_PROMOTION_EXCLUDED_MESSAGE],
-    ["UNSUPPORTED_VERSION", U22_NOT_2D_MESSAGE]
+    ["UNSUPPORTED_VERSION", U22_VERSION_MESSAGE]
   ])("400 U22_SCREENING_POLICY_INVALID reason %s", (reason, expectedStart) => {
     const error = axiosError(400, { code: "U22_SCREENING_POLICY_INVALID", details: { reason } });
 
@@ -262,7 +296,21 @@ describe("getScreeningU22Status (cột Ưu đãi U22 ở tab Giờ chiếu)", ()
       "Ngày không áp U22"
     ],
     ["Đồng giá", ordinaryDay, { ...listOff, priceMode: "UNIFORM" as const }, "2D", "Đồng giá"],
-    ["3D film", ordinaryDay, listOff, "3D", "Không hỗ trợ 3D"]
+    ["3D film, old backend", ordinaryDay, listOff, "3D", "Không hỗ trợ 3D"],
+    [
+      "3D film, old prices",
+      ordinaryDay,
+      { ...listOff, priceMechanism: "LEGACY" as const },
+      "3D",
+      "Không hỗ trợ 3D"
+    ],
+    [
+      "4D film, new prices",
+      ordinaryDay,
+      { ...listOff, priceMechanism: "CONFIG" as const },
+      "4D",
+      "Không hỗ trợ 4D"
+    ]
   ])(
     "mandatory block %s: Không áp dụng (error) with its reason and NO enable action",
     (_label, day, policy, versionCode, reason) => {
@@ -274,6 +322,30 @@ describe("getScreeningU22Status (cột Ưu đãi U22 ở tab Giờ chiếu)", ()
       });
     }
   );
+
+  it("3D film with the new prices: Có thể áp dụng / Bật lại, like a 2D film", () => {
+    const context = { day: ordinaryDay, versionCode: "3D" };
+    const priceMechanism = "CONFIG" as const;
+
+    expect(
+      getScreeningU22Status({ ...context, policy: { ...listOn, priceMechanism } })
+    ).toMatchObject({ label: "Có thể áp dụng", action: "disable" });
+    expect(
+      getScreeningU22Status({ ...context, policy: { ...listOff, priceMechanism } })
+    ).toMatchObject({ label: "Không áp dụng", tone: "warning", action: "enable" });
+  });
+
+  it("3D film whose price table cannot be read: Chưa xác định; a 2D film does not depend on it", () => {
+    const policy = { ...listOn, priceMechanism: null };
+
+    expect(getScreeningU22Status({ policy, day: ordinaryDay, versionCode: "3D" })).toMatchObject({
+      label: "Chưa xác định",
+      action: null
+    });
+    expect(getScreeningU22Status({ policy, day: ordinaryDay, versionCode: "2D" })).toMatchObject({
+      label: "Có thể áp dụng"
+    });
+  });
 
   it("MANUAL price is not Đồng giá: U22 stays applicable", () => {
     expect(
