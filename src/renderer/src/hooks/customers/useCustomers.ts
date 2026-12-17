@@ -7,24 +7,50 @@ import type {
   CustomerPage,
   CustomerPageQuery,
   MemberCustomer,
+  MemberCustomerListItem,
   U22RequestQuery
 } from "@shared/types";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { customerKeys } from "./keys";
 
 /** Yêu cầu U22 mới đến từ website/app: làm mới mỗi phút. */
 export const U22_REFETCH_MS = 60_000;
 /** Backend gửi khách hàng sang CRM vài giây một lần: chờ kết quả rồi thôi, không hỏi mãi. */
 export const SYNC_WAIT_REFETCH_MS = 3_000;
-const SYNC_WAIT_MAX_READS = 20;
+const SYNC_WAIT_MAX_MS = 60_000;
 
-export const useCustomerPage = (query: CustomerListQuery, enabled = true) =>
-  useQuery({
+/** Khách vừa lưu hoặc vừa bấm "Đồng bộ lại", đang chờ gửi sang CRM. */
+export const isWaitingForSync = ({ sync }: Pick<MemberCustomerListItem, "sync">) =>
+  sync.status === "WAITING";
+
+/** Nhịp đọc lại cho `refetchInterval`. Mỗi nhóm khách đang chờ có một hạn chờ riêng, hết hạn thì thôi. */
+const createSyncWait = () => {
+  let waiting = "";
+  let deadline = 0;
+  return (customers: Pick<MemberCustomerListItem, "id" | "sync">[] = []) => {
+    const current = customers
+      .filter(isWaitingForSync)
+      .map(({ id }) => id)
+      .join();
+    if (current !== waiting) {
+      waiting = current;
+      deadline = Date.now() + SYNC_WAIT_MAX_MS;
+    }
+    return waiting && Date.now() < deadline ? SYNC_WAIT_REFETCH_MS : false;
+  };
+};
+
+export const useCustomerPage = (query: CustomerListQuery, enabled = true) => {
+  const [syncWait] = useState(createSyncWait);
+  return useQuery({
     queryKey: customerKeys.page(query),
     queryFn: () => customersApi.getPage(query),
     placeholderData: keepPreviousData,
+    refetchInterval: ({ state }) => syncWait(state.data?.data),
     enabled
   });
+};
 
 /** Số yêu cầu U22 đang chờ (menu) và số khách hàng cần xử lý đồng bộ. */
 export const useCustomerSummary = (enabled = true) =>
@@ -53,17 +79,16 @@ export const useCustomerDuplicates = (query: CustomerDuplicateQuery, enabled = t
   });
 
 /** Chi tiết luôn đọc mới: `revision` dùng khi lưu và duyệt U22. */
-export const useCustomerDetail = (id: number | null, enabled = true) =>
-  useQuery({
+export const useCustomerDetail = (id: number | null, enabled = true) => {
+  const [syncWait] = useState(createSyncWait);
+  return useQuery({
     queryKey: customerKeys.detail(id ?? 0),
     queryFn: () => customersApi.getById(id!),
     enabled: enabled && !!id,
     staleTime: 0,
-    refetchInterval: ({ state }: { state: { data?: MemberCustomer; dataUpdateCount: number } }) =>
-      state.data?.sync.status === "WAITING" && state.dataUpdateCount < SYNC_WAIT_MAX_READS
-        ? SYNC_WAIT_REFETCH_MS
-        : false
+    refetchInterval: ({ state }) => syncWait(state.data && [state.data])
   });
+};
 
 /** Đổi khi khách được gửi sang CRM xong: hạng và lịch sử trên CRM có thể đã khác. */
 export const syncMarkOf = ({ sync }: Pick<MemberCustomer, "sync">) =>

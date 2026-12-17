@@ -227,14 +227,20 @@ const CustomerFormModal = ({
               { validator: checkChanged("phone", isValidPhone, "Số điện thoại không hợp lệ") }
             ]}
           >
-            <Input autoFocus={!customer} inputMode="tel" maxLength={20} autoComplete="off" />
+            <Input
+              autoFocus={!customer}
+              placeholder="Nhập số điện thoại"
+              inputMode="tel"
+              maxLength={20}
+              autoComplete="off"
+            />
           </Form.Item>
           <Form.Item<CustomerFormValues>
             name="fullName"
             label="Họ và tên"
             rules={[{ required: true, whitespace: true, message: "Vui lòng nhập họ và tên" }]}
           >
-            <Input maxLength={200} autoComplete="off" />
+            <Input placeholder="Nhập họ và tên" maxLength={200} autoComplete="off" />
           </Form.Item>
           <Form.Item<CustomerFormValues>
             name="email"
@@ -242,7 +248,7 @@ const CustomerFormModal = ({
             rules={[{ validator: checkChanged("email", isValidEmail, "Email không hợp lệ") }]}
             extra={baseline ? undefined : "Cần có để khách đăng nhập Website/App"}
           >
-            <Input inputMode="email" maxLength={254} autoComplete="off" />
+            <Input placeholder="Nhập email" inputMode="email" maxLength={254} autoComplete="off" />
           </Form.Item>
           <Form.Item<CustomerFormValues> name="birthDay" label="Ngày sinh">
             <DatePicker
@@ -257,14 +263,14 @@ const CustomerFormModal = ({
             label="Số CCCD"
             rules={[{ validator: checkChanged("idCard", isValidIdCard, "Số CCCD không hợp lệ") }]}
           >
-            <Input maxLength={20} autoComplete="off" />
+            <Input placeholder="Nhập số CCCD" maxLength={20} autoComplete="off" />
           </Form.Item>
           <Form.Item<CustomerFormValues> name="studentIdCard" label="Mã HSSV">
-            <Input maxLength={100} autoComplete="off" />
+            <Input placeholder="Nhập mã HSSV" maxLength={100} autoComplete="off" />
           </Form.Item>
         </div>
         <Form.Item<CustomerFormValues> name="address" label="Địa chỉ">
-          <Input maxLength={500} autoComplete="off" />
+          <Input placeholder="Nhập địa chỉ" maxLength={500} autoComplete="off" />
         </Form.Item>
         <Form.Item<CustomerFormValues> name="sex" label="Giới tính" className="mb-0!">
           <Radio.Group options={SEX_OPTIONS} />

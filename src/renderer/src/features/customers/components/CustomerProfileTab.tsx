@@ -50,6 +50,7 @@ const CustomerProfileTab = ({
   ].filter(Boolean);
 
   const personalItems: DescriptionsProps["items"] = [
+    { key: "id", label: "Mã khách hàng", children: customer.id },
     { key: "name", label: "Họ và tên", children: customer.fullName },
     { key: "phone", label: "Số điện thoại", children: customer.phone ?? EMPTY },
     {
@@ -70,8 +71,7 @@ const CustomerProfileTab = ({
       key: "active",
       label: "Trạng thái",
       children: <CustomerStatusTag active={customer.active} locked={customer.locked} />
-    },
-    { key: "id", label: "Mã khách hàng", children: customer.id }
+    }
   ];
 
   const cardItems: DescriptionsProps["items"] = [

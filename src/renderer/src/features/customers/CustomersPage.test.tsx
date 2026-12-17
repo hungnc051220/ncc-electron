@@ -103,7 +103,11 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     expect(await screen.findByText("Nguyễn Văn An", undefined, slow)).toBeInTheDocument();
     const rowOf = (name: string) => within(screen.getByText(name).closest("tr")!);
     const an = rowOf("Nguyễn Văn An");
-    expect(an.getByText("0912000001 · an@example.com")).toBeInTheDocument();
+    const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
+    expect(headers.slice(0, 4)).toEqual(["STT", "Mã", "Khách hàng", "Số điện thoại"]);
+    expect(an.getByRole("cell", { name: String(listItem().id) })).toBeInTheDocument();
+    expect(an.getByRole("cell", { name: "0912000001" })).toBeInTheDocument();
+    expect(an.getByText("an@example.com")).toBeInTheDocument();
     expect(an.getByText("0792••••1234")).toBeInTheDocument();
     expect(an.getByText("Cấp 01/12/2026")).toBeInTheDocument();
     expect(an.getByText("1,200")).toBeInTheDocument();
@@ -224,9 +228,22 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     ).toBeInTheDocument();
   });
 
-  it("sends one customer to the CRM again", async () => {
+  it("sends one customer to the CRM again and shows the result without a manual refresh", async () => {
     grant(ALL_GRANTS);
-    server.use(http.post(`${BASE}/101/resync`, () => HttpResponse.json(customerDetail())));
+    let readsAfterResync = -1;
+    server.use(
+      http.post(`${BASE}/101/resync`, () => {
+        readsAfterResync = 0;
+        return HttpResponse.json(customerDetail());
+      }),
+      // Lần đọc ngay sau khi bấm còn chờ gửi, lần sau đã gửi xong
+      http.get(BASE, () => {
+        const isWaiting = readsAfterResync === 0;
+        if (readsAfterResync >= 0) readsAfterResync += 1;
+        const sync = { ...listItem().sync, status: isWaiting ? "WAITING" : "SYNCED" } as const;
+        return HttpResponse.json(page([listItem({ sync })]));
+      })
+    );
     renderPage();
     await screen.findByText("Nguyễn Văn An", undefined, slow);
 
@@ -236,6 +253,12 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     expect(
       await screen.findByText("Đã yêu cầu đồng bộ lại Nguyễn Văn An", undefined, slow)
     ).toBeInTheDocument();
+    expect(await screen.findByText("Đang chờ gửi", undefined, slow)).toBeInTheDocument();
+    expect(await screen.findByText("Đã đồng bộ", undefined, slow)).toBeInTheDocument();
+    // Gửi xong thì thôi đọc lại
+    const reads = listRequests().length;
+    await new Promise((resolve) => setTimeout(resolve, 3_500));
+    expect(listRequests()).toHaveLength(reads);
   });
 
   describe("adding a customer", () => {

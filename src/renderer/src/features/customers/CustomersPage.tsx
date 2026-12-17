@@ -6,7 +6,7 @@ import PageHeader from "@renderer/components/PageHeader";
 import RefreshButton from "@renderer/components/RefreshButton";
 import { customerKeys } from "@renderer/hooks/customers/keys";
 import { useResyncCustomer } from "@renderer/hooks/customers/useCustomerMutations";
-import { useCustomerPage } from "@renderer/hooks/customers/useCustomers";
+import { isWaitingForSync, useCustomerPage } from "@renderer/hooks/customers/useCustomers";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
 import { useDebounce } from "@renderer/hooks/useDebounce";
 import { formatNumber } from "@renderer/lib/utils";
@@ -98,6 +98,9 @@ const CustomersPage = () => {
     [debouncedKeyword, state]
   );
   const page = useCustomerPage(query, permissions.canList);
+  // Tự đọc lại trong lúc chờ gửi sang CRM thì không che bảng bằng biểu tượng tải
+  const isAutoReading = !page.isPlaceholderData && !!page.data?.data.some(isWaitingForSync);
+  const isLoading = page.isFetching && !isAutoReading;
   const hasFilter = !!(debouncedKeyword || state.tier || state.active || state.sync);
 
   const openDetail = (id: number) => {
@@ -171,6 +174,7 @@ const CustomersPage = () => {
       width: 46,
       render: (_, __, index) => (state.current - 1) * state.pageSize + index + 1
     },
+    { title: "Mã", dataIndex: "id", key: "id", width: 92 },
     {
       title: "Khách hàng",
       key: "fullName",
@@ -189,11 +193,15 @@ const CustomersPage = () => {
           ) : (
             <span className="font-medium">{customer.fullName}</span>
           )}
-          <SecondLine>
-            {[customer.phone, customer.email].filter(Boolean).join(" · ") || EMPTY}
-          </SecondLine>
+          {customer.email && <SecondLine>{customer.email}</SecondLine>}
         </div>
       )
+    },
+    {
+      title: "Số điện thoại",
+      key: "phone",
+      width: 114,
+      render: (_, customer) => customer.phone ?? EMPTY
     },
     {
       title: "CCCD / HSSV",
@@ -320,7 +328,7 @@ const CustomersPage = () => {
         right={
           <>
             {permissions.canList && (
-              <RefreshButton loading={page.isFetching} onRefresh={() => page.refetch()} />
+              <RefreshButton loading={isLoading} onRefresh={() => page.refetch()} />
             )}
             {permissions.canCreate && (
               <Button
@@ -381,9 +389,9 @@ const CustomersPage = () => {
             columns={columns}
             bordered
             size="small"
-            loading={page.isFetching}
+            loading={isLoading}
             locale={{ emptyText }}
-            scroll={{ x: 975 }}
+            scroll={{ x: 1185 }}
             onChange={onTableChange}
             pagination={{
               current: state.current,
