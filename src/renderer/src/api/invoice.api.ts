@@ -16,8 +16,6 @@ export interface InvoicesQuery {
 
 export interface InvoiceDto {
   orderId: number;
-  /** Bỏ trống: luồng xuất tay cũ (vé hợp đồng), không vào danh sách "Chờ xuất". */
-  issueMode?: InvoiceIssueMode;
   invoiceType?: InvoiceProps["invoiceType"];
   partyA?: string;
   address?: string;
@@ -28,6 +26,20 @@ export interface InvoiceDto {
   representative?: string;
   position?: string;
   imageUrl?: string;
+  note?: string;
+}
+
+/** "Lấy hóa đơn" gửi kèm lúc tạo đơn (`invoiceRequest`): backend tự xuất ngay khi đơn đã thanh toán. */
+export interface InvoiceRequestDto {
+  issueMode: InvoiceIssueMode;
+  invoiceType: InvoiceProps["invoiceType"];
+  partyA?: string;
+  address?: string;
+  taxCode?: string;
+  phoneNumber?: string;
+  email?: string;
+  citizenId?: string;
+  representative?: string;
   note?: string;
 }
 
@@ -80,7 +92,7 @@ export const invoicesApi = {
     const res = await api.patch(`/api/pos/invoices/${id}/status`, dto);
     return res.data;
   },
-  /** Yêu cầu "Lấy hóa đơn" chờ kế toán xuất: trạng thái mới hoặc lỗi, đơn đã thanh toán, chưa có hóa đơn. */
+  /** Yêu cầu "Lấy hóa đơn" xuất lỗi (hoặc quá 10 phút chưa được xuất) của đơn đã thanh toán, chưa có hóa đơn. */
   getPending: async (): Promise<PendingInvoiceList> => {
     const res = await api.get("/api/pos/invoices/pending");
     return res.data;
@@ -91,7 +103,7 @@ export const invoicesApi = {
     // Backend trả body rỗng khi không có dữ liệu.
     return res.data && typeof res.data === "object" ? res.data : null;
   },
-  /** Kế toán xuất hóa đơn (hoặc xuất lại sau lỗi): yêu cầu chuyển "Đang xử lý", cron gửi Viettel. */
+  /** Kế toán xuất lại hóa đơn bị lỗi: yêu cầu chuyển "Đang xử lý", cron gửi Viettel. */
   issue: async (id: number): Promise<InvoiceProps> => {
     const res = await api.post(`/api/pos/invoices/${id}/issue`, {});
     return res.data;

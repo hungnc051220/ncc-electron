@@ -1,4 +1,5 @@
 import { api } from "@renderer/api/client";
+import type { InvoiceRequestDto } from "@renderer/api/invoice.api";
 import {
   ApiResponse,
   OrderDetailProps,
@@ -121,6 +122,8 @@ export interface OrderDto {
   note?: string;
   customerId?: number;
   hasManualInvoice?: boolean;
+  /** Thông tin người mua khi khách lấy hóa đơn; backend từ chối (400, chưa tạo đơn) nếu chưa hợp lệ. */
+  invoiceRequest?: InvoiceRequestDto;
   /**
    * Giá U22 (đ) thu ngân đã thấy trong `VipCardDialog` (`validateVoucher` → `u22Price`). Bắt buộc khi
    * `voucherCode = "U22Ticket"`: backend trả 400 `U22_PRICE_CONFIRMATION_REQUIRED` nếu thiếu, 409

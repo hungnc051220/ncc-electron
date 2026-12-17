@@ -1,4 +1,5 @@
 import { initApi } from "@renderer/api/client";
+import type { InvoiceRequestDto } from "@renderer/api/invoice.api";
 import { queryClient } from "@renderer/lib/queryClient";
 import { server } from "@renderer/test/msw/server";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -10,38 +11,44 @@ import { findTaxCodeProblem } from "../invoiceRequest.utils";
 import InvoiceRequestDialog from "./InvoiceRequestDialog";
 
 const TEST_API = "http://invoice-request.test";
-const ORDER_ID = 10207348;
 
-const setup = (options: { customerId?: number | null; latestBuyer?: unknown } = {}) => {
-  const created: Record<string, unknown>[] = [];
+const setup = (
+  options: {
+    customerId?: number;
+    latestBuyer?: unknown;
+    initialRequest?: InvoiceRequestDto;
+  } = {}
+) => {
   const latestBuyerCalls: string[] = [];
   server.use(
-    http.get(`${TEST_API}/api/pos/order/${ORDER_ID}`, () =>
-      HttpResponse.json({ order: { id: ORDER_ID, customerId: options.customerId ?? null } })
-    ),
     http.get(`${TEST_API}/api/pos/invoices/latest-buyer`, ({ request }) => {
       latestBuyerCalls.push(new URL(request.url).searchParams.get("customerId") ?? "");
       return options.latestBuyer
         ? HttpResponse.json(options.latestBuyer)
         : new HttpResponse(null, { status: 200 });
-    }),
-    http.post(`${TEST_API}/api/pos/invoices`, async ({ request }) => {
-      created.push((await request.json()) as Record<string, unknown>);
-      return HttpResponse.json({ id: 60 });
     })
   );
-  const onOpenChange = vi.fn();
+  const onConfirm = vi.fn();
+  const onCancel = vi.fn();
   render(
     <QueryClientProvider client={queryClient}>
       <ConfigProvider theme={{ token: { motion: false } }}>
         <App>
-          <InvoiceRequestDialog open onOpenChange={onOpenChange} orderId={ORDER_ID} />
+          <InvoiceRequestDialog
+            open
+            customerId={options.customerId}
+            initialRequest={options.initialRequest}
+            onCancel={onCancel}
+            onConfirm={onConfirm}
+          />
         </App>
       </ConfigProvider>
     </QueryClientProvider>
   );
-  return { created, latestBuyerCalls, onOpenChange };
+  return { latestBuyerCalls, onConfirm, onCancel };
 };
+
+const save = () => fireEvent.click(screen.getByRole("button", { name: "Lưu thông tin" }));
 
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -65,11 +72,12 @@ describe("InvoiceRequestDialog", () => {
     await initApi(TEST_API);
   });
 
-  it("blocks Xuất ngay until the required business details are valid", async () => {
-    const { created } = setup();
+  it("has no Xuất sau and blocks saving until the business details are valid", async () => {
+    const { onConfirm } = setup();
 
+    expect(screen.queryByText("Xuất sau")).toBeNull();
     type("Mã số thuế", "1234567890");
-    fireEvent.click(screen.getByRole("button", { name: "Xuất hóa đơn" }));
+    save();
 
     expect(await screen.findByText("Vui lòng nhập tên đơn vị")).toBeInTheDocument();
     expect(
@@ -77,48 +85,46 @@ describe("InvoiceRequestDialog", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Vui lòng nhập địa chỉ đơn vị")).toBeInTheDocument();
     expect(screen.getByText("Vui lòng nhập email nhận hóa đơn")).toBeInTheDocument();
-    expect(created).toEqual([]);
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it("issues now with complete details", async () => {
-    const { created, onOpenChange } = setup();
+  it("returns complete details to send with the order", async () => {
+    const { onConfirm } = setup();
 
     type("Tên đơn vị", "Công ty ABC");
     type("Mã số thuế", "0107 003 437");
     type("Địa chỉ", "123 Nguyễn Huệ");
     type("Email nhận hóa đơn", "ketoan@abc.vn");
-    fireEvent.click(screen.getByRole("button", { name: "Xuất hóa đơn" }));
+    save();
 
-    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
-    expect(created).toEqual([
-      {
-        orderId: ORDER_ID,
-        issueMode: "now",
-        invoiceType: "business",
-        partyA: "Công ty ABC",
-        taxCode: "0107003437",
-        address: "123 Nguyễn Huệ",
-        email: "ketoan@abc.vn"
-      }
-    ]);
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
+    expect(onConfirm).toHaveBeenCalledWith({
+      issueMode: "now",
+      invoiceType: "business",
+      partyA: "Công ty ABC",
+      taxCode: "0107003437",
+      address: "123 Nguyễn Huệ",
+      email: "ketoan@abc.vn"
+    });
   });
 
-  it("saves a partial request for accounting with Xuất sau", async () => {
-    const { created, onOpenChange } = setup();
+  it("requires only name and email from an individual", async () => {
+    const { onConfirm } = setup();
 
-    fireEvent.click(screen.getByLabelText("Xuất sau"));
-    type("Tên đơn vị", "Công ty ABC");
-    fireEvent.click(await screen.findByRole("button", { name: "Lưu" }));
+    fireEvent.click(screen.getByLabelText("Cá nhân"));
+    await screen.findByLabelText("Họ tên người mua");
+    type("Họ tên người mua", "Nguyễn Văn A");
+    save();
+    expect(await screen.findByText("Vui lòng nhập email nhận hóa đơn")).toBeInTheDocument();
 
-    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
-    expect(created).toEqual([
-      {
-        orderId: ORDER_ID,
-        issueMode: "later",
-        invoiceType: "business",
-        partyA: "Công ty ABC"
-      }
-    ]);
+    type("Email nhận hóa đơn", "a@abc.vn");
+    save();
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
+    expect(onConfirm.mock.calls[0][0]).toMatchObject({
+      invoiceType: "personal",
+      partyA: "Nguyễn Văn A",
+      email: "a@abc.vn"
+    });
   });
 
   it("prefills a member's latest buyer and clears the company when switching to Cá nhân", async () => {
@@ -143,27 +149,27 @@ describe("InvoiceRequestDialog", () => {
     expect(screen.getByLabelText("Email nhận hóa đơn")).toHaveValue("ketoan@abc.vn");
   });
 
-  it("never asks for the latest buyer of a walk-in order", async () => {
-    const { latestBuyerCalls } = setup({ customerId: null });
+  it("reopens with the details already typed for this sale, not the customer's latest buyer", () => {
+    const { latestBuyerCalls } = setup({
+      customerId: 512,
+      initialRequest: {
+        issueMode: "now",
+        invoiceType: "personal",
+        partyA: "Nguyễn Văn A",
+        email: "a@abc.vn"
+      }
+    });
 
-    await waitFor(() =>
-      expect(queryClient.getQueryData(["order", ORDER_ID])).toMatchObject({
-        order: { customerId: null }
-      })
-    );
+    expect(screen.getByLabelText("Họ tên người mua")).toHaveValue("Nguyễn Văn A");
     expect(latestBuyerCalls).toEqual([]);
   });
 
-  it("warns before closing without a request", async () => {
-    const { onOpenChange } = setup();
+  it("cancels with Không lấy hóa đơn", () => {
+    const { onCancel, onConfirm } = setup();
 
-    fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
-    expect(
-      await screen.findByText("Đơn này chưa có hóa đơn", { selector: ".ant-modal-confirm-title" })
-    ).toBeInTheDocument();
-    expect(onOpenChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Không lấy hóa đơn" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Vẫn đóng" }));
-    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 });

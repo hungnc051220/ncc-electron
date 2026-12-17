@@ -26,7 +26,7 @@ import dayjs from "dayjs";
 import OrderDetailDialog from "../orderHistory/components/OrderDetailDialog";
 import { exportInvoicesExcel, fetchAllInvoicesForExport } from "./components/exportInvoicesExcel";
 import PendingInvoicesTable from "./components/PendingInvoicesTable";
-import { getIssueModeLabel } from "./invoiceRequest.utils";
+import { getIssueModeLabel, isInvoiceEditable } from "./invoiceRequest.utils";
 
 type InvoicesTab = "all" | "pending";
 
@@ -62,7 +62,7 @@ const InvoicesPage = () => {
       key: "pending",
       label: (
         <span className="inline-flex items-center gap-2">
-          Chờ xuất
+          Xuất lỗi
           <Badge count={pendingInvoices.data?.total ?? 0} size="small" />
         </span>
       )
@@ -148,11 +148,11 @@ const InvoicesPage = () => {
     }
   }, [message]);
 
-  const actionItems = [
+  const getActionItems = (record: InvoiceProps) => [
     ...(canView
       ? [{ key: "view-order-detail", icon: <Eye size={16} />, label: "Xem chi tiết đơn" }]
       : []),
-    ...(canUpdate
+    ...(canUpdate && isInvoiceEditable(record)
       ? [
           { key: "edit", icon: <SquarePen size={16} />, label: "Cập nhật" },
           { key: "update-status", icon: <RefreshCcw size={16} />, label: "Thay đổi trạng thái" }
@@ -289,34 +289,38 @@ const InvoicesPage = () => {
       render: (status: InvoiceStatus) => <InvoiceStatusBadge status={status} />,
       fixed: "right"
     },
-    ...(actionItems.length
+    ...(canView || canUpdate
       ? [
           {
             title: "",
             key: "operation",
             width: 50,
-            render: (_: unknown, record: InvoiceProps) => (
-              <Dropdown
-                menu={{
-                  items: actionItems,
-                  onClick: (e) => {
-                    if (e.key === "view-order-detail") {
-                      handleViewOrderDetail(record);
+            render: (_: unknown, record: InvoiceProps) => {
+              const items = getActionItems(record);
+              if (items.length === 0) return null;
+              return (
+                <Dropdown
+                  menu={{
+                    items,
+                    onClick: (e) => {
+                      if (e.key === "view-order-detail") {
+                        handleViewOrderDetail(record);
+                      }
+                      if (e.key === "edit") {
+                        handleEdit(record);
+                      }
+                      if (e.key === "update-status") {
+                        handleUpdateStatus(record);
+                      }
                     }
-                    if (e.key === "edit") {
-                      handleEdit(record);
-                    }
-                    if (e.key === "update-status") {
-                      handleUpdateStatus(record);
-                    }
-                  }
-                }}
-                arrow
-                trigger={["click"]}
-              >
-                <MoreOutlined />
-              </Dropdown>
-            ),
+                  }}
+                  arrow
+                  trigger={["click"]}
+                >
+                  <MoreOutlined />
+                </Dropdown>
+              );
+            },
             align: "center" as const,
             fixed: "right" as const
           }

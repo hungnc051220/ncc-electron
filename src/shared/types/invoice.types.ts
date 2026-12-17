@@ -20,14 +20,15 @@ export interface InvoiceProps {
   updatedAt: string;
   invoiceType: "personal" | "business";
   contractCode?: string;
-  /** Yêu cầu "Lấy hóa đơn": now = tự xuất khi thanh toán, later = chờ kế toán xuất; null = luồng xuất tay cũ. */
+  /** Yêu cầu "Lấy hóa đơn": now = tự xuất khi thanh toán; null = luồng xuất tay cũ (vé hợp đồng). */
   issueMode?: InvoiceIssueMode | null;
   /** Lý do lần xuất tự động gần nhất thất bại (thông báo của Viettel hoặc của hệ thống). */
   errorMessage?: string | null;
   order: OrderResponseProps;
 }
 
-export type InvoiceIssueMode = "now" | "later";
+/** Hóa đơn máy tính tiền phải xuất ngay khi bán: backend không nhận giá trị nào khác. */
+export type InvoiceIssueMode = "now";
 
 /** `GET /api/pos/invoices/latest-buyer`: điền sẵn form lấy hóa đơn. */
 export type LatestInvoiceBuyer = {
