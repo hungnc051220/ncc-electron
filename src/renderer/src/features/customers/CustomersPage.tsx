@@ -79,7 +79,7 @@ const SecondLine = ({ children }: { children: string }) => (
   </Text>
 );
 
-/** Danh sách khách hàng: một ô tìm cho tên, SĐT, email, CCCD/HSSV, mã khách và mã thẻ (quét thẻ vào ô này được luôn). */
+/** Danh sách khách hàng: một ô tìm cho tên, SĐT, email, CCCD/HSSV và mã thẻ (quét thẻ vào ô này được luôn). */
 const CustomersPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -166,6 +166,7 @@ const CustomersPage = () => {
     return sortField === field ? ANTD_ORDER[direction as keyof typeof ANTD_ORDER] : null;
   };
 
+  // Mọi cột đều có bề rộng: màn hình rộng hơn thì chỗ thừa chia đều, không dồn hết vào cột Khách hàng
   const columns: TableProps<MemberCustomerListItem>["columns"] = [
     {
       title: "STT",
@@ -174,10 +175,26 @@ const CustomersPage = () => {
       width: 46,
       render: (_, __, index) => (state.current - 1) * state.pageSize + index + 1
     },
-    { title: "Mã", dataIndex: "id", key: "id", width: 92 },
+    {
+      title: "Thẻ thành viên",
+      key: "cardIssuedAt",
+      width: 138,
+      sorter: true,
+      sortOrder: sortOrderOf("cardIssuedAt"),
+      showSorterTooltip: { title: "Sắp xếp theo ngày cấp" },
+      render: (_, customer) => (
+        <div className="flex flex-col">
+          <span>{customer.cardCode ?? EMPTY}</span>
+          {customer.cardIssuedOn && (
+            <SecondLine>{`Cấp ${formatDay(customer.cardIssuedOn)}`}</SecondLine>
+          )}
+        </div>
+      )
+    },
     {
       title: "Khách hàng",
       key: "fullName",
+      width: 190,
       sorter: true,
       sortOrder: sortOrderOf("fullName"),
       render: (_, customer) => (
@@ -200,7 +217,7 @@ const CustomersPage = () => {
     {
       title: "Số điện thoại",
       key: "phone",
-      width: 114,
+      width: 110,
       render: (_, customer) => customer.phone ?? EMPTY
     },
     {
@@ -215,25 +232,9 @@ const CustomersPage = () => {
       )
     },
     {
-      title: "Thẻ thành viên",
-      key: "cardIssuedAt",
-      width: 142,
-      sorter: true,
-      sortOrder: sortOrderOf("cardIssuedAt"),
-      showSorterTooltip: { title: "Sắp xếp theo ngày cấp" },
-      render: (_, customer) => (
-        <div className="flex flex-col">
-          <span>{customer.cardCode ?? EMPTY}</span>
-          {customer.cardIssuedOn && (
-            <SecondLine>{`Cấp ${formatDay(customer.cardIssuedOn)}`}</SecondLine>
-          )}
-        </div>
-      )
-    },
-    {
       title: "Hạng",
       key: "tier",
-      width: 135,
+      width: 160,
       render: (_, { tier, tierName, u22 }) => (
         <CustomerTierCell tier={tier} tierName={tierName} u22={u22} />
       )
@@ -241,20 +242,21 @@ const CustomersPage = () => {
     {
       title: "Điểm",
       key: "points",
-      width: 68,
+      width: 92,
       align: "right",
+      className: "whitespace-nowrap",
       render: (_, { points }) => (points === null ? EMPTY : formatNumber(points))
     },
     {
       title: "Trạng thái",
       key: "active",
-      width: 126,
+      width: 136,
       render: (_, { active, locked }) => <CustomerStatusTag active={active} locked={locked} />
     },
     {
       title: "Đồng bộ CRM",
       key: "sync",
-      width: 118,
+      width: 122,
       render: (_, { sync }) => <CustomerSyncTag sync={sync} />
     },
     ...(menuItems.length > 0
@@ -391,7 +393,7 @@ const CustomersPage = () => {
             size="small"
             loading={isLoading}
             locale={{ emptyText }}
-            scroll={{ x: 1185 }}
+            scroll={{ x: 1158 }}
             onChange={onTableChange}
             pagination={{
               current: state.current,

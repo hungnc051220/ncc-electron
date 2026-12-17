@@ -291,7 +291,8 @@ export const toCustomerFormValues = (
   phone: customer?.phone ?? "",
   email: customer?.email ?? "",
   birthDay: customer?.birthDay ? dayjs(customer.birthDay) : null,
-  sex: customer?.sex ?? null,
+  // Thêm mới chọn sẵn Nam; khách cũ chưa khai giới tính thì để trống, không tự đoán
+  sex: customer ? (customer.sex ?? null) : true,
   idCard: customer?.idCard ?? "",
   studentIdCard: customer?.studentIdCard ?? "",
   address: customer?.address ?? ""

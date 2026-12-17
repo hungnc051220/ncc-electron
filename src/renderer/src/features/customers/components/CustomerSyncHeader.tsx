@@ -33,7 +33,7 @@ const CustomerSyncHeader = ({ customer, onOpenCustomer }: CustomerSyncHeaderProp
           action={
             sync.conflictCustomerId ? (
               <Button size="small" onClick={() => onOpenCustomer(sync.conflictCustomerId!)}>
-                Mở khách hàng {sync.conflictCustomerId}
+                Mở hồ sơ
               </Button>
             ) : undefined
           }

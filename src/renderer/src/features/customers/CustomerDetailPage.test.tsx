@@ -149,6 +149,26 @@ describe("CustomerDetailPage", { timeout: 60_000 }, () => {
     expect(bodyOf("PATCH", "/101")).toEqual({ revision: "rev-1", address: "Huế" });
   });
 
+  it("leaves the sex of an old customer empty instead of guessing it", async () => {
+    await open({ sex: null });
+    server.use(
+      http.patch(`${BASE}/101`, () => {
+        current = { ...current, address: "Huế", revision: "rev-2" };
+        return HttpResponse.json(current);
+      })
+    );
+
+    clickButton(document.body, "Sửa hồ sơ");
+    const modal = await findModal("Sửa hồ sơ Nguyễn Văn An");
+    expect(within(modal).getByRole("radio", { name: "Nam" })).not.toBeChecked();
+    expect(within(modal).getByRole("radio", { name: "Nữ" })).not.toBeChecked();
+    fireEvent.change(within(modal).getByLabelText("Địa chỉ"), { target: { value: "Huế" } });
+    clickButton(modal, "Lưu");
+
+    expect(await screen.findByText("Đã lưu hồ sơ khách hàng", undefined, slow)).toBeInTheDocument();
+    expect(bodyOf("PATCH", "/101")).toEqual({ revision: "rev-1", address: "Huế" });
+  });
+
   it("lets staff correct one field of an old profile whose phone is missing and e-mail is malformed", async () => {
     await open({ phone: null, email: "an.example" });
     server.use(http.patch(`${BASE}/101`, () => HttpResponse.json(current)));
@@ -261,7 +281,7 @@ describe("CustomerDetailPage", { timeout: 60_000 }, () => {
     expect(
       screen.getAllByText("Số điện thoại đang thuộc khách hàng khác trên CRM.").length
     ).toBeGreaterThan(0);
-    clickButton(document.body, "Mở khách hàng 55");
+    clickButton(document.body, "Mở hồ sơ");
     await waitFor(
       () => expect(screen.getByTestId("location")).toHaveTextContent("/customers/55"),
       slow

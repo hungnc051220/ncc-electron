@@ -43,8 +43,7 @@ const DUPLICATE_FIELD_LABEL: Record<CustomerDuplicate["field"], string> = {
 
 const SEX_OPTIONS = [
   { value: true, label: "Nam" },
-  { value: false, label: "Nữ" },
-  { value: null, label: "Chưa rõ" }
+  { value: false, label: "Nữ" }
 ];
 
 const checkWhenFilled =

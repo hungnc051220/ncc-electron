@@ -104,8 +104,8 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     const rowOf = (name: string) => within(screen.getByText(name).closest("tr")!);
     const an = rowOf("Nguyễn Văn An");
     const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
-    expect(headers.slice(0, 4)).toEqual(["STT", "Mã", "Khách hàng", "Số điện thoại"]);
-    expect(an.getByRole("cell", { name: String(listItem().id) })).toBeInTheDocument();
+    expect(headers.slice(0, 4)).toEqual(["STT", "Thẻ thành viên", "Khách hàng", "Số điện thoại"]);
+    expect(an.queryByRole("cell", { name: String(listItem().id) })).not.toBeInTheDocument();
     expect(an.getByRole("cell", { name: "0912000001" })).toBeInTheDocument();
     expect(an.getByText("an@example.com")).toBeInTheDocument();
     expect(an.getByText("0792••••1234")).toBeInTheDocument();
@@ -301,7 +301,7 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
         phone: "+84 912 000 009",
         email: null,
         birthDay: null,
-        sex: null,
+        sex: true,
         idCard: null,
         studentIdCard: null,
         address: null

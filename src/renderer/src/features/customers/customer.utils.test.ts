@@ -137,6 +137,26 @@ describe("profile form", () => {
   });
 });
 
+describe("sex", () => {
+  it("is preselected as male only for a new customer", () => {
+    expect(toCustomerFormValues(null).sex).toBe(true);
+  });
+
+  it.each([null, true, false])(
+    "of an existing customer stays %s when another field is saved",
+    (sex) => {
+      const customer = customerDetail({ sex });
+      const values = toCustomerFormValues(customer);
+
+      expect(values.sex).toBe(sex);
+      expect(toUpdateCustomerDto({ ...values, address: "Đà Nẵng" }, customer)).toEqual({
+        revision: customer.revision,
+        address: "Đà Nẵng"
+      });
+    }
+  );
+});
+
 describe("CRM synchronisation texts", () => {
   const sync = (overrides: Partial<CustomerSync>): CustomerSync => ({
     ...customerDetail().sync,

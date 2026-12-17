@@ -59,6 +59,7 @@ const U22RequestsPage = () => {
     {
       title: "Khách hàng",
       key: "customer",
+      width: 150,
       render: (_, request) => (
         <div className="flex min-w-0 flex-col items-start">
           {permissions.canView ? (
