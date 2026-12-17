@@ -11,6 +11,7 @@ import dayjs from "dayjs";
 import { Eye, FileCheck, SquarePen } from "lucide-react";
 import { useCallback } from "react";
 import { findBuyerProblems } from "../invoiceRequest.utils";
+import InvoiceErrorText from "./InvoiceErrorText";
 import { InvoiceStatusBadge } from "./InvoiceStatusBadge";
 
 interface PendingInvoicesTableProps {
@@ -119,7 +120,7 @@ const PendingInvoicesTable = ({
       width: 260
     },
     {
-      title: "Cần xử lý",
+      title: "Nguyên nhân",
       key: "problems",
       width: 280,
       render: (_, record) => {
@@ -127,7 +128,7 @@ const PendingInvoicesTable = ({
         return (
           <Space direction="vertical" size={2}>
             {record.status === "failed" && record.errorMessage && (
-              <Typography.Text type="danger">{record.errorMessage}</Typography.Text>
+              <InvoiceErrorText error={record.errorMessage} />
             )}
             {record.status === "new" && (
               <Typography.Text type="danger">Chưa được xuất, hãy bấm Xuất lại</Typography.Text>

@@ -121,7 +121,7 @@ describe("PendingInvoicesTable", () => {
     const row = await findRow("10207315");
 
     // Act
-    expect(within(row).getByText("INVOICE_VALID_INPUT_INVALID_BUYER_TAX_CODE")).toBeInTheDocument();
+    expect(within(row).getByText(/Mã số thuế người mua không hợp lệ/)).toBeInTheDocument();
     expect(within(row).getByText("16:51 14/12/2026")).toBeInTheDocument();
     fireEvent.click(issueButton(row));
     const confirm = await screen.findByRole("dialog");

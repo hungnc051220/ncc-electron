@@ -69,8 +69,14 @@ describe("getMissingReason", () => {
   it.each([
     [{}, "Không ghi nhận lý do"],
     [{ isQueued: true }, "Đang chờ xuất"],
-    [{ errorMessage: "400" }, "Dịch vụ hóa đơn báo lỗi 400"],
-    [{ errorMessage: "INVOICE_SERIAL_NOT_FOUND" }, "INVOICE_SERIAL_NOT_FOUND"],
+    [
+      { errorMessage: "400" },
+      "Bị từ chối khi xuất, hệ thống không lưu chi tiết. Bấm Xuất lại để xem lý do"
+    ],
+    [
+      { errorMessage: "INVOICE_SERIAL_NOT_FOUND" },
+      "Ký hiệu hóa đơn chưa có trên Viettel. Báo kỹ thuật"
+    ],
     [{ hasManualInvoice: true }, "Có đánh dấu xuất hóa đơn nhưng không có thông tin người mua"]
   ])("explains %o", (override, expected) => {
     expect(getMissingReason(order(override))).toBe(expected);
@@ -180,7 +186,7 @@ describe("FailedInvoicesTab", () => {
     fireEvent.click(within(row).getByLabelText("Xem đơn 10550001"));
 
     // Assert
-    expect(within(row).getByText("Dịch vụ hóa đơn báo lỗi 400")).toBeInTheDocument();
+    expect(within(row).getByText(/Bị từ chối khi xuất/)).toBeInTheDocument();
     expect(screen.queryByText("10564609")).toBeNull();
     expect(onViewOrder).toHaveBeenCalledWith(10550001);
   });

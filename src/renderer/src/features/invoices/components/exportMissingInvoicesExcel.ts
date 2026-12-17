@@ -15,7 +15,8 @@ const COLUMNS = [
   { header: "Tổng tiền", width: 16 },
   { header: "Nguồn bán", width: 12 },
   { header: "Thanh toán", width: 18 },
-  { header: "Lý do", width: 60 }
+  { header: "Nguyên nhân", width: 70 },
+  { header: "Lỗi gốc", width: 44 }
 ];
 
 export const buildMissingInvoicesWorkbook = (data: MissingInvoiceList) => {
@@ -43,7 +44,8 @@ export const buildMissingInvoicesWorkbook = (data: MissingInvoiceList) => {
       item.orderTotal,
       getSalesChannelLabel(item),
       formatPaymentMethod(item.paymentMethodSystemName),
-      getMissingReason(item)
+      getMissingReason(item),
+      item.errorMessage ?? ""
     ]);
   });
 

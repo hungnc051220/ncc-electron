@@ -10,6 +10,7 @@ import dayjs from "dayjs";
 import { Eye, FileCheck } from "lucide-react";
 import { useCallback } from "react";
 import { getMissingReason, getSalesChannelLabel } from "../missingInvoice.utils";
+import InvoiceErrorText from "./InvoiceErrorText";
 
 interface MissingInvoicesTableProps {
   items: MissingInvoice[];
@@ -94,13 +95,14 @@ const MissingInvoicesTable = ({
       width: 130
     },
     {
-      title: "Lý do",
+      title: "Nguyên nhân",
       key: "reason",
-      render: (_, record) => (
-        <Typography.Text type={record.errorMessage ? "danger" : "secondary"}>
-          {getMissingReason(record)}
-        </Typography.Text>
-      ),
+      render: (_, record) =>
+        record.errorMessage && !record.hasManualInvoice ? (
+          <InvoiceErrorText error={record.errorMessage} />
+        ) : (
+          <Typography.Text type="secondary">{getMissingReason(record)}</Typography.Text>
+        ),
       width: 320
     },
     {
