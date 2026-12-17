@@ -1089,7 +1089,7 @@ const Actions = ({
     }
     if (verifySelectedSeats && !(await verifySelectedSeats())) return null;
 
-    const body: OrderDto = {
+    const orderBody: OrderDto = {
       planScreenId,
       floorNo: selectedSeats[0]?.floor || 1,
       paymentMethodSystemName: PaymentType.VNPAY_SPOS,
@@ -1106,6 +1106,8 @@ const Actions = ({
       hasManualInvoice: exportInvoice,
       ...buildSeatFieldsByFloor(selectedSeats)
     };
+    // Suất Liên hoan phim: thẻ thành viên chỉ để nhận diện khách, không gửi bất kỳ ưu đãi nào.
+    const body = isFestival ? stripFestivalPromotions(orderBody) : orderBody;
     const seatCodes = selectedSeats.map((seat) => seat.code).join(", ");
     const toCreated = (order: OrderResponseProps): SmartPosCreatedOrder => ({
       order,
@@ -1128,6 +1130,11 @@ const Actions = ({
       );
       return toCreated(order);
     } catch (error) {
+      if (isFestivalPromotionError(error)) {
+        clearPromotionSelections();
+        message.error(getFestivalPromotionErrorMessage(error));
+        return null;
+      }
       if (isU22PriceError(error)) {
         message.error(getU22PriceErrorMessage(error));
         return null;

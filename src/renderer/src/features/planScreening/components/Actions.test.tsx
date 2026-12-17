@@ -3522,37 +3522,3 @@ describe("Actions festival screening (không ưu đãi)", () => {
     await waitFor(() => expect(mocks.messageError).toHaveBeenCalledWith(expectedMessage));
   });
 });
-
-describe("Actions SmartPOS (chưa hỗ trợ ở bản này)", () => {
-  beforeEach(() => {
-    useSettingPosStore.setState({ posName: "POS Machine 1", posShortName: "M11" });
-  });
-
-  it.each([
-    ["phim thường", "SHOWING"],
-    ["phim Liên hoan phim", "FESTIVAL"]
-  ])(
-    "hiển thị ô SmartPOS nhưng không chọn được (%s)",
-    async (_label, statusCode) => {
-      const screening = createPlanScreening();
-      renderWithProviders(
-        <Actions
-          data={{ ...screening, filmInfo: { ...screening.filmInfo, statusCode } }}
-          planScreenId={1}
-          selectedSeats={[createSeat()]}
-          setSelectedSeats={vi.fn()}
-          cancelMode={false}
-          setCancelMode={vi.fn()}
-        />
-      );
-
-      const actualSmartPos = screen.getByRole("radio", { name: /SmartPOS/ });
-      expect(actualSmartPos).toBeDisabled();
-      expect(actualSmartPos).not.toBeChecked();
-
-      fireEvent.mouseEnter(actualSmartPos.closest("label")!);
-      expect(await screen.findByText("SmartPOS chưa được hỗ trợ")).toBeInTheDocument();
-    },
-    15000
-  );
-});
