@@ -217,7 +217,10 @@ vi.mock("@renderer/socket/socket", () => ({
     return () => {
       paymentUpdatedHandler = undefined;
     };
-  }
+  },
+  // SmartPOS (luồng riêng, test ở Actions.smartPos.test.tsx): backend cũ trong các test này.
+  onVnpaySposPaymentUpdated: () => () => undefined,
+  onSocketConnect: () => () => undefined
 }));
 
 vi.mock("./DiscountPopup", () => ({

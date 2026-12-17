@@ -352,7 +352,9 @@ export interface QrCodeResponseProps {
 export enum PaymentType {
   POS = "POS",
   VNPAY = "Payments.VNPay",
-  VIETQR = "Payments.VietQR"
+  VIETQR = "Payments.VietQR",
+  /** Thanh toán qua máy VNPay SmartPOS của quầy; không nằm trong danh sách chọn khi bán. */
+  VNPAY_SPOS = "Payments.VNPay.SmartPOS"
 }
 
 export interface ContractTicketSaleProps {

@@ -85,6 +85,12 @@ export const resolvePaymentType = (value?: string | null): PaymentType | undefin
       PaymentType.VIETQR.replace(/^Payments\./, ""),
       "VIETQR",
       "VietQR"
+    ],
+    [PaymentType.VNPAY_SPOS]: [
+      PaymentType.VNPAY_SPOS,
+      PaymentType.VNPAY_SPOS.replace(/^Payments\./, ""),
+      "VNPAY_SPOS",
+      "SmartPOS"
     ]
   };
 
@@ -104,6 +110,8 @@ export const formatPaymentMethod = (value?: string | null) => {
       return "Quét VietQR";
     case PaymentType.VNPAY:
       return "Quét VNPayQR";
+    case PaymentType.VNPAY_SPOS:
+      return "VNPay SmartPOS";
     default:
       return normalizedValue || "--";
   }

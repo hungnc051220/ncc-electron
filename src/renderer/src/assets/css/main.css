@@ -50,9 +50,25 @@
   }
 }
 
+/* Ghế của đơn đang chờ thanh toán (SmartPOS, QR…): nhấp nháy để không lẫn với ghế đã bán / giữ chỗ. */
+@keyframes seat-pending-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.35;
+  }
+}
+
 @layer components {
   .seat-cell {
     contain: layout paint style;
+  }
+
+  .seat-pending-payment {
+    animation: seat-pending-blink 1.2s ease-in-out infinite;
   }
 
   .seat-conflict-flash {
@@ -64,6 +80,11 @@
   .seat-conflict-flash {
     animation: none;
     opacity: 0;
+  }
+
+  /* Không nhấp nháy: vẫn phân biệt bằng màu cam. */
+  .seat-pending-payment {
+    animation: none;
   }
 }
 

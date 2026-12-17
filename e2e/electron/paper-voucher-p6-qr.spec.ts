@@ -1151,7 +1151,9 @@ test("P6-E2E-13 [E05 N6] Redis lỗi khi tạo QR: đơn và voucher được gi
   expect(usedCount("LÔ-901")).toBe(before);
   expect(await prints(pos)).toHaveLength(0);
   // N7: sơ đồ ghế được tải lại, ghế đã trả không còn hiện "chờ thanh toán" (thu ngân vẫn đang chọn ghế).
-  await expect(pos.page.locator('[data-seat-code="B6"]')).not.toHaveClass(/\bbg-roshi\b/);
+  await expect(pos.page.locator('[data-seat-code="B6"]')).not.toHaveClass(
+    /\bseat-pending-payment\b/
+  );
   await evidence(testInfo, "db.json", { held, released, apiCalls: pos.apiCalls });
 });
 

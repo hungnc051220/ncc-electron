@@ -20,3 +20,4 @@ export * from "./paperVoucher.types";
 export * from "./seatIconConfig.types";
 export * from "./festival.types";
 export * from "./news.types";
+export * from "./vnpaySpos.types";
