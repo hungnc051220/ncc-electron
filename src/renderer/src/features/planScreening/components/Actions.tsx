@@ -5,7 +5,12 @@ import {
   OrderQuoteDto,
   ordersApi
 } from "@renderer/api/orders.api";
-import { getApiErrorCode, getApiErrorMessage, isRetryableApiError } from "@renderer/lib/apiError";
+import {
+  getApiErrorCode,
+  getApiErrorDetails,
+  getApiErrorMessage,
+  isRetryableApiError
+} from "@renderer/lib/apiError";
 import {
   U22_PRICE_CHANGED,
   U22_PRICE_CONFIRMATION_REQUIRED
@@ -150,6 +155,7 @@ import {
   type SmartPosCreatedOrder
 } from "@renderer/features/vnpaySpos/useSmartPosCheckout";
 import {
+  getSmartPosBusyMessage,
   getSmartPosUnavailableMessage,
   SMART_POS_PAPER_VOUCHER_MESSAGE,
   SMART_POS_ZERO_AMOUNT_MESSAGE
@@ -1140,9 +1146,19 @@ const Actions = ({
         message.error(getU22PriceErrorMessage(error));
         return null;
       }
-      // 503 nhưng không phải mất kết nối: backend từ chối trước khi tạo đơn, không ghế nào bị giữ.
-      if (getApiErrorCode(error) === "SPOS_PROVIDER_NOT_CONFIGURED") {
+      // Backend từ chối trước khi tạo đơn (không đơn, không ghế nào bị giữ): không phải mất kết nối.
+      const refusedCode = getApiErrorCode(error);
+      if (refusedCode === "SPOS_PROVIDER_NOT_CONFIGURED") {
         message.error(getSmartPosUnavailableMessage("PROVIDER_NOT_CONFIGURED"));
+        return null;
+      }
+      // Máy SmartPOS dùng chung đang thanh toán cho quầy khác: thử lại sau hoặc chọn phương thức khác.
+      if (refusedCode === "TERMINAL_BUSY") {
+        message.warning(getSmartPosBusyMessage(getApiErrorDetails(error), posShortName), 6);
+        return null;
+      }
+      if (refusedCode === "TERMINAL_DISABLED" || refusedCode === "POS_NOT_MAPPED") {
+        message.error(getSmartPosUnavailableMessage(refusedCode, null, posShortName));
         return null;
       }
       if (isRetryableApiError(error)) {

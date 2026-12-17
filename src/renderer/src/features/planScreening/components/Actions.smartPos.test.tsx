@@ -451,6 +451,35 @@ describe("Actions · VNPay SmartPOS", { timeout: 20_000 }, () => {
     expect(backend.createCalls).toHaveLength(0);
   });
 
+  it("máy dùng chung đang bận khi tạo đơn (409): báo quầy đang dùng, không tạo đơn, không giữ ghế, không báo mất kết nối", async () => {
+    mocks.createOrderMutate.mockImplementationOnce(
+      (_body: unknown, options: { onError: (error: unknown) => void }) =>
+        options.onError({
+          isAxiosError: true,
+          response: {
+            status: 409,
+            data: {
+              statusCode: 409,
+              code: "TERMINAL_BUSY",
+              message: "Máy SmartPOS đang được sử dụng tại Quầy 01.",
+              details: { terminalCode: "SPOS-01", busyPosShortName: "M1", busyPosName: "Quầy 01" }
+            }
+          }
+        })
+    );
+    renderActions();
+    await startPayment("Quét mã QR");
+    await waitFor(() =>
+      expect(mocks.message.warning).toHaveBeenCalledWith(
+        "Máy SmartPOS đang được sử dụng tại Quầy 01. Vui lòng thử lại sau hoặc chọn phương thức thanh toán khác.",
+        6
+      )
+    );
+    expect(mocks.message.error).not.toHaveBeenCalled();
+    expect(backend.createCalls).toHaveLength(0);
+    expect(screen.queryByText(/[Mm]ất kết nối/)).toBeNull();
+  });
+
   it("QR thành công: một đơn SmartPOS, không create-qr, chỉ PAID từ backend mới in vé (một lần)", async () => {
     const { setSelectedSeats } = renderActions();
     await startPayment("Quét mã QR");
@@ -521,12 +550,17 @@ describe("Actions · VNPay SmartPOS", { timeout: 20_000 }, () => {
   });
 
   it("máy đang bận (409 TERMINAL_BUSY): báo chưa trừ tiền; Gửi lại dùng cùng đơn, không tạo đơn mới", async () => {
-    backend.createError = { status: 409, code: "TERMINAL_BUSY", details: { orderId: 412300 } };
+    backend.createError = {
+      status: 409,
+      code: "TERMINAL_BUSY",
+      details: { busyPosShortName: "M1", busyPosName: "Quầy 01" }
+    };
     renderActions();
     await startPayment();
-    expect(await screen.findByText("Máy SmartPOS đang xử lý đơn khác")).toBeInTheDocument();
-    expect(screen.getByText(/Đơn #412300/)).toBeInTheDocument();
+    expect(await screen.findByText("Máy SmartPOS đang được sử dụng")).toBeInTheDocument();
+    expect(screen.getByText(/đang được sử dụng tại Quầy 01/)).toBeInTheDocument();
     expect(screen.getByText(/chưa bị trừ tiền/)).toBeInTheDocument();
+    expect(screen.queryByText(/[Mm]ất kết nối/)).toBeNull();
     expect(window.api.printTickets).not.toHaveBeenCalled();
 
     backend.createError = null;

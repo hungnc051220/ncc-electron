@@ -69,6 +69,8 @@ export type VnpaySposErrorCode =
   | "TERMINAL_DISABLED"
   | "ORDER_POS_MISMATCH"
   | "TERMINAL_BUSY"
+  /** Quản trị vừa đổi máy SmartPOS của quầy khi đang gửi: chưa gửi gì, gửi lại. */
+  | "TERMINAL_MAPPING_CHANGED"
   | "ORDER_ASSIGNED_TO_OTHER_TERMINAL"
   | "SPOS_BILL_IN_PROGRESS"
   | "SPOS_MANUAL_PAID_FORBIDDEN"
@@ -94,6 +96,8 @@ export interface VnpaySposTerminalSummary {
   enabled: boolean;
   /** Phương thức máy hỗ trợ: UI chỉ hiện các lựa chọn này. */
   supportedPaymentTypes: VnpaySposPaymentType[];
+  /** Số quầy dùng chung máy (gồm quầy này); backend cũ không trả. */
+  sharedPosCount?: number;
 }
 
 /** `GET /api/pos/vnpay/spos/pos-config?posShortName=` (E1). Luôn 200 trên backend mới. */
@@ -197,10 +201,18 @@ export interface VnpaySposCancelPaymentDto {
 }
 
 /** `GET /api/pos/vnpay/spos/terminals` (admin, super_admin). Chỉ mã VNPay, không có bí mật. */
+/** Trạng thái máy trong Quản lý SmartPOS: Sẵn sàng / Đang thanh toán / Không hoạt động (đã tắt). */
+export type VnpaySposTerminalState = "READY" | "BUSY" | "INACTIVE";
+
 export interface VnpaySposTerminal {
   terminalCode: string;
   terminalName: string;
-  /** Quầy Electron được gán; `null` = chưa gán. */
+  /**
+   * Các quầy dùng chung máy (một SmartPOS phục vụ nhiều quầy, một quầy dùng tối đa một SmartPOS). Backend trước bản
+   * dùng chung không trả trường này: đọc qua `getTerminalCounters`.
+   */
+  posShortNames?: string[];
+  /** Cũ: quầy duy nhất của máy, `null` khi chưa gán hoặc máy dùng chung nhiều quầy. */
   posShortName: string | null;
   /** `merchantCode` VNPay (không phải bí mật). */
   merchantId: string;
@@ -208,14 +220,32 @@ export interface VnpaySposTerminal {
   terminalId: string;
   supportedPaymentTypes: VnpaySposPaymentType[];
   isActive: boolean;
+  /** Backend trước bản dùng chung không trả: suy từ `isActive`. */
+  status?: VnpaySposTerminalState;
+  /** Quầy đang thanh toán trên máy (khi `BUSY`). */
+  busyPosShortName?: string | null;
+  /** Tên quầy đó, ví dụ "Quầy 1". */
+  busyPosName?: string | null;
+  busyOrderId?: number | null;
+  busySince?: string | null;
   createdAt: string;
   updatedAt: string | null;
+}
+
+/** `GET /api/pos/vnpay/spos/terminals/counters`: quầy có thể gán, tên quầy, máy SmartPOS đang dùng. */
+export interface VnpaySposCounter {
+  posShortName: string;
+  posName: string | null;
+  terminalCode: string | null;
 }
 
 /** `PUT /api/pos/vnpay/spos/terminals/{terminalCode}` (admin, super_admin). */
 export interface VnpaySposUpsertTerminalDto {
   terminalName: string;
-  posShortName: string | null;
+  /** Danh sách quầy của máy (thay toàn bộ danh sách cũ). */
+  posShortNames: string[];
+  /** Quản trị đã xác nhận chuyển các quầy đang thuộc SmartPOS khác sang máy này. */
+  moveFromOtherTerminals?: boolean;
   merchantId: string;
   terminalId: string;
   supportedPaymentTypes: VnpaySposPaymentType[];
