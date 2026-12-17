@@ -48,6 +48,33 @@ export interface PendingInvoiceList {
   items: InvoiceProps[];
 }
 
+/** Đơn đã thanh toán nhưng không có hóa đơn và không có yêu cầu "Lấy hóa đơn". */
+export interface MissingInvoice {
+  orderId: number;
+  barCode: string | null;
+  /** Giờ bán theo giờ Việt Nam. */
+  createdOnUtc: string;
+  orderTotal: number;
+  platform: string | null;
+  isOnline: boolean;
+  paymentMethodSystemName: string | null;
+  /** `null`: hệ thống không ghi lại lý do. */
+  errorMessage: string | null;
+  /** Đang chờ cron xuất (cron chạy mỗi phút). */
+  isQueued: boolean;
+  /** Đơn có đánh dấu xuất hóa đơn nhưng không lưu được thông tin người mua. */
+  hasManualInvoice: boolean;
+}
+
+/** `GET /api/pos/invoices/missing`: mới nhất trước, tối đa 500 dòng; tổng tính trên cả khoảng ngày. */
+export interface MissingInvoiceList {
+  total: number;
+  totalAmount: number;
+  fromDate: string;
+  toDate: string;
+  items: MissingInvoice[];
+}
+
 export enum InvoiceStatus {
   NEW = "new",
   PROCESSING = "processing",

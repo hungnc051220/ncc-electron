@@ -13,8 +13,11 @@ import {
   formatMoney
 } from "@renderer/lib/utils";
 import { usePermission } from "@renderer/permissions/usePermission";
+import { useMissingInvoices } from "@renderer/hooks/invoices/useMissingInvoices";
 import { usePendingInvoices } from "@renderer/hooks/invoices/usePendingInvoices";
+import { invoicesKeys } from "@renderer/hooks/invoices/keys";
 import { InvoiceProps, InvoiceStatus } from "@shared/types";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import type { PaginationProps, TableProps, TabsProps } from "antd";
 import { Badge, Button, Dropdown, Tabs } from "antd";
 import { DownloadIcon, Eye, RefreshCcw, SquarePen } from "lucide-react";
@@ -25,10 +28,12 @@ import UpdateStatusInvoiceDialog from "./components/UpdateStatusInvoiceDialog";
 import dayjs from "dayjs";
 import OrderDetailDialog from "../orderHistory/components/OrderDetailDialog";
 import { exportInvoicesExcel, fetchAllInvoicesForExport } from "./components/exportInvoicesExcel";
-import PendingInvoicesTable from "./components/PendingInvoicesTable";
+import FailedInvoicesTab from "./components/FailedInvoicesTab";
+import MissingInvoicesTab from "./components/MissingInvoicesTab";
+import { isFailedWalkIn } from "./missingInvoice.utils";
 import { getIssueModeLabel, isInvoiceEditable } from "./invoiceRequest.utils";
 
-type InvoicesTab = "all" | "pending";
+type InvoicesTab = "all" | "pending" | "missing";
 
 const InvoicesPage = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -52,9 +57,16 @@ const InvoicesPage = () => {
 
   const { data: invoices, isFetching, refetch } = useInvoices(params);
   const pendingInvoices = usePendingInvoices();
+  const missingInvoices = useMissingInvoices();
+  const queryClient = useQueryClient();
+  const refetchingInvoices = useIsFetching({ queryKey: invoicesKeys.all });
+  const failedCount =
+    (pendingInvoices.data?.total ?? 0) +
+    (missingInvoices.data?.items.filter(isFailedWalkIn).length ?? 0);
   const { can } = usePermission();
   const canView = can("invoices", "view");
   const canUpdate = can("invoices", "update");
+  const canExport = can("invoices", "export");
 
   const tabItems: TabsProps["items"] = [
     { key: "all", label: "Tất cả hóa đơn" },
@@ -63,20 +75,24 @@ const InvoicesPage = () => {
       label: (
         <span className="inline-flex items-center gap-2">
           Xuất lỗi
-          <Badge count={pendingInvoices.data?.total ?? 0} size="small" />
+          <Badge count={failedCount} size="small" />
         </span>
       )
-    }
+    },
+    { key: "missing", label: "Chưa có hóa đơn" }
   ];
 
-  const handleViewOrderDetail = useCallback((item: InvoiceProps) => {
-    if (!item.order?.id) {
-      return;
-    }
-
-    setSelectedOrderId(item.order.id);
+  const handleViewOrder = useCallback((orderId: number) => {
+    setSelectedOrderId(orderId);
     setDialogViewOrderDetailOpen(true);
   }, []);
+
+  const handleViewOrderDetail = useCallback(
+    (item: InvoiceProps) => {
+      if (item.order?.id) handleViewOrder(item.order.id);
+    },
+    [handleViewOrder]
+  );
 
   const handleEdit = useCallback((item: InvoiceProps) => {
     setSelectedItem(item);
@@ -359,8 +375,8 @@ const InvoicesPage = () => {
               <RefreshButton loading={isFetching} onRefresh={() => refetch()} />
             ) : (
               <RefreshButton
-                loading={pendingInvoices.isFetching}
-                onRefresh={() => pendingInvoices.refetch()}
+                loading={refetchingInvoices > 0}
+                onRefresh={() => queryClient.invalidateQueries({ queryKey: invoicesKeys.all })}
               />
             )}
           </>
@@ -375,14 +391,19 @@ const InvoicesPage = () => {
         tabBarStyle={{ marginBottom: 0 }}
       />
 
-      {activeTab === "pending" ? (
-        <PendingInvoicesTable
+      {activeTab === "pending" && (
+        <FailedInvoicesTab
           canView={canView}
           canUpdate={canUpdate}
-          onViewOrder={handleViewOrderDetail}
+          canExport={canExport}
+          onViewOrder={handleViewOrder}
           onEdit={handleEdit}
         />
-      ) : (
+      )}
+      {activeTab === "missing" && (
+        <MissingInvoicesTab canView={canView} canExport={canExport} onViewOrder={handleViewOrder} />
+      )}
+      {activeTab === "all" && (
         <AutoHeightTable
           rowKey={(record) => record.id}
           dataSource={invoices?.data || []}

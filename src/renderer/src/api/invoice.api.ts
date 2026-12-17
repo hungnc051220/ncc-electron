@@ -4,6 +4,7 @@ import {
   InvoiceIssueMode,
   InvoiceProps,
   LatestInvoiceBuyer,
+  MissingInvoiceList,
   PendingInvoiceList
 } from "@shared/types";
 import queryString from "query-string";
@@ -12,6 +13,12 @@ export interface InvoicesQuery {
   current: number;
   pageSize: number;
   orderId?: number;
+}
+
+/** Ngày bán, dạng YYYY-MM-DD, gồm cả hai đầu. Bỏ trống: 30 ngày gần nhất. Tối đa 92 ngày. */
+export interface MissingInvoicesQuery {
+  fromDate?: string;
+  toDate?: string;
 }
 
 export interface InvoiceDto {
@@ -95,6 +102,11 @@ export const invoicesApi = {
   /** Yêu cầu "Lấy hóa đơn" xuất lỗi (hoặc quá 10 phút chưa được xuất) của đơn đã thanh toán, chưa có hóa đơn. */
   getPending: async (): Promise<PendingInvoiceList> => {
     const res = await api.get("/api/pos/invoices/pending");
+    return res.data;
+  },
+  /** Đơn đã thanh toán nhưng chưa có hóa đơn, gồm cả hóa đơn khách lẻ xuất lỗi. */
+  getMissing: async (params: MissingInvoicesQuery): Promise<MissingInvoiceList> => {
+    const res = await api.get("/api/pos/invoices/missing", { params });
     return res.data;
   },
   /** Thông tin người mua ở lần lấy hóa đơn gần nhất của khách; `null` khi khách chưa từng lấy. */
