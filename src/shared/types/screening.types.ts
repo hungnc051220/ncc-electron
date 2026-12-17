@@ -42,6 +42,11 @@ export interface PlanScreeningU22Policy {
   source: "SCREENING_POLICY" | "LEGACY_UNSPECIFIED" | "UNAVAILABLE";
   u22Enabled: boolean | null;
   priceMode: PlanScreeningPriceMode | null;
+  /**
+   * Cơ chế giá của suất (chỉ ở danh sách): `CONFIG` xét U22 cho phim 2D và 3D, `LEGACY` chỉ 2D; `null` khi backend không
+   * đọc được. Backend cũ không trả → `undefined`.
+   */
+  priceMechanism?: PriceMechanism | null;
   blockedReasons?: U22BlockedReason[];
 }
 
