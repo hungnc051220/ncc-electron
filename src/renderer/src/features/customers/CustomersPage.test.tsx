@@ -234,7 +234,17 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     server.use(
       http.post(`${BASE}/101/resync`, () => {
         readsAfterResync = 0;
-        return HttpResponse.json(customerDetail());
+        // Another backend is still sending it: not a success yet
+        return HttpResponse.json({
+          ...customerDetail(),
+          resync: {
+            profile: "IN_PROGRESS",
+            profileErrorCode: null,
+            loyalty: "BUSY",
+            crmTierCode: null,
+            completed: false
+          }
+        });
       }),
       // Lần đọc ngay sau khi bấm còn chờ gửi, lần sau đã gửi xong
       http.get(BASE, () => {
@@ -251,11 +261,12 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     fireEvent.click(within(menu).getByText("Đồng bộ lại"));
 
     expect(
-      await screen.findByText("Đã yêu cầu đồng bộ lại Nguyễn Văn An", undefined, slow)
+      await screen.findByText("Nguyễn Văn An: Đang đồng bộ dữ liệu khách hàng.", undefined, slow)
     ).toBeInTheDocument();
     expect(await screen.findByText("Đang chờ gửi", undefined, slow)).toBeInTheDocument();
     expect(await screen.findByText("Đã đồng bộ", undefined, slow)).toBeInTheDocument();
-    // Gửi xong thì thôi đọc lại
+    // Gửi xong thì thôi đọc lại, sau đúng một lần đọc lại vì lúc bấm còn việc đang chạy
+    await new Promise((resolve) => setTimeout(resolve, 5_500));
     const reads = listRequests().length;
     await new Promise((resolve) => setTimeout(resolve, 3_500));
     expect(listRequests()).toHaveLength(reads);

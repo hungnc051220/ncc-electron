@@ -315,6 +315,126 @@ describe("CustomerDetailPage", { timeout: 60_000 }, () => {
     expect(await screen.findByText("CRM đã có thông tin này", undefined, slow)).toBeInTheDocument();
   });
 
+  describe("Đồng bộ lại", () => {
+    const resyncResult = (change: Record<string, unknown> = {}) => ({
+      profile: "SYNCED",
+      profileErrorCode: null,
+      loyalty: "UPDATED",
+      crmTierCode: "VVIP",
+      completed: true,
+      ...change
+    });
+    const loyaltyReads = () =>
+      requests.filter(
+        ({ method, url }) => method === "GET" && url.pathname.endsWith("/101/loyalty")
+      ).length;
+
+    it("sends one request whatever the clicks, then shows each way and reads the customer again", async () => {
+      let release = () => {};
+      const answered = new Promise<void>((resolve) => (release = resolve));
+      let posts = 0;
+      server.use(
+        http.post(`${BASE}/:id/resync`, async () => {
+          posts += 1;
+          await answered;
+          current = { ...current, tier: "VVIP", tierName: "VVIP" };
+          return HttpResponse.json({ ...current, resync: resyncResult() });
+        })
+      );
+      await open({ tier: "MEMBER", tierName: "Member" });
+      await waitFor(() => expect(loyaltyReads()).toBeGreaterThan(0), slow);
+      const readsBefore = loyaltyReads();
+      const button = screen.getByRole("button", { name: /Đồng bộ lại/ });
+
+      fireEvent.click(button);
+      fireEvent.click(button);
+      fireEvent.click(button);
+
+      expect(
+        await screen.findByText("Đang đồng bộ dữ liệu khách hàng.", undefined, slow)
+      ).toBeInTheDocument();
+      await waitFor(() => expect(button).toHaveClass("ant-btn-loading"), slow);
+      fireEvent.click(button);
+      release();
+
+      expect(
+        await screen.findByText(
+          "Đã đồng bộ thông tin khách hàng. Đã đồng bộ hạng thành viên VVIP.",
+          undefined,
+          slow
+        )
+      ).toBeInTheDocument();
+      expect(posts).toBe(1);
+      await waitFor(() => expect(button).not.toHaveClass("ant-btn-loading"), slow);
+      expect(screen.getAllByText("VVIP").length).toBeGreaterThan(0);
+      await waitFor(() => expect(loyaltyReads()).toBeGreaterThan(readsBefore), slow);
+    });
+
+    it.each([
+      [
+        "shadow mode",
+        resyncResult({ loyalty: "SHADOW" }),
+        "Đã đồng bộ thông tin khách hàng. Hệ thống đang ở chế độ đối soát, chưa cập nhật hạng thành viên."
+      ],
+      [
+        "a CRM without its migration",
+        resyncResult({ loyalty: "NOT_READY", crmTierCode: null }),
+        "Đã đồng bộ thông tin khách hàng. CRM chưa sẵn sàng đồng bộ hạng thành viên."
+      ],
+      [
+        "a tier that still differs",
+        resyncResult({ loyalty: "MISMATCH" }),
+        "Đã đồng bộ thông tin khách hàng. Hạng thành viên chưa khớp, đang chờ đối soát."
+      ],
+      [
+        "a CRM that does not answer",
+        resyncResult({
+          profile: "FAILED",
+          profileErrorCode: "CRM_UNREACHABLE",
+          loyalty: "FAILED",
+          crmTierCode: null
+        }),
+        "Không thể kết nối CRM. Vui lòng thử lại."
+      ],
+      [
+        "work still running",
+        resyncResult({
+          profile: "IN_PROGRESS",
+          loyalty: "BUSY",
+          crmTierCode: null,
+          completed: false
+        }),
+        "Đang đồng bộ dữ liệu khách hàng."
+      ]
+    ])("says it plainly for %s, without a success", async (_case, result, text) => {
+      server.use(
+        http.post(`${BASE}/:id/resync`, () => HttpResponse.json({ ...current, resync: result }))
+      );
+      await open({ tier: "MEMBER", tierName: "Member" });
+
+      fireEvent.click(screen.getByRole("button", { name: /Đồng bộ lại/ }));
+
+      const notice = await screen.findByText(text, undefined, slow);
+      expect(
+        notice.closest(".ant-message-notice")?.querySelector(".ant-message-success")
+      ).toBeNull();
+      expect(screen.queryByText(/NO_BASELINE|SHADOW|CRM_LOYALTY_SYNC_MODE|NOT_READY/)).toBeNull();
+    });
+
+    it("says so when the backend cannot be reached, and the button can be pressed again", async () => {
+      server.use(http.post(`${BASE}/:id/resync`, () => HttpResponse.error()));
+      await open();
+      const button = screen.getByRole("button", { name: /Đồng bộ lại/ });
+
+      fireEvent.click(button);
+
+      expect(
+        await screen.findByText(/Vui lòng thử lại|kết nối/, undefined, slow)
+      ).toBeInTheDocument();
+      await waitFor(() => expect(button).not.toHaveClass("ant-btn-loading"), slow);
+    });
+  });
+
   it("lists tickets and opens an order only with the permission to see orders", async () => {
     server.use(
       http.get(`${BASE}/:id/orders`, () =>
