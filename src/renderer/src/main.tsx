@@ -16,6 +16,7 @@ import { initApi } from "./api/client";
 import { connectSocket, initSocket } from "./socket/socket";
 import PermissionBootstrap from "./permissions/PermissionBootstrap";
 import { useSettingBranchStore } from "./store/settingBranch.store";
+import ApiEnvironmentBadge from "./components/ApiEnvironmentBadge";
 
 useSettingPosStore.getState();
 useSettingBranchStore.getState();
@@ -46,6 +47,7 @@ async function bootstrap() {
             </PermissionBootstrap>
           </NuqsAdapter>
         </QueryClientProvider>
+        <ApiEnvironmentBadge />
       </UpdaterProvider>
     </AntdProvider>
   );
