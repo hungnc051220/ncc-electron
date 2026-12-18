@@ -156,6 +156,7 @@ const DiscountPopup = ({
       onOk={onOk}
       onCancel={() => setOpenDiscount(false)}
       width={1100}
+      centered
       footer={(_, { OkBtn, CancelBtn }) => (
         <>
           <CancelBtn />
@@ -169,10 +170,10 @@ const DiscountPopup = ({
       {seatItems.length === 0 ? (
         <Empty description="Chưa có ghế nào được chọn" />
       ) : (
-        <div className="grid grid-cols-[320px_minmax(0,1fr)] gap-4">
-          <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-app-border dark:bg-app-bg-container">
-            <div className="mb-3">
-              <div className="flex items-center justify-between gap-3">
+        <div className="grid h-[min(560px,calc(100vh-220px))] min-h-80 grid-cols-[300px_minmax(0,1fr)] gap-4">
+          <div className="flex min-h-0 flex-col rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-app-border dark:bg-app-bg-container">
+            <div className="mb-3 shrink-0">
+              <div className="flex flex-col gap-2">
                 <div>
                   <p className="text-sm font-semibold text-gray-900 dark:text-white">
                     Danh sách ghế
@@ -195,7 +196,7 @@ const DiscountPopup = ({
               </div>
             </div>
 
-            <div className="flex max-h-115 flex-col gap-2 overflow-y-auto pr-1">
+            <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
               {seatItems.map((item) => {
                 const appliedDiscount = draftValue[item.key]
                   ? discountsById.get(draftValue[item.key]!)
@@ -215,7 +216,7 @@ const DiscountPopup = ({
                     onClick={() => toggleSeatSelection(item.key)}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div>
+                      <div className="shrink-0">
                         <div className="flex items-center gap-2">
                           <Checkbox
                             checked={isSelected}
@@ -226,12 +227,16 @@ const DiscountPopup = ({
                             {item.label}
                           </p>
                         </div>
-                        <p className="text-xs text-gray-500 dark:text-slate-400">
+                        <p className="text-xs whitespace-nowrap text-gray-500 dark:text-slate-400">
                           {item.seat.positionName || "Ghế"} x {formatMoney(item.price)}
                         </p>
                       </div>
                       {appliedDiscount ? (
-                        <Tag color="green" className="mr-0">
+                        <Tag
+                          color="green"
+                          title={appliedDiscount.discountName}
+                          className="mr-0 min-w-0 truncate"
+                        >
                           {appliedDiscount.discountName}
                         </Tag>
                       ) : (
@@ -249,8 +254,8 @@ const DiscountPopup = ({
             </div>
           </div>
 
-          <div className="min-w-0">
-            <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3 dark:border-app-border dark:bg-app-bg-container">
+          <div className="flex min-h-0 min-w-0 flex-col">
+            <div className="mb-3 flex shrink-0 items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3 dark:border-app-border dark:bg-app-bg-container">
               <div>
                 <p className="text-sm font-semibold text-gray-900 dark:text-white">
                   {selectedSeatItems.length > 0
@@ -273,25 +278,27 @@ const DiscountPopup = ({
               </Button>
             </div>
 
-            <Table
-              rowKey={(row) => row.id}
-              dataSource={data || []}
-              columns={columns}
-              size="small"
-              pagination={false}
-              rowSelection={{
-                type: "radio",
-                selectedRowKeys: selectedDiscountId ? [selectedDiscountId] : [],
-                onChange: (selectedRowKeys) => {
-                  const nextDiscountId = selectedRowKeys[0];
-                  applyDiscount(typeof nextDiscountId === "number" ? nextDiscountId : undefined);
-                }
-              }}
-              onRow={(record) => ({
-                onClick: () => applyDiscount(record.id)
-              })}
-              rowClassName="cursor-pointer"
-            />
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <Table
+                rowKey={(row) => row.id}
+                dataSource={data || []}
+                columns={columns}
+                size="small"
+                pagination={false}
+                rowSelection={{
+                  type: "radio",
+                  selectedRowKeys: selectedDiscountId ? [selectedDiscountId] : [],
+                  onChange: (selectedRowKeys) => {
+                    const nextDiscountId = selectedRowKeys[0];
+                    applyDiscount(typeof nextDiscountId === "number" ? nextDiscountId : undefined);
+                  }
+                }}
+                onRow={(record) => ({
+                  onClick: () => applyDiscount(record.id)
+                })}
+                rowClassName="cursor-pointer"
+              />
+            </div>
           </div>
         </div>
       )}

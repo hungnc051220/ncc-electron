@@ -217,7 +217,10 @@ vi.mock("@renderer/socket/socket", () => ({
     return () => {
       paymentUpdatedHandler = undefined;
     };
-  }
+  },
+  // SmartPOS (luồng riêng, test ở Actions.smartPos.test.tsx): backend cũ trong các test này.
+  onVnpaySposPaymentUpdated: () => () => undefined,
+  onSocketConnect: () => () => undefined
 }));
 
 vi.mock("./DiscountPopup", () => ({
@@ -300,9 +303,33 @@ vi.mock("./VipCardDialog", () => ({
     ) : null
 }));
 
-vi.mock("../../invoices/components/InvoiceDialog", () => ({
-  default: ({ open, orderId }: { open: boolean; orderId: number }) =>
-    open ? <div data-testid="invoice-dialog">Invoice order {orderId}</div> : null
+vi.mock("../../invoices/components/InvoiceRequestDialog", () => ({
+  default: ({
+    initialRequest,
+    onConfirm,
+    onCancel
+  }: {
+    initialRequest?: { partyA?: string } | null;
+    onConfirm: (request: object) => void;
+    onCancel: () => void;
+  }) => (
+    <div data-testid="invoice-dialog">
+      <span data-testid="invoice-draft">{initialRequest?.partyA ?? "trống"}</span>
+      <button
+        onClick={() =>
+          onConfirm({
+            issueMode: "now",
+            invoiceType: "personal",
+            partyA: "Nguyễn Văn A",
+            email: "a@abc.vn"
+          })
+        }
+      >
+        Lưu thông tin hóa đơn
+      </button>
+      <button onClick={onCancel}>Không lấy hóa đơn</button>
+    </div>
+  )
 }));
 
 vi.mock("@renderer/api/orders.api", () => ({
@@ -800,61 +827,93 @@ describe("Actions", () => {
     });
   });
 
-  it("opens the invoice dialog after a QR payment succeeds when invoice export is selected", async () => {
-    mocks.createOrderMutate.mockImplementation(
-      (
-        _body: unknown,
-        options: {
-          onSuccess: (order: {
-            id: number;
-            orderTotal: number;
-            orderDiscount: number;
-            createdOnUtc: string;
-          }) => Promise<void>;
-        }
-      ) => {
-        void options.onSuccess({
-          id: 102,
-          orderTotal: 100000,
-          orderDiscount: 0,
-          createdOnUtc: "2026-03-16T10:00:00.000Z"
-        });
-      }
-    );
-    mocks.createQrMutateAsync.mockResolvedValue({
-      qrcode: "vietqr://payload",
-      referenceLabelCode: "REF-102",
-      accountName: "NCC",
-      accountNumber: "123456789",
-      accountBankName: "VietinBank"
+  describe("Lấy hóa đơn", () => {
+    const invoiceRequest = {
+      issueMode: "now",
+      invoiceType: "personal",
+      partyA: "Nguyễn Văn A",
+      email: "a@abc.vn"
+    };
+
+    const renderSale = () => {
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const Sale = ({ seats }: { seats: ListSeat[] }) => (
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter>
+            <Actions
+              data={createPlanScreening()}
+              planScreenId={33}
+              selectedSeats={seats}
+              setSelectedSeats={vi.fn()}
+              cancelMode={false}
+              setCancelMode={vi.fn()}
+            />
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+      const view = render(<Sale seats={[createSeat()]} />);
+      return { selectSeats: (seats: ListSeat[]) => view.rerender(<Sale seats={seats} />) };
+    };
+
+    const invoiceCheckbox = () => screen.getByLabelText("Xuất hóa đơn");
+    const submitted = () => mocks.createOrderMutate.mock.calls.map(([body]) => body as OrderDto);
+
+    it.each([
+      ["cash", undefined],
+      ["VietQR", "Quét VietQR"]
+    ])("asks for the buyer before payment and sends it with the %s order", (_, method) => {
+      renderSale();
+
+      fireEvent.click(invoiceCheckbox());
+      expect(screen.getByTestId("invoice-dialog")).toBeInTheDocument();
+      expect(invoiceCheckbox()).not.toBeChecked();
+
+      fireEvent.click(screen.getByText("Lưu thông tin hóa đơn"));
+      expect(screen.queryByTestId("invoice-dialog")).not.toBeInTheDocument();
+      expect(invoiceCheckbox()).toBeChecked();
+
+      if (method) fireEvent.click(screen.getByLabelText(method));
+      fireEvent.click(screen.getByRole("button", { name: /in vé/i }));
+
+      expect(submitted()).toHaveLength(1);
+      expect(submitted()[0]).toMatchObject({ hasManualInvoice: true, invoiceRequest });
     });
 
-    renderWithProviders(
-      <Actions
-        data={createPlanScreening()}
-        planScreenId={33}
-        selectedSeats={[createSeat()]}
-        setSelectedSeats={vi.fn()}
-        cancelMode={false}
-        setCancelMode={vi.fn()}
-      />
-    );
+    it("sells with the ordinary walk-in invoice when the form is cancelled", () => {
+      renderSale();
 
-    fireEvent.click(screen.getByLabelText("Xuất hóa đơn"));
-    fireEvent.click(screen.getByLabelText("Quét VietQR"));
-    fireEvent.click(screen.getByRole("button", { name: /in vé/i }));
+      fireEvent.click(invoiceCheckbox());
+      fireEvent.click(screen.getByText("Không lấy hóa đơn"));
+      fireEvent.click(screen.getByRole("button", { name: /in vé/i }));
 
-    await waitFor(() => {
-      expect(screen.getByTestId("qr-dialog")).toBeInTheDocument();
+      expect(invoiceCheckbox()).not.toBeChecked();
+      expect(submitted()[0].hasManualInvoice).toBe(false);
+      expect(submitted()[0].invoiceRequest).toBeUndefined();
     });
 
-    await act(async () => {
-      paymentUpdatedHandler?.({ paymentStatus: 30, orderId: "102" });
+    it("keeps what was typed when unticked and ticked again in the same sale", () => {
+      renderSale();
+
+      fireEvent.click(invoiceCheckbox());
+      fireEvent.click(screen.getByText("Lưu thông tin hóa đơn"));
+      fireEvent.click(invoiceCheckbox());
+      expect(invoiceCheckbox()).not.toBeChecked();
+      fireEvent.click(invoiceCheckbox());
+
+      expect(screen.getByTestId("invoice-draft")).toHaveTextContent("Nguyễn Văn A");
     });
 
-    await waitFor(() => {
-      expect(screen.queryByTestId("qr-dialog")).not.toBeInTheDocument();
-      expect(screen.getByTestId("invoice-dialog")).toHaveTextContent("Invoice order 102");
+    it("never carries one customer's details over to the next sale", () => {
+      const { selectSeats } = renderSale();
+
+      fireEvent.click(invoiceCheckbox());
+      fireEvent.click(screen.getByText("Lưu thông tin hóa đơn"));
+      selectSeats([]);
+      selectSeats([createSeat({ seat: "2", code: "A2" })]);
+
+      expect(invoiceCheckbox()).not.toBeChecked();
+      fireEvent.click(invoiceCheckbox());
+      expect(screen.getByTestId("invoice-draft")).toHaveTextContent("trống");
     });
   });
 
@@ -3518,38 +3577,4 @@ describe("Actions festival screening (không ưu đãi)", () => {
 
     await waitFor(() => expect(mocks.messageError).toHaveBeenCalledWith(expectedMessage));
   });
-});
-
-describe("Actions SmartPOS (chưa hỗ trợ ở bản này)", () => {
-  beforeEach(() => {
-    useSettingPosStore.setState({ posName: "POS Machine 1", posShortName: "M11" });
-  });
-
-  it.each([
-    ["phim thường", "SHOWING"],
-    ["phim Liên hoan phim", "FESTIVAL"]
-  ])(
-    "hiển thị ô SmartPOS nhưng không chọn được (%s)",
-    async (_label, statusCode) => {
-      const screening = createPlanScreening();
-      renderWithProviders(
-        <Actions
-          data={{ ...screening, filmInfo: { ...screening.filmInfo, statusCode } }}
-          planScreenId={1}
-          selectedSeats={[createSeat()]}
-          setSelectedSeats={vi.fn()}
-          cancelMode={false}
-          setCancelMode={vi.fn()}
-        />
-      );
-
-      const actualSmartPos = screen.getByRole("radio", { name: /SmartPOS/ });
-      expect(actualSmartPos).toBeDisabled();
-      expect(actualSmartPos).not.toBeChecked();
-
-      fireEvent.mouseEnter(actualSmartPos.closest("label")!);
-      expect(await screen.findByText("SmartPOS chưa được hỗ trợ")).toBeInTheDocument();
-    },
-    15000
-  );
 });

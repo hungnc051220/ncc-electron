@@ -14,6 +14,8 @@ const PermissionBootstrap = ({ children }: PermissionBootstrapProps) => {
   const setAssignments = usePermissionStore((state) => state.setAssignments);
 
   const { data: staffPermissions } = useStaffPermissions(userId ? { userId } : undefined);
+  // Backend cũ không trả `isFullAdmin`: chỉ `true` mới là Admin toàn quyền.
+  const isFullAdmin = staffPermissions?.isFullAdmin === true;
 
   useEffect(() => {
     if (!userId) {
@@ -22,9 +24,9 @@ const PermissionBootstrap = ({ children }: PermissionBootstrapProps) => {
     }
 
     if (staffPermissions?.permissions) {
-      setAssignments(staffPermissions.permissions);
+      setAssignments(staffPermissions.permissions, isFullAdmin);
     }
-  }, [clearAssignments, setAssignments, staffPermissions?.permissions, userId]);
+  }, [clearAssignments, setAssignments, staffPermissions?.permissions, isFullAdmin, userId]);
 
   return <>{children}</>;
 };

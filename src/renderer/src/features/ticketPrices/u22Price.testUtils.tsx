@@ -5,8 +5,9 @@ import type { U22PriceConfig, UpdateU22PriceConfigDto } from "@shared/types";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { App, ConfigProvider } from "antd";
 import { http, HttpResponse } from "msw";
-import type { ReactNode } from "react";
-import { MemoryRouter } from "react-router";
+import { vi } from "vitest";
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { createMemoryRouter, RouterProvider } from "react-router";
 
 export const U22_TEST_API = "http://u22-price.test";
 export const U22_CONFIG_URL = `${U22_TEST_API}/api/pos/u22-price-config`;
@@ -73,18 +74,60 @@ export const setupU22Server = async ({
   return state;
 };
 
+export type TicketPricesTestRouter = ReturnType<typeof createMemoryRouter>;
+
+const TestChildrenContext = createContext<ReactNode>(null);
+const TestChildren = () => <>{useContext(TestChildrenContext)}</>;
+
+/**
+ * Data router (createMemoryRouter), không phải MemoryRouter: tab Cấu hình phụ thu vé dùng `useBlocker` để chặn rời
+ * màn hình khi còn thay đổi chưa lưu. `otherRoutes` + `onRouterReady` cho test điều hướng sang màn hình khác.
+ */
 export const U22TestProviders = ({
   children,
-  route = "/ticket-prices"
+  route = "/ticket-prices",
+  otherRoutes = [],
+  onRouterReady
 }: {
   children: ReactNode;
   route?: string;
-}) => (
-  <QueryClientProvider client={queryClient}>
-    <ConfigProvider theme={{ token: { motion: false } }}>
-      <App>
-        <MemoryRouter initialEntries={[route]}>{children}</MemoryRouter>
-      </App>
-    </ConfigProvider>
-  </QueryClientProvider>
-);
+  otherRoutes?: { path: string; element: ReactNode }[];
+  onRouterReady?: (router: TicketPricesTestRouter) => void;
+}) => {
+  const [router] = useState(() => {
+    const created = createMemoryRouter([...otherRoutes, { path: "*", element: <TestChildren /> }], {
+      initialEntries: [route]
+    });
+    onRouterReady?.(created);
+    return created;
+  });
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <App>
+          <TestChildrenContext.Provider value={children}>
+            <RouterProvider router={router} />
+          </TestChildrenContext.Provider>
+        </App>
+      </ConfigProvider>
+    </QueryClientProvider>
+  );
+};
+
+/**
+ * Điều hướng của data router tạo `Request` với AbortSignal của jsdom mà Request của Node từ chối: bỏ signal trong
+ * test (không có loader nào chạy). Gọi trong `beforeAll` của test có điều hướng.
+ */
+export const allowDataRouterNavigationInJsdom = () => {
+  const NodeRequest = globalThis.Request;
+  vi.stubGlobal(
+    "Request",
+    class extends NodeRequest {
+      constructor(input: RequestInfo | URL, init?: RequestInit) {
+        const rest = { ...init };
+        delete rest.signal;
+        super(input, rest);
+      }
+    }
+  );
+};

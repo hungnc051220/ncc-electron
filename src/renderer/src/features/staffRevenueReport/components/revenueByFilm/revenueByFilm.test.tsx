@@ -217,9 +217,11 @@ describe("RevenueByFilm", () => {
 
     const filmRow = cellTexts(screen.getByText("Phim A").closest("tr") as HTMLElement);
     // Tổng doanh thu giữ 300.000đ; Thực nộp = 300.000 − 50.000 QR − 160.000 voucher = 90.000đ.
+    // "Phụ thu" trước nhóm thanh toán; backend cũ không trả phụ thu: "—" (chưa xác định), không phải 0.
     expect(filmRow).toContain(money(300000));
-    expect(filmRow.slice(-6)).toEqual([
+    expect(filmRow.slice(-7)).toEqual([
       money(0),
+      "—",
       money(0),
       money(50000),
       "2",
@@ -249,9 +251,10 @@ describe("RevenueByFilm", () => {
     const headers = cellTexts(
       screen.getAllByText("Tổng doanh thu sau KM")[0].closest("tr") as HTMLElement
     );
-    expect(headers.slice(-5)).toEqual([
+    expect(headers.slice(-6)).toEqual([
       "Khuyếnmại",
       "Giảmgiá",
+      "Phụthu",
       "TổngdoanhthusauKM",
       "SốlượngVoucher",
       "TiềnthừaVoucher"
@@ -277,6 +280,7 @@ describe("TabSummary without the voucher columns (regression)", () => {
 
     const headers = cellTexts(screen.getAllByText("Thực nộp")[0].closest("tr") as HTMLElement);
     expect(headers.filter((header) => /voucher/i.test(header))).toEqual([]);
+    expect(headers).not.toContain("Phụthu");
     expect(headers.slice(-3)).toEqual(["VNPayQR", "VietQR", "Thựcnộp"]);
     const totalRow = cellTexts(screen.getByText("Tổng cộng").closest("tr") as HTMLElement);
     expect(totalRow.slice(-3)).toEqual([money(0), money(50000), money(90000)]);
@@ -306,6 +310,10 @@ const detailRow = (overrides: Partial<Row> = {}): Row => ({
   paperVoucherQuantity: 0,
   paperVoucherExcess: 0,
   paperVoucherApplied: 0,
+  allocatedSurcharge: 0,
+  surchargeLegacyQuantity: 0,
+  surchargeUnknownQuantity: 0,
+  surchargePendingDiscountQuantity: 0,
   ...overrides
 });
 
@@ -374,6 +382,7 @@ describe("ExportRevenueExcelButton", () => {
     const paymentHeaders = [
       "KM",
       "Giảm giá",
+      "Phụ thu",
       "VNPayQR",
       "VietQR",
       "Số lượng Voucher",
@@ -381,13 +390,15 @@ describe("ExportRevenueExcelButton", () => {
       "Thực nộp"
     ];
     const detailHeaders = rowValues(detail, findHeaderRow(detail));
-    expect(detailHeaders.slice(-7)).toEqual(paymentHeaders);
+    expect(detailHeaders.slice(-8)).toEqual(paymentHeaders);
     expect(detailHeaders.filter((header) => /voucher/i.test(String(header)))).toHaveLength(2);
-    // Offline: doanh thu 200.000đ, QR 20.000đ, 2 voucher, dư 5.000đ, thực nộp 20.000đ.
-    expect(findRow(detail, "Offline").slice(-8)).toEqual([200000, 0, 0, 0, 20000, 2, 5000, 20000]);
+    // Offline: doanh thu 200.000đ, phụ thu 0, QR 20.000đ, 2 voucher, dư 5.000đ, thực nộp 20.000đ.
+    expect(findRow(detail, "Offline").slice(-9)).toEqual([
+      200000, 0, 0, 0, 0, 20000, 2, 5000, 20000
+    ]);
     expect(findRow(detail, "Phim A").slice(-3)).toEqual([2, 5000, 20000]);
 
-    expect(rowValues(summary, 1).slice(-7)).toEqual(paymentHeaders);
+    expect(rowValues(summary, 1).slice(-8)).toEqual(paymentHeaders);
     expect(findRow(summary, "Tổng cộng").slice(-4)).toEqual([20000, 2, 5000, 20000]);
   });
 
@@ -398,9 +409,10 @@ describe("ExportRevenueExcelButton", () => {
     });
     const detail = workbook.getWorksheet("Chi tiết")!;
 
-    expect(rowValues(detail, findHeaderRow(detail)).slice(-5)).toEqual([
+    expect(rowValues(detail, findHeaderRow(detail)).slice(-6)).toEqual([
       "KM",
       "Giảm giá",
+      "Phụ thu",
       "Tổng doanh thu sau KM",
       "Số lượng Voucher",
       "Tiền thừa Voucher"

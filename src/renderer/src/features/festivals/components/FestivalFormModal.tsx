@@ -445,7 +445,7 @@ const FestivalFormModal = ({ open, festivalId, permissions, onClose }: FestivalF
                     </Form.Item>
                     <Form.Item<FestivalFormValues>
                       label="Ngày hiển thị trên website"
-                      tooltip="Khi đã Công khai, website tự hiện từ 00:00 ngày bắt đầu đến hết 23:59:59 ngày kết thúc (giờ Việt Nam)."
+                      tooltip="Khi đã Công khai, website tự hiện từ 00:00 ngày bắt đầu đến hết 23:59:59 ngày kết thúc."
                       required
                       className="mb-2! min-w-0"
                     >

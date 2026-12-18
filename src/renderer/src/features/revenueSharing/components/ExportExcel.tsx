@@ -1,10 +1,10 @@
 import { reportsApi } from "@renderer/api/reportsApi";
 import {
   ReportRevenueSharingDetailResponse,
-  ReportRevenueSharingProps,
   RevenueSharingDetailPlanScreen,
   RevenueSharingDetailPriceItem,
   RevenueSharingDetailSummaryItem,
+  RevenueSharingFilmProps,
   RevenueSharingPeriodItem
 } from "@shared/types";
 import { saveExcelFile } from "@renderer/lib/saveFile";
@@ -167,11 +167,10 @@ const addPlanScreenRows = (
   });
 };
 
-const addPeriodRows = (ws: ExcelJS.Worksheet, periods: RevenueSharingPeriodItem[]) => {
-  periods.forEach((item) => {
-    const sharingRate = toNumber(item.sharingRate);
-
-    ws.addRow([
+/** Dòng giai đoạn và dòng thống kê vé hủy; trả về số thứ tự các dòng giai đoạn, là các dòng duy nhất được cộng. */
+const addPeriodRows = (ws: ExcelJS.Worksheet, periods: RevenueSharingPeriodItem[]) =>
+  periods.map((item) => {
+    const periodRow = ws.addRow([
       item.periodLabel ?? "",
       safeDate(item.startDate),
       safeDate(item.endDate),
@@ -179,28 +178,31 @@ const addPeriodRows = (ws: ExcelJS.Worksheet, periods: RevenueSharingPeriodItem[
       toNumber(item.contractQuantity),
       toNumber(item.totalSale),
       toNumber(item.contractSale),
-      sharingRate,
+      toNumber(item.sharingRate),
       toNumber(item.sharedRevenue)
     ]);
 
+    // Vé hủy đã ra khỏi số vé và doanh thu của giai đoạn: chỉ ghi số lượng để đối soát, không có số tiền.
     (item.cancellations ?? []).forEach((cancellation) => {
-      ws.addRow([
-        `Hủy vé ${safeDate(cancellation.date, "DD/MM")}`,
+      const cancellationRow = ws.addRow([
+        `Hủy vé ${safeDate(cancellation.date, "DD/MM")} (không tính vào tổng)`,
         "",
         "",
         toNumber(cancellation.quantity),
         "",
-        toNumber(cancellation.totalValue),
         "",
-        sharingRate,
-        toNumber(cancellation.totalValue) * sharingRate
+        "",
+        "",
+        ""
       ]);
+      cancellationRow.font = { italic: true };
     });
+
+    return periodRow.number;
   });
-};
 
 export const exportRevenueSharingExcel = async (
-  record: Pick<ReportRevenueSharingProps, "filmId" | "manufacturerId"> & {
+  record: Pick<RevenueSharingFilmProps, "filmId" | "manufacturerId"> & {
     fromDate?: string;
     toDate?: string;
   }
@@ -331,23 +333,33 @@ export const exportRevenueSharingExcel = async (
   const weekHeaderRow = ws.lastRow!.number;
   const weekDataStartRow = weekHeaderRow + 1;
 
-  addPeriodRows(ws, revenueSharingPeriods);
+  const periodRows = addPeriodRows(ws, revenueSharingPeriods);
 
   if (!revenueSharingPeriods.length) {
     ws.addRow(["Chưa có dữ liệu", "", "", "", "", "", "", "", ""]);
   }
 
   const weekDataEndRow = ws.lastRow!.number;
+  const hasCancellationRows = weekDataEndRow - weekDataStartRow + 1 > periodRows.length;
+  const totals = data.revenueSharingTotals;
+  // Chỉ cộng các dòng giai đoạn. Không có dòng vé hủy thì công thức giữ nguyên như mẫu cũ.
+  const totalCell = (column: string, result?: number): ExcelJS.CellValue => ({
+    formula:
+      hasCancellationRows && periodRows.length > 0
+        ? `SUM(${periodRows.map((row) => `${column}${row}`).join(",")})`
+        : `SUM(${column}${weekDataStartRow}:${column}${weekDataEndRow})`,
+    ...(totals && { result: toNumber(result) })
+  });
   ws.addRow([
     "Cộng",
     "",
     "",
-    { formula: `SUM(D${weekDataStartRow}:D${weekDataEndRow})` },
-    { formula: `SUM(E${weekDataStartRow}:E${weekDataEndRow})` },
-    { formula: `SUM(F${weekDataStartRow}:F${weekDataEndRow})` },
-    { formula: `SUM(G${weekDataStartRow}:G${weekDataEndRow})` },
+    totalCell("D", totals?.totalQuantity),
+    totalCell("E", totals?.contractQuantity),
+    totalCell("F", totals?.totalSale),
+    totalCell("G", totals?.contractSale),
     "",
-    { formula: `SUM(I${weekDataStartRow}:I${weekDataEndRow})` }
+    totalCell("I", totals?.sharedRevenue)
   ]);
 
   const weekTableEndRow = ws.lastRow!.number;
@@ -356,7 +368,7 @@ export const exportRevenueSharingExcel = async (
     col.width = 12;
   });
 
-  ws.getColumn(1).width = 28;
+  ws.getColumn(1).width = 34;
   ws.getColumn(2).width = 10;
   ws.getColumn(3).width = 10;
   ws.getColumn(4).width = 10;

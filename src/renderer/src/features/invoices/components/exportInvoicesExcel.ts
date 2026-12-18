@@ -10,7 +10,8 @@ const EXPORT_PAGE_SIZE = 100;
 const invoiceStatusLabels: Record<InvoiceStatus, string> = {
   [InvoiceStatus.NEW]: "Mới",
   [InvoiceStatus.PROCESSING]: "Đang xử lý",
-  [InvoiceStatus.COMPLETED]: "Hoàn thành"
+  [InvoiceStatus.COMPLETED]: "Hoàn thành",
+  [InvoiceStatus.FAILED]: "Lỗi"
 };
 
 const headers = [

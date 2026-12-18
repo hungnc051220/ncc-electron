@@ -1,4 +1,5 @@
 import { api } from "@renderer/api/client";
+import type { InvoiceRequestDto } from "@renderer/api/invoice.api";
 import {
   ApiResponse,
   OrderDetailProps,
@@ -121,6 +122,8 @@ export interface OrderDto {
   note?: string;
   customerId?: number;
   hasManualInvoice?: boolean;
+  /** Thông tin người mua khi khách lấy hóa đơn; backend từ chối (400, chưa tạo đơn) nếu chưa hợp lệ. */
+  invoiceRequest?: InvoiceRequestDto;
   /**
    * Giá U22 (đ) thu ngân đã thấy trong `VipCardDialog` (`validateVoucher` → `u22Price`). Bắt buộc khi
    * `voucherCode = "U22Ticket"`: backend trả 400 `U22_PRICE_CONFIRMATION_REQUIRED` nếu thiếu, 409
@@ -216,7 +219,7 @@ export interface ValidateVoucherResponse {
   isValid: boolean;
   discountAmount: number;
   reason?: string;
-  /** U22Ticket: giá U22 của ngày suất chiếu (cấu hình `U22PriceConfig`). Backend cũ không trả. */
+  /** U22Ticket: giá U22 cuối cùng của vé (giá U22 theo ngày + phụ thu 3D, phim dài của suất). Backend cũ không trả. */
   u22Price?: number;
   /** U22Ticket, `reason = "holiday"`: tên ngày lễ. */
   holidayName?: string | null;

@@ -8,17 +8,20 @@ interface DeleteTicketPriceDialogProps {
   onOpenChange: (open: boolean) => void;
   id: number;
   name: string;
+  /** Bảng giá phiên bản chứa giá này; rỗng = Bảng giá hiện hành (bảng gốc). */
+  versionId?: number | null;
 }
 
 const DeleteTicketPriceDialog = ({
   open,
   onOpenChange,
   id,
-  name
+  name,
+  versionId
 }: DeleteTicketPriceDialogProps) => {
   const { message } = useAntdApp();
 
-  const deleteTicketPrice = useDeleteTicketPrice();
+  const deleteTicketPrice = useDeleteTicketPrice(versionId);
 
   const onOk = () => {
     deleteTicketPrice.mutate(id, {

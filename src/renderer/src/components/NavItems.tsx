@@ -71,6 +71,8 @@ const NavItems = () => {
       mode="horizontal"
       items={items}
       triggerSubMenuAction="click"
+      // Cửa sổ hẹp (máy quầy 1024 px): bớt khoảng cách để Bán vé, Tra cứu không bị đẩy vào nút "…"
+      className="max-[1360px]:[&>li]:px-2! max-[1360px]:[&>li]:after:inset-x-2!"
       style={{
         background: "transparent",
         minWidth: 0,

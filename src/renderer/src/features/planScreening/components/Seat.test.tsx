@@ -117,14 +117,27 @@ describe("Seat", () => {
     expect(seatElement).toHaveClass("bg-roshi", "text-white");
   });
 
-  it("renders pending payment seats as hold seats", () => {
+  it("renders pending payment seats in their own blinking orange, not as sold or hold seats", () => {
     const { seatElement } = renderSeat({
-      seat: createSeat({ status: 1 }),
+      seat: createSeat({ status: 1, isHold: 1 }),
       isPendingPayment: true
     });
 
-    expect(seatElement).toHaveClass("bg-roshi", "text-white");
+    expect(seatElement).toHaveClass("bg-orange-500", "text-white", "seat-pending-payment");
     expect(seatElement).not.toHaveClass("bg-trunks");
+    expect(seatElement).not.toHaveClass("bg-roshi");
+  });
+
+  it("stops blinking a pending payment seat while it is selected, dimmed or marked for cancel", () => {
+    for (const state of [{ isSelected: true }, { isDimmed: true }, { isCancelRelated: true }]) {
+      const { seatElement, unmount } = renderSeat({
+        seat: createSeat({ status: 1 }),
+        isPendingPayment: true,
+        ...state
+      });
+      expect(seatElement).not.toHaveClass("seat-pending-payment");
+      unmount();
+    }
   });
 
   it("renders the sold color whenever the seat status is sold", () => {

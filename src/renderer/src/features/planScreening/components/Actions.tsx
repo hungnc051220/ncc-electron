@@ -5,7 +5,13 @@ import {
   OrderQuoteDto,
   ordersApi
 } from "@renderer/api/orders.api";
-import { getApiErrorCode, getApiErrorMessage, isRetryableApiError } from "@renderer/lib/apiError";
+import type { InvoiceRequestDto } from "@renderer/api/invoice.api";
+import {
+  getApiErrorCode,
+  getApiErrorDetails,
+  getApiErrorMessage,
+  isRetryableApiError
+} from "@renderer/lib/apiError";
 import {
   U22_PRICE_CHANGED,
   U22_PRICE_CONFIRMATION_REQUIRED
@@ -23,7 +29,8 @@ import {
   formatMoney,
   formatPaymentMethod,
   isPlanScreeningLocked,
-  resolveOrderPaymentStatus
+  resolveOrderPaymentStatus,
+  resolvePaymentType
 } from "@renderer/lib/utils";
 import { usePermission } from "@renderer/permissions/usePermission";
 import { usePrinterStore } from "@renderer/store/printer.store";
@@ -72,7 +79,7 @@ import {
 } from "react";
 import { useSearchParams } from "react-router";
 import DiscountPopup from "./DiscountPopup";
-import InvoiceDialog from "../../invoices/components/InvoiceDialog";
+import InvoiceRequestDialog from "../../invoices/components/InvoiceRequestDialog";
 import QrCodeDialog from "./QrCodeDialog";
 import VipCardDialog from "./VipCardDialog";
 import { useUpdateOrder } from "@renderer/hooks/orders/useUpdateOrder";
@@ -144,6 +151,16 @@ import {
   isFestivalPromotionError,
   stripFestivalPromotions
 } from "../festivalPolicy";
+import {
+  useSmartPosCheckout,
+  type SmartPosCreatedOrder
+} from "@renderer/features/vnpaySpos/useSmartPosCheckout";
+import {
+  getSmartPosBusyMessage,
+  getSmartPosUnavailableMessage,
+  SMART_POS_PAPER_VOUCHER_MESSAGE,
+  SMART_POS_ZERO_AMOUNT_MESSAGE
+} from "@renderer/features/vnpaySpos/smartPosUi";
 
 const LAST_SALE_TOTAL_KEY = "lastTotal";
 /** Phần voucher giấy của lần bán gần nhất; không có khi đơn không dùng voucher giấy. */
@@ -419,9 +436,12 @@ const Actions = ({
   const [paymentMethod, setPaymentMethod] = useState<string[]>([]);
   const [openQrDialog, setOpenQrDialog] = useState(false);
   const [openVipCardDialog, setOpenVipCardDialog] = useState(false);
-  const [exportInvoice, setExportInvoice] = useState(false);
+  // "Lấy hóa đơn" của lần bán này: nhập trước khi thu tiền, gửi kèm lúc tạo đơn.
+  const [invoiceRequest, setInvoiceRequest] = useState<InvoiceRequestDto | null>(null);
+  /** Giữ lại khi bỏ tick, để tick lại sửa được mà không phải nhập từ đầu. */
+  const [invoiceDraft, setInvoiceDraft] = useState<InvoiceRequestDto | null>(null);
   const [openInvoiceDialog, setOpenInvoiceDialog] = useState(false);
-  const [invoiceOrderId, setInvoiceOrderId] = useState<number | undefined>(undefined);
+  const exportInvoice = invoiceRequest !== null;
   const [qrData, setQrData] = useState<QrDialogData | undefined>(undefined);
   const qrDataRef = useRef<QrDialogData | undefined>(undefined);
   const [openCancelSeats, setOpenCancelSeats] = useState(false);
@@ -571,8 +591,9 @@ const Actions = ({
     setVipSelection(null);
   }, []);
 
+  /** Luồng in vé hiện có; `true` khi đã in và backend ghi nhận đã in. */
   const handlePrint = useCallback(
-    async (orderId: number) => {
+    async (orderId: number): Promise<boolean> => {
       const printMessageKey = `plan-screening-print-${orderId}`;
 
       try {
@@ -599,7 +620,7 @@ const Actions = ({
           duration: 4,
           pauseOnHover: false
         });
-        return;
+        return false;
       }
 
       try {
@@ -627,6 +648,7 @@ const Actions = ({
             queryKey: ordersKeys.getDetail(orderId)
           })
         ]);
+        return true;
       } catch (error) {
         console.error(error);
         message.error({
@@ -635,6 +657,7 @@ const Actions = ({
           duration: 4,
           pauseOnHover: false
         });
+        return false;
       }
     },
     [message, planScreenId, queryClient, selectedPrinter, user, posName, posShortName]
@@ -682,17 +705,10 @@ const Actions = ({
       setQrUnavailableMessage(undefined);
       qrDataRef.current = undefined;
       window.api?.sendQrClose();
-
-      if (exportInvoice && canUpdate) {
-        setInvoiceOrderId(orderId);
-        setOpenInvoiceDialog(true);
-      }
     },
     [
       canPrint,
-      canUpdate,
       clearPaperVoucherSale,
-      exportInvoice,
       handlePrint,
       message,
       planScreenId,
@@ -701,6 +717,14 @@ const Actions = ({
       syncLastSaleTotal
     ]
   );
+
+  // Ghế được bỏ chọn hết (bán xong, kết thúc đơn, đổi khách): không để thông tin hóa đơn sang khách sau.
+  const hasSelectedSeats = selectedSeats.length > 0;
+  useEffect(() => {
+    if (hasSelectedSeats) return;
+    setInvoiceRequest(null);
+    setInvoiceDraft(null);
+  }, [hasSelectedSeats]);
 
   useEffect(() => {
     const cleanup = onOrderPaymentUpdated((data) => {
@@ -898,6 +922,7 @@ const Actions = ({
 
     const body: OrderDto = {
       ...paperVoucherQuoteDto,
+      invoiceRequest: invoiceRequest ?? undefined,
       paymentMethodSystemName: selectedPaymentMethod,
       paperVoucherQuoteHash: quote.quoteHash,
       expectedRemainingPayable: quote.remainingPayable
@@ -1018,6 +1043,199 @@ const Actions = ({
     message.error(failure.message);
   };
 
+  const refreshScreening = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: planScreeningsKeys.getDetail(planScreenId) }),
+      queryClient.invalidateQueries({ queryKey: ordersKeys.getOrdersByScreening(planScreenId) })
+    ]);
+
+  /**
+   * Tạo đơn SmartPOS lỗi mạng/timeout: đơn có thể đã được tạo. Tìm đơn SmartPOS đang chờ của quầy có đúng
+   * các ghế đang chọn để gửi tiếp, không tạo đơn thứ hai.
+   */
+  const findRecentSmartPosOrder = async () => {
+    try {
+      const orders = await queryClient.fetchQuery({
+        queryKey: ordersKeys.getOrdersByScreening(planScreenId),
+        queryFn: () => ordersApi.getByScreens(planScreenId),
+        staleTime: 0
+      });
+      const wanted = new Set(
+        selectedSeats.map((seat) => `${seat.floor}-${seat.code.trim().toUpperCase()}`)
+      );
+      return (
+        (orders || []).find((order) => {
+          if (resolvePaymentType(order.paymentMethodSystemName) !== PaymentType.VNPAY_SPOS) {
+            return false;
+          }
+          if (order.orderStatusId !== OrderStatus.PENDING || order.posShortName !== posShortName) {
+            return false;
+          }
+          const seats = (order.items || []).flatMap((item) =>
+            [item.listChairValueF1, item.listChairValueF2, item.listChairValueF3].flatMap(
+              (values, floorIndex) =>
+                (values || "")
+                  .split(",")
+                  .map((code) => code.trim().toUpperCase())
+                  .filter(Boolean)
+                  .map((code) => `${floorIndex + 1}-${code}`)
+            )
+          );
+          return seats.length === wanted.size && seats.every((seat) => wanted.has(seat));
+        }) ?? null
+      );
+    } catch {
+      return null;
+    }
+  };
+
+  /**
+   * Tạo đơn SmartPOS theo nghiệp vụ bán vé hiện có (giá, VIP, mã voucher, U22, điểm do server tính). Chỉ
+   * tạo đơn: không gọi `create-qr` của VietQR/VNPayQR. Yêu cầu thanh toán gửi sang máy ở bước sau.
+   */
+  const createSmartPosOrder = async (
+    params: BookingParams | undefined
+  ): Promise<SmartPosCreatedOrder | null> => {
+    if (!posName || !posShortName) {
+      message.error("Chưa cấu hình máy POS, không thể thao tác");
+      return null;
+    }
+    if (verifySelectedSeats && !(await verifySelectedSeats())) return null;
+
+    const orderBody: OrderDto = {
+      planScreenId,
+      floorNo: selectedSeats[0]?.floor || 1,
+      paymentMethodSystemName: PaymentType.VNPAY_SPOS,
+      posName,
+      posShortName,
+      isInvitation: false,
+      customerId: params?.customerId,
+      memberCardCode: params?.memberCardCode,
+      voucherCode: params?.voucherCode,
+      expectedU22Price: params?.expectedU22Price,
+      pointCard: params?.pointCard,
+      pointReward: params?.pointReward,
+      discountGroups: discountGroupsPayload,
+      hasManualInvoice: exportInvoice,
+      invoiceRequest: invoiceRequest ?? undefined,
+      ...buildSeatFieldsByFloor(selectedSeats)
+    };
+    // Suất Liên hoan phim: thẻ thành viên chỉ để nhận diện khách, không gửi bất kỳ ưu đãi nào.
+    const body = isFestival ? stripFestivalPromotions(orderBody) : orderBody;
+    const seatCodes = selectedSeats.map((seat) => seat.code).join(", ");
+    const toCreated = (order: OrderResponseProps): SmartPosCreatedOrder => ({
+      order,
+      summary: {
+        orderId: order.id,
+        orderTotal: order.orderTotal,
+        orderDiscount: order.orderDiscount,
+        voucherCode: order.voucherCode,
+        seats: seatCodes,
+        filmName: data.filmInfo.filmName,
+        roomName: data.roomInfo.name,
+        projectDate: data.projectDate,
+        projectTime: data.projectTime
+      }
+    });
+
+    try {
+      const order = await new Promise<OrderResponseProps>((resolve, reject) =>
+        createOrder.mutate(body, { onSuccess: resolve, onError: reject })
+      );
+      return toCreated(order);
+    } catch (error) {
+      if (isFestivalPromotionError(error)) {
+        clearPromotionSelections();
+        message.error(getFestivalPromotionErrorMessage(error));
+        return null;
+      }
+      if (isU22PriceError(error)) {
+        message.error(getU22PriceErrorMessage(error));
+        return null;
+      }
+      // Backend từ chối trước khi tạo đơn (không đơn, không ghế nào bị giữ): không phải mất kết nối.
+      const refusedCode = getApiErrorCode(error);
+      if (refusedCode === "SPOS_PROVIDER_NOT_CONFIGURED") {
+        message.error(getSmartPosUnavailableMessage("PROVIDER_NOT_CONFIGURED"));
+        return null;
+      }
+      // Máy SmartPOS dùng chung đang thanh toán cho quầy khác: thử lại sau hoặc chọn phương thức khác.
+      if (refusedCode === "TERMINAL_BUSY") {
+        message.warning(getSmartPosBusyMessage(getApiErrorDetails(error), posShortName), 6);
+        return null;
+      }
+      if (refusedCode === "TERMINAL_DISABLED" || refusedCode === "POS_NOT_MAPPED") {
+        message.error(getSmartPosUnavailableMessage(refusedCode, null, posShortName));
+        return null;
+      }
+      if (isRetryableApiError(error)) {
+        const existing = await findRecentSmartPosOrder();
+        if (existing) {
+          message.warning(`Đã tìm thấy đơn #${existing.id} vừa tạo, tiếp tục gửi sang SmartPOS.`);
+          return toCreated(existing);
+        }
+        void refreshScreening();
+        message.error(
+          "Mất kết nối khi tạo đơn. Kiểm tra lại sơ đồ ghế trước khi bán tiếp: đơn có thể đã được tạo."
+        );
+        return null;
+      }
+      message.error(getApiErrorMessage(error, "Tạo đơn thất bại"));
+      return null;
+    }
+  };
+
+  /** Kết thúc đơn SmartPOS không thu được tiền (trả ghế). Backend chặn khi bill còn có thể thu tiền. */
+  const endSmartPosOrder = async (orderId: number) => {
+    try {
+      const detail = await queryClient.fetchQuery<OrderDetailProps>({
+        queryKey: ordersKeys.getDetail(orderId),
+        queryFn: () => ordersApi.getDetail(orderId),
+        staleTime: 0
+      });
+      const orderStatusId = detail.order.orderStatusId;
+      if (orderStatusId !== OrderStatus.FAIL && orderStatusId !== OrderStatus.CANCELLED) {
+        await updateOrder.mutateAsync({
+          id: orderId,
+          dto: {
+            orderStatusId: OrderStatus.FAIL,
+            shippingStatusId: detail.order.shippingStatusId,
+            paymentStatusId: detail.order.paymentStatusId,
+            planScreenId
+          }
+        });
+      }
+      void refreshScreening();
+      message.warning(`Đơn #${orderId} đã được kết thúc, ghế đã được trả.`);
+      return true;
+    } catch (error) {
+      message.error(
+        getApiErrorCode(error) === "SPOS_BILL_IN_PROGRESS"
+          ? "Giao dịch SmartPOS vẫn có thể thu tiền, chưa thể kết thúc đơn. Bấm Kiểm tra lại."
+          : getApiErrorMessage(error, "Kết thúc đơn thất bại")
+      );
+      return false;
+    }
+  };
+
+  const smartPos = useSmartPosCheckout<BookingParams>({
+    planScreenId,
+    canPrint,
+    createOrder: createSmartPosOrder,
+    printOrder: handlePrint,
+    endOrder: endSmartPosOrder,
+    onPaid: (status, summary) => {
+      syncLastSaleTotal(status.bill?.amount ?? summary?.orderTotal ?? 0);
+      setSelectedSeats([]);
+      setSelectedDiscountGroups({});
+    },
+    onReleased: () => {
+      setSelectedSeats([]);
+      setSelectedDiscountGroups({});
+      void refreshScreening();
+    }
+  });
+
   const onBooking = async (params?: BookingParams) => {
     if (isPlanScreeningPast) {
       message.error("Ca chiếu đã qua, không thể thao tác");
@@ -1045,6 +1263,25 @@ const Actions = ({
       return;
     }
 
+    // SmartPOS: chọn QR/thẻ trong hộp thoại rồi mới tạo đơn; không đi luồng QR (create-qr).
+    if (paymentMethod[0] === PaymentType.VNPAY_SPOS) {
+      if (hasPaperVoucher) {
+        message.error(SMART_POS_PAPER_VOUCHER_MESSAGE);
+        return;
+      }
+      if (!params && (finalAmount ?? 0) <= 0) {
+        message.error(SMART_POS_ZERO_AMOUNT_MESSAGE);
+        return;
+      }
+      smartPos.requestCheckout(params, {
+        amount: params ? null : (finalAmount ?? null),
+        seatCount: selectedSeats.length,
+        seats: selectedSeats.map((seat) => seat.code).join(", "),
+        roomName: data.roomInfo.name
+      });
+      return;
+    }
+
     if (verifySelectedSeats && !(await verifySelectedSeats())) {
       return;
     }
@@ -1066,7 +1303,8 @@ const Actions = ({
       pointCard: params?.pointCard,
       pointReward: params?.pointReward,
       discountGroups: discountGroupsPayload,
-      hasManualInvoice: exportInvoice ? true : false,
+      hasManualInvoice: exportInvoice,
+      invoiceRequest: invoiceRequest ?? undefined,
       ...buildSeatFieldsByFloor(selectedSeats)
     };
     // Suất Liên hoan phim: thẻ thành viên chỉ để nhận diện khách, không gửi bất kỳ ưu đãi nào.
@@ -1178,11 +1416,6 @@ const Actions = ({
         }
         if (canPrint) {
           handlePrint(order.id);
-        }
-
-        if (exportInvoice && canUpdate) {
-          setInvoiceOrderId(order.id);
-          setOpenInvoiceDialog(true);
         }
       },
       onError: (error: unknown) => {
@@ -1888,6 +2121,7 @@ const Actions = ({
     isSeatSelectionPending ||
     selectedSeats.length === 0 ||
     createQr.isPending ||
+    smartPos.isSending ||
     // Mọi thao tác QR (tạo / kiểm tra lại / kết thúc) giữ khóa tới khi xong: socket có thể đã đóng
     // màn QR trong lúc "Kiểm tra lại" còn chạy; bán tiếp lúc đó thì QR của đơn mới bị bỏ qua.
     qrAction !== null ||
@@ -1904,6 +2138,35 @@ const Actions = ({
     if (isPaymentMethodDisabled || option.disabled) return;
     if (paymentMethod[0] === option.value) setPaymentMethod([]);
   };
+
+  // SmartPOS: radio thứ ba cùng kiểu "Quét VNPayQR". Khóa khi quầy chưa có SmartPOS khả dụng (feature
+  // flag tắt, backend cũ, chưa gán máy…), đơn có voucher giấy hoặc tổng 0đ. Đơn đang chạy nền: bấm để mở lại.
+  const smartPosDisabledReason = smartPos.backgroundOrderId
+    ? null
+    : !smartPos.isAvailable
+      ? smartPos.unavailableMessage
+      : hasPaperVoucher
+        ? SMART_POS_PAPER_VOUCHER_MESSAGE
+        : selectedSeats.length > 0 && (finalAmount ?? 0) <= 0
+          ? SMART_POS_ZERO_AMOUNT_MESSAGE
+          : null;
+  const smartPosTooltip = smartPos.backgroundOrderId
+    ? `Đơn #${smartPos.backgroundOrderId} đang chờ SmartPOS. Bấm để mở lại.`
+    : (smartPosDisabledReason ?? undefined);
+  const onSmartPosRadioClick = () => {
+    if (smartPos.backgroundOrderId) {
+      smartPos.reopen();
+      return;
+    }
+    onPaymentMethodClick({ value: PaymentType.VNPAY_SPOS, disabled: !!smartPosDisabledReason });
+  };
+
+  // SmartPOS không còn khả dụng (flag tắt, máy bị gỡ…) khi đang chọn: về tiền mặt như các phương thức khác.
+  const isSmartPosSelectable = smartPos.isAvailable || smartPos.hasActiveOrder;
+  useEffect(() => {
+    if (paymentMethod[0] !== PaymentType.VNPAY_SPOS || isSmartPosSelectable) return;
+    setPaymentMethod([]);
+  }, [isSmartPosSelectable, paymentMethod]);
 
   return (
     <div
@@ -2061,7 +2324,9 @@ const Actions = ({
               className={COMPACT_CHECKBOX_CLASS}
               checked={exportInvoice}
               disabled={!canUpdate || isPlanScreeningPast || cancelMode}
-              onChange={(e) => setExportInvoice(e.target.checked)}
+              onChange={(e) =>
+                e.target.checked ? setOpenInvoiceDialog(true) : setInvoiceRequest(null)
+              }
               styles={COMPACT_CHECKBOX_STYLES}
             >
               <span className="text-[11.5px] leading-4.5 font-medium text-slate-800 xl:text-[13px] dark:text-stone-100 in-[.ant-checkbox-wrapper-disabled]:text-slate-500 dark:in-[.ant-checkbox-wrapper-disabled]:text-stone-400">
@@ -2216,21 +2481,28 @@ const Actions = ({
                     </span>
                   </Radio>
                 ))}
+                <Tooltip title={smartPosTooltip} placement="topRight">
+                  <Radio
+                    value={PaymentType.VNPAY_SPOS}
+                    className={COMPACT_CHECKBOX_CLASS}
+                    disabled={!!smartPosDisabledReason}
+                    styles={COMPACT_CHECKBOX_STYLES}
+                    onClick={onSmartPosRadioClick}
+                    data-testid="payment-method-smartpos"
+                  >
+                    <span className={PAYMENT_METHOD_LABEL_CLASS}>
+                      <Layers className={PAYMENT_METHOD_ICON_CLASS} />
+                      SmartPOS
+                      {smartPos.backgroundOrderId && (
+                        <span
+                          aria-label="Có giao dịch SmartPOS đang chờ"
+                          className="size-1.5 shrink-0 rounded-full bg-amber-500"
+                        />
+                      )}
+                    </span>
+                  </Radio>
+                </Tooltip>
               </Radio.Group>
-            </Tooltip>
-            {/* SmartPOS chưa có phương thức thanh toán ở hệ thống: hiển thị nhưng chưa cho chọn. */}
-            <Tooltip title="SmartPOS chưa được hỗ trợ">
-              <Radio
-                className={COMPACT_CHECKBOX_CLASS}
-                checked={false}
-                disabled
-                styles={COMPACT_CHECKBOX_STYLES}
-              >
-                <span className={PAYMENT_METHOD_LABEL_CLASS}>
-                  <Layers className={PAYMENT_METHOD_ICON_CLASS} />
-                  SmartPOS
-                </span>
-              </Radio>
             </Tooltip>
           </ConfigProvider>
         </div>
@@ -2293,6 +2565,8 @@ const Actions = ({
         />
       )}
 
+      {smartPos.dialogs}
+
       {openVipCardDialog && (
         <VipCardDialog
           open={openVipCardDialog}
@@ -2303,7 +2577,6 @@ const Actions = ({
           selectedSeats={selectedSeats}
           hasSeatTypeDiscount={!isFestival && Object.keys(selectedDiscountGroups).length > 0}
           isFestival={isFestival}
-          filmVersionCode={data.filmInfo.versionCode}
         />
       )}
 
@@ -2337,16 +2610,20 @@ const Actions = ({
         />
       )}
 
-      {openInvoiceDialog && invoiceOrderId && (
-        <InvoiceDialog
+      {openInvoiceDialog && (
+        <InvoiceRequestDialog
           open={openInvoiceDialog}
-          onOpenChange={(open) => {
-            setOpenInvoiceDialog(open);
-            if (!open) {
-              setInvoiceOrderId(undefined);
-            }
+          customerId={vipSelection?.customerId}
+          initialRequest={invoiceDraft}
+          onCancel={() => {
+            setInvoiceRequest(null);
+            setOpenInvoiceDialog(false);
           }}
-          orderId={invoiceOrderId}
+          onConfirm={(request) => {
+            setInvoiceRequest(request);
+            setInvoiceDraft(request);
+            setOpenInvoiceDialog(false);
+          }}
         />
       )}
     </div>
