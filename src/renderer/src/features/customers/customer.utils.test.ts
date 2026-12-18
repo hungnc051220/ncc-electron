@@ -1,12 +1,13 @@
 import { navConfig } from "@renderer/components/navConfig";
 import { PERMISSION_CATALOG } from "@renderer/permissions/definitions";
 import routerSource from "@renderer/router.tsx?raw";
-import type { CustomerSync, CustomerSyncLogItem } from "@shared/types";
+import type { CustomerResyncResult, CustomerSync, CustomerSyncLogItem } from "@shared/types";
 import { AxiosError, type AxiosResponse } from "axios";
 import dayjs from "dayjs";
 import { describe, expect, it } from "vitest";
 import {
   classifyCustomerError,
+  describeResync,
   describeSync,
   describeSyncLog,
   formatDateTime,
@@ -203,6 +204,140 @@ describe("CRM synchronisation texts", () => {
     ]);
     expect(rows[3].detail).toBe("NCC VIP, CRM MEMBER");
     expect(rows.map(({ detail }) => detail).join(" ")).not.toMatch(/[A-Z]+_[A-Z0-9_]+/);
+  });
+});
+
+describe("Đồng bộ lại", () => {
+  const result = (change: Partial<CustomerResyncResult> = {}): CustomerResyncResult => ({
+    profile: "SYNCED",
+    profileErrorCode: null,
+    loyalty: "UPDATED",
+    crmTierCode: "VVIP",
+    completed: true,
+    ...change
+  });
+
+  it.each([
+    [result(), "success", "Đã đồng bộ thông tin khách hàng. Đã đồng bộ hạng thành viên VVIP."],
+    [
+      result({ loyalty: "AGREED", crmTierCode: "VIP" }),
+      "success",
+      "Đã đồng bộ thông tin khách hàng. Hạng thành viên VIP đã khớp với CRM."
+    ],
+    [
+      result({ loyalty: "SHADOW" }),
+      "warning",
+      "Đã đồng bộ thông tin khách hàng. Hệ thống đang ở chế độ đối soát, chưa cập nhật hạng thành viên."
+    ],
+    [
+      result({ loyalty: "MISMATCH" }),
+      "warning",
+      "Đã đồng bộ thông tin khách hàng. Hạng thành viên chưa khớp, đang chờ đối soát."
+    ],
+    [
+      result({ loyalty: "NOT_READY", crmTierCode: null }),
+      "warning",
+      "Đã đồng bộ thông tin khách hàng. CRM chưa sẵn sàng đồng bộ hạng thành viên."
+    ],
+    [
+      result({ loyalty: "OFF", crmTierCode: null }),
+      "warning",
+      "Đã đồng bộ thông tin khách hàng. Hệ thống chưa bật đồng bộ hạng thành viên từ CRM."
+    ],
+    [
+      result({
+        profile: "FAILED",
+        profileErrorCode: "CRM_UNREACHABLE",
+        loyalty: "FAILED",
+        crmTierCode: null
+      }),
+      "error",
+      "Không thể kết nối CRM. Vui lòng thử lại."
+    ],
+    [
+      result({ profile: "FAILED", profileErrorCode: "CRM_UNREACHABLE" }),
+      "warning",
+      "Không thể kết nối CRM. Vui lòng thử lại. Đã đồng bộ hạng thành viên VVIP."
+    ],
+    [
+      result({ loyalty: "FAILED", crmTierCode: null }),
+      "warning",
+      "Đã đồng bộ thông tin khách hàng. Không thể kết nối CRM. Vui lòng thử lại."
+    ],
+    [
+      result({
+        profile: "REJECTED",
+        profileErrorCode: "PHONE_IN_USE",
+        loyalty: "NOT_IN_CRM",
+        crmTierCode: null
+      }),
+      "warning",
+      "Số điện thoại đang thuộc khách hàng khác trên CRM. CRM chưa có khách hàng này nên chưa đọc được hạng thành viên."
+    ],
+    [
+      result({ profile: "IN_PROGRESS", loyalty: "BUSY", crmTierCode: null, completed: false }),
+      "info",
+      "Đang đồng bộ dữ liệu khách hàng."
+    ],
+    [
+      result({ loyalty: "BUSY", crmTierCode: null, completed: false }),
+      "info",
+      "Đã đồng bộ thông tin khách hàng. Đang đồng bộ dữ liệu khách hàng."
+    ]
+  ])("%#: never says success before both ways are done", (input, type, content) => {
+    expect(describeResync(input)).toEqual({ type, content });
+  });
+
+  it("shows the tier both sides agreed on when the CRM created the customer", () => {
+    const log: CustomerSyncLogItem = {
+      id: 1,
+      direction: "FROM_CRM",
+      outcome: "TIER_BASELINE",
+      detail: "MEMBER",
+      attempt: null,
+      actorName: null,
+      createdAt: "2026-12-18T03:00:00.000Z"
+    };
+    expect(describeSyncLog(log)).toEqual({ label: "Ghi nhận hạng ban đầu", detail: "MEMBER" });
+  });
+
+  it("names the customer in the list, and works with a backend that only queues", () => {
+    expect(describeResync(result(), "Nguyễn Văn An").content).toMatch(/^Nguyễn Văn An: Đã đồng bộ/);
+    expect(describeResync(undefined)).toEqual({
+      type: "info",
+      content: "Đã gửi yêu cầu đồng bộ lại."
+    });
+  });
+
+  it("never shows a technical word to staff", () => {
+    const statuses = [
+      "UPDATED",
+      "AGREED",
+      "SHADOW",
+      "MISMATCH",
+      "RESENT",
+      "OFF",
+      "NOT_READY",
+      "NOT_IN_CRM",
+      "BUSY",
+      "FAILED"
+    ] as const;
+    const profiles = ["SYNCED", "IN_PROGRESS", "REJECTED", "INCOMPLETE", "FAILED"] as const;
+    for (const loyalty of statuses)
+      for (const profile of profiles)
+        for (const profileErrorCode of [
+          null,
+          "MISSING_PHONE",
+          "CRM_UNAUTHORIZED",
+          "SOMETHING_NEW"
+        ]) {
+          const { content } = describeResync(
+            result({ loyalty, profile, profileErrorCode, crmTierCode: "VIP" })
+          );
+          expect(content).not.toMatch(
+            /[A-Z]{2,}_[A-Z_]+|NO_BASELINE|shadow|CRM_LOYALTY|feature|flag/
+          );
+        }
   });
 });
 

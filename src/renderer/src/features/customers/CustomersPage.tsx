@@ -5,7 +5,7 @@ import AutoHeightTable from "@renderer/components/AutoHeightTable";
 import PageHeader from "@renderer/components/PageHeader";
 import RefreshButton from "@renderer/components/RefreshButton";
 import { customerKeys } from "@renderer/hooks/customers/keys";
-import { useResyncCustomer } from "@renderer/hooks/customers/useCustomerMutations";
+import { useCustomerResync } from "@renderer/hooks/customers/useCustomerResync";
 import { isWaitingForSync, useCustomerPage } from "@renderer/hooks/customers/useCustomers";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
 import { useDebounce } from "@renderer/hooks/useDebounce";
@@ -91,7 +91,7 @@ const CustomersPage = () => {
   const debouncedKeyword = useDebounce(keyword.trim(), 400);
   const [dialog, setDialog] = useState<FormDialog>({ open: false });
   const [openingId, setOpeningId] = useState<number | null>(null);
-  const resync = useResyncCustomer();
+  const resync = useCustomerResync();
 
   const query = useMemo(
     () => toCustomerListQuery(state, debouncedKeyword),
@@ -133,15 +133,6 @@ const CustomersPage = () => {
     }
   };
 
-  const runResync = async (customer: MemberCustomerListItem) => {
-    try {
-      await resync.mutateAsync(customer.id);
-      message.success(`Đã yêu cầu đồng bộ lại ${customer.fullName}`);
-    } catch (error) {
-      message.error(getCustomerErrorMessage(error, "Không yêu cầu đồng bộ lại được"));
-    }
-  };
-
   const menuItems: NonNullable<MenuProps["items"]> = [
     ...(permissions.canView
       ? [{ key: "view", icon: <Eye size={16} strokeWidth={1.75} />, label: "Xem chi tiết" }]
@@ -158,7 +149,7 @@ const CustomersPage = () => {
   const onMenuClick = (customer: MemberCustomerListItem, key: string) => {
     if (key === "view") openDetail(customer.id);
     else if (key === "edit") void openEdit(customer.id);
-    else void runResync(customer);
+    else void resync.run(customer.id, customer.fullName);
   };
 
   const sortOrderOf = (field: SortField) => {
