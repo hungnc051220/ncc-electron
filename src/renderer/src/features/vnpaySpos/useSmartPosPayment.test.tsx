@@ -132,7 +132,6 @@ describe("useSmartPosPosConfig", () => {
   });
 
   const mockConfig: VnpaySposPosConfig = {
-    featureEnabled: true,
     providerReady: true,
     available: true,
     posShortName: "M3",

@@ -197,6 +197,7 @@ describe("access history registry", () => {
       "PlanScreeningPolicy",
       "SeatIconConfig",
       "RevenueSplitConfig",
+      "VnpaySposTerminal",
       "News",
       "Festival",
       "Partner",

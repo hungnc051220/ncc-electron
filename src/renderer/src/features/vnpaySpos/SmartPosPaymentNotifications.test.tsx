@@ -96,7 +96,6 @@ describe("SmartPosPaymentNotifications", () => {
     server.use(
       http.get(`${SPOS}/pos-config`, () =>
         HttpResponse.json({
-          featureEnabled: true,
           providerReady: true,
           available: true,
           posShortName: "M3",
@@ -159,16 +158,15 @@ describe("SmartPosPaymentNotifications", () => {
     );
   });
 
-  it("feature flag tắt: không nghe socket", async () => {
+  it("chưa có khóa VNPay: không nghe socket", async () => {
     server.use(
       http.get(`${SPOS}/pos-config`, () =>
         HttpResponse.json({
-          featureEnabled: false,
           providerReady: false,
           available: false,
           posShortName: "M3",
           terminal: null,
-          unavailableReason: "FEATURE_DISABLED",
+          unavailableReason: "PROVIDER_NOT_CONFIGURED",
           pollIntervalSeconds: 3,
           serverTime: "2026-12-01T10:00:00.000Z"
         })

@@ -356,10 +356,8 @@ export const getSmartPosUnavailableMessage = (
   posShortName?: string | null
 ) => {
   switch (reason) {
-    case "FEATURE_DISABLED":
-      return "Thanh toán VNPay SmartPOS đang tắt tại rạp này.";
     case "PROVIDER_NOT_CONFIGURED":
-      return "Rạp chưa cấu hình kết nối VNPay SmartPOS. Liên hệ quản trị.";
+      return "Rạp chưa cấu hình kết nối VNPay SmartPOS. Chọn phương thức khác và báo quản trị.";
     case "POS_NOT_MAPPED":
       return `Máy bán vé ${posShortName?.trim() || "này"} chưa được gán máy SmartPOS. Báo quản trị viên gán ở Hệ thống › Quản lý SmartPOS.`;
     case "TERMINAL_DISABLED":
@@ -373,6 +371,31 @@ export const getSmartPosUnavailableMessage = (
 export const SMART_POS_PAPER_VOUCHER_MESSAGE =
   "Đơn có voucher giấy chỉ thu phần còn lại bằng tiền mặt, VietQR hoặc VNPayQR.";
 export const SMART_POS_ZERO_AMOUNT_MESSAGE = "Đơn không cần thanh toán qua SmartPOS.";
+
+/** `details` của 409 TERMINAL_BUSY: quầy đang dùng máy (máy dùng chung nhiều quầy). */
+interface SmartPosBusyDetails {
+  busyPosShortName?: string | null;
+  busyPosName?: string | null;
+  orderId?: number;
+}
+
+/**
+ * Máy SmartPOS đang thanh toán cho quầy khác (hoặc một đơn khác của quầy này). Không có hàng đợi: thu ngân thử lại
+ * khi máy rảnh hoặc chọn phương thức khác.
+ */
+export const getSmartPosBusyMessage = (details?: unknown, posShortName?: string | null): string => {
+  const busy = (details ?? {}) as SmartPosBusyDetails;
+  if (busy.busyPosShortName && busy.busyPosShortName === posShortName) {
+    return busy.orderId
+      ? `Máy SmartPOS đang thanh toán Đơn #${busy.orderId} của quầy này. Hoàn tất hoặc hủy đơn đó trước.`
+      : "Máy SmartPOS đang thanh toán một đơn khác của quầy này. Hoàn tất hoặc hủy đơn đó trước.";
+  }
+  const counter =
+    busy.busyPosName?.trim() || (busy.busyPosShortName ? `quầy ${busy.busyPosShortName}` : null);
+  return counter
+    ? `Máy SmartPOS đang được sử dụng tại ${counter}. Vui lòng thử lại sau hoặc chọn phương thức thanh toán khác.`
+    : "Máy SmartPOS đang được sử dụng. Vui lòng thử lại sau hoặc chọn phương thức thanh toán khác.";
+};
 
 /** Lỗi khi gửi yêu cầu sang SmartPOS (E2) đã được backend trả lời: khách chưa bị trừ tiền. */
 export interface SmartPosSendErrorContent {
@@ -390,7 +413,6 @@ export const getSmartPosSendErrorContent = (
     posShortName
   }: { terminal: string; details?: unknown; posShortName?: string | null }
 ): SmartPosSendErrorContent => {
-  const busyOrderId = (details as { orderId?: number } | null | undefined)?.orderId;
   switch (code) {
     case "BILL_IN_PROGRESS":
       return {
@@ -408,9 +430,22 @@ export const getSmartPosSendErrorContent = (
       };
     case "TERMINAL_BUSY":
       return {
-        title: "Máy SmartPOS đang xử lý đơn khác",
-        description: `Chưa gửi được yêu cầu tới ${terminal} vì máy đang thanh toán${busyOrderId ? ` Đơn #${busyOrderId}` : " một đơn khác"}. Chờ đơn đó hoàn tất trên máy rồi bấm "Gửi lại".`,
+        title: "Máy SmartPOS đang được sử dụng",
+        description: `${getSmartPosBusyMessage(details, posShortName)} Chưa gửi gì tới ${terminal}. Máy rảnh thì bấm "Gửi lại".`,
         canResend: true
+      };
+    case "TERMINAL_MAPPING_CHANGED":
+      return {
+        title: "Máy SmartPOS của quầy vừa thay đổi",
+        description:
+          'Quản trị vừa đổi máy SmartPOS của quầy nên chưa gửi gì. Bấm "Gửi lại" để gửi sang máy hiện tại của quầy.',
+        canResend: true
+      };
+    case "TERMINAL_DISABLED":
+      return {
+        title: "Máy SmartPOS đang tắt",
+        description: getSmartPosUnavailableMessage("TERMINAL_DISABLED"),
+        canResend: false
       };
     case "REQUEST_OWNED_BY_OTHER_STAFF":
       return {
@@ -436,12 +471,6 @@ export const getSmartPosSendErrorContent = (
       return {
         title: "Quầy chưa được gán máy SmartPOS",
         description: getSmartPosUnavailableMessage("POS_NOT_MAPPED", null, posShortName),
-        canResend: false
-      };
-    case "SPOS_DISABLED":
-      return {
-        title: "Thanh toán VNPay SmartPOS đang tắt",
-        description: getSmartPosUnavailableMessage("FEATURE_DISABLED"),
         canResend: false
       };
     case "SPOS_PROVIDER_NOT_CONFIGURED":

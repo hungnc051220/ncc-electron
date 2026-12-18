@@ -8,6 +8,7 @@ export const vnpaySposKeys = {
   all: ["vnpay-spos"] as const,
   posConfig: (posShortName: string) => ["vnpay-spos", "pos-config", posShortName] as const,
   terminals: () => ["vnpay-spos", "terminals"] as const,
+  counters: () => ["vnpay-spos", "counters"] as const,
   orderStatus: (orderId: number) => ["vnpay-spos", "order-status", orderId] as const
 };
 

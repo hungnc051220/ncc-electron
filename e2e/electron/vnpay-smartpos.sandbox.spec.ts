@@ -58,13 +58,6 @@ const configs: Record<string, unknown> = {
     terminal: { ...availableConfig().terminal, enabled: false },
     unavailableReason: "TERMINAL_DISABLED"
   },
-  disabled: {
-    ...availableConfig(),
-    featureEnabled: false,
-    available: false,
-    terminal: null,
-    unavailableReason: "FEATURE_DISABLED"
-  },
   legacy: null
 };
 
@@ -194,7 +187,6 @@ const panelHtml = () => `<!doctype html>
     <option value="notMapped">Quầy chưa gán máy</option>
     <option value="notConfigured">Chưa cấu hình VNPay</option>
     <option value="terminalDisabled">Máy bị tắt</option>
-    <option value="disabled">Feature flag tắt</option>
     <option value="legacy">Backend cũ (404)</option>
   </select>
   <label class="check"><input type="checkbox" id="admin"> Quyền quản trị (sửa liên kết ở Cài đặt)</label>

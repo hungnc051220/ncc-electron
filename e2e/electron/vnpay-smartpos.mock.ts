@@ -149,9 +149,13 @@ export interface MockState {
   statusNetworkError: boolean;
   orderCreateDelayMs: number;
   orderCreateNetworkError: boolean;
+  /** Backend từ chối tạo đơn SmartPOS (vd. 409 TERMINAL_BUSY: máy dùng chung đang thanh toán ở quầy khác). */
+  orderCreateError: { status: number; code: string; message: string; details?: unknown } | null;
   calls: { method: string; path: string; body?: unknown; at: number }[];
   createdOrders: number;
   terminals: Json | "forbidden";
+  /** `GET terminals/counters`: quầy có thể gán (tên, máy đang dùng). */
+  counters: Json;
   printedOnUtc: string | null;
   order: Record<string, unknown> | null;
   screeningOrders: unknown[];
@@ -171,6 +175,7 @@ export interface MockState {
 export const availableConfig = (
   supported: PaymentType[] = ["VNPAY_QRCODE", "VNPAY_SPOS_CARD"]
 ) => ({
+  // Backend luôn trả true (SmartPOS không có công tắc); POS không đọc trường này.
   featureEnabled: true,
   providerReady: true,
   available: true,
@@ -265,9 +270,11 @@ export const createMockState = (): MockState => ({
   statusNetworkError: false,
   orderCreateDelayMs: 0,
   orderCreateNetworkError: false,
+  orderCreateError: null,
   calls: [],
   createdOrders: 0,
   terminals: "forbidden",
+  counters: [],
   printedOnUtc: null,
   order: null,
   screeningOrders: [],
@@ -378,6 +385,11 @@ export const installMockBackend = async (page: Page, state: MockState, unknown: 
       });
       return fulfill(route, 200, state.status);
     }
+    if (path === `${spos}/terminals/counters` && method === "GET") {
+      return state.terminals === "forbidden"
+        ? fulfill(route, 403, { statusCode: 403, message: "Forbidden" })
+        : fulfill(route, 200, state.counters);
+    }
     if (
       path.startsWith(`${spos}/terminals/`) &&
       method === "PUT" &&
@@ -398,6 +410,10 @@ export const installMockBackend = async (page: Page, state: MockState, unknown: 
         : fulfill(route, 200, state.terminals);
     }
 
+    if (path === "/api/pos/order" && method === "POST" && state.orderCreateError) {
+      const { status, ...error } = state.orderCreateError;
+      return fulfill(route, status, { statusCode: status, ...error });
+    }
     if (path === "/api/pos/order" && method === "POST") {
       state.createdOrders += 1;
       if (state.nextOrderId !== null) {

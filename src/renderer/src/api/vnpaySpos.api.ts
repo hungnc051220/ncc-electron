@@ -12,6 +12,7 @@ import type {
   VnpaySposOrderPaymentStatus,
   VnpaySposPosConfig,
   VnpaySposPosConfigResult,
+  VnpaySposCounter,
   VnpaySposTerminal,
   VnpaySposUpsertTerminalDto
 } from "@shared/types";
@@ -22,7 +23,6 @@ const VNPAY_SPOS_BASE_PATH = "/api/pos/vnpay/spos";
 export const VNPAY_SPOS_DEFAULT_POLL_INTERVAL_SECONDS = 3;
 
 const SERVER_UNAVAILABLE_REASONS: VnpaySposClientUnavailableReason[] = [
-  "FEATURE_DISABLED",
   "PROVIDER_NOT_CONFIGURED",
   "POS_NOT_MAPPED",
   "TERMINAL_DISABLED"
@@ -32,7 +32,6 @@ const createUnavailableConfig = (
   posShortName: string,
   unavailableReason: VnpaySposClientUnavailableReason
 ): VnpaySposPosConfigResult => ({
-  featureEnabled: false,
   providerReady: false,
   available: false,
   posShortName,
@@ -131,7 +130,17 @@ export const vnpaySposApi = {
     return res.data;
   },
 
-  /** Quản trị (§5.3): tạo/sửa SmartPOS và quầy được gán. Trùng quầy → 409 `POS_ALREADY_MAPPED`. */
+  /** Quản trị: quầy có thể gán cho SmartPOS (tên quầy, máy đang dùng). */
+  listCounters: async (): Promise<VnpaySposCounter[]> => {
+    const res = await api.get<VnpaySposCounter[]>(`${VNPAY_SPOS_BASE_PATH}/terminals/counters`);
+    return res.data;
+  },
+
+  /**
+   * Quản trị (§5.3): tạo/sửa SmartPOS và danh sách quầy dùng chung. Quầy thuộc máy khác chưa xác nhận chuyển → 409
+   * `POS_ALREADY_MAPPED`; máy đang thanh toán không tắt, không đổi mã VNPay, không bỏ quầy đang thanh toán → 409
+   * `TERMINAL_BUSY`.
+   */
   upsertTerminal: async (
     terminalCode: string,
     dto: VnpaySposUpsertTerminalDto

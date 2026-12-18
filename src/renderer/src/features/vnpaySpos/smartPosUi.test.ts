@@ -6,6 +6,7 @@ import type {
 import { describe, expect, it } from "vitest";
 import {
   getSmartPosCancelErrorMessage,
+  getSmartPosBusyMessage,
   getSmartPosSendErrorContent,
   getSmartPosStatusContent,
   getSmartPosUnavailableMessage
@@ -157,7 +158,9 @@ describe("getSmartPosStatusContent (semantic color đã duyệt)", () => {
 describe("thông điệp SmartPOS", () => {
   it("lý do khóa radio theo pos-config", () => {
     expect(getSmartPosUnavailableMessage("BACKEND_UNSUPPORTED")).toBe("SmartPOS chưa được hỗ trợ");
-    expect(getSmartPosUnavailableMessage("FEATURE_DISABLED")).toMatch(/đang tắt/);
+    expect(getSmartPosUnavailableMessage("PROVIDER_NOT_CONFIGURED")).toMatch(
+      /chưa cấu hình kết nối VNPay SmartPOS/
+    );
     expect(getSmartPosUnavailableMessage("POS_NOT_MAPPED")).toMatch(/chưa được gán máy SmartPOS/);
     expect(getSmartPosUnavailableMessage("TERMINAL_DISABLED", "SPOS-Q3")).toMatch(/SPOS-Q3/);
   });
@@ -181,14 +184,36 @@ describe("thông điệp SmartPOS", () => {
   it("máy bận cho gửi lại; lỗi cấu hình thì không", () => {
     const busy = getSmartPosSendErrorContent("TERMINAL_BUSY", {
       terminal: "SPOS-Q3",
-      details: { orderId: 412300 }
+      details: { busyPosShortName: "M3", orderId: 412300 },
+      posShortName: "M3"
     });
     expect(busy.canResend).toBe(true);
-    expect(busy.description).toMatch(/Đơn #412300/);
-    expect(getSmartPosSendErrorContent("SPOS_DISABLED", { terminal: "x" }).canResend).toBe(false);
+    expect(busy.description).toMatch(/Đơn #412300 của quầy này/);
+    expect(busy.description).not.toMatch(/mất kết nối/i);
+    expect(
+      getSmartPosSendErrorContent("SPOS_PROVIDER_NOT_CONFIGURED", { terminal: "x" }).canResend
+    ).toBe(false);
     expect(
       getSmartPosSendErrorContent("REQUEST_OWNED_BY_OTHER_STAFF", { terminal: "x" }).canResend
     ).toBe(false);
+  });
+
+  it("máy dùng chung đang thanh toán tại quầy khác: nêu tên quầy, không nêu đơn của quầy đó", () => {
+    expect(getSmartPosBusyMessage({ busyPosShortName: "M1", busyPosName: "Quầy 01" }, "M2")).toBe(
+      "Máy SmartPOS đang được sử dụng tại Quầy 01. Vui lòng thử lại sau hoặc chọn phương thức thanh toán khác."
+    );
+    expect(getSmartPosBusyMessage({ busyPosShortName: "M1" }, "M2")).toMatch(/tại quầy M1\./);
+    expect(getSmartPosBusyMessage(undefined, "M2")).toMatch(/^Máy SmartPOS đang được sử dụng\./);
+    const content = getSmartPosSendErrorContent("TERMINAL_BUSY", {
+      terminal: "SPOS-01",
+      details: { busyPosShortName: "M1", busyPosName: "Quầy 01" },
+      posShortName: "M2"
+    });
+    expect(content).toMatchObject({ title: "Máy SmartPOS đang được sử dụng", canResend: true });
+    expect(content.description).toMatch(/tại Quầy 01/);
+    expect(
+      getSmartPosSendErrorContent("TERMINAL_MAPPING_CHANGED", { terminal: "SPOS-01" }).canResend
+    ).toBe(true);
   });
 
   it("giao dịch trước chưa xác định / khác hình thức: không gửi lại, không gợi ý thu cách khác", () => {
