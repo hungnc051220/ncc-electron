@@ -104,6 +104,7 @@ Kiểm tra correctness, TypeScript safety, render thừa trong React, stale clos
 - [UI patterns](.codex/context/ui-patterns.md)
 - [Data flow](.codex/context/data-flow.md)
 - [Lịch sử hoạt động: registry, trường kỹ thuật, model Bài viết](docs/agents/access-history.md)
+- [Quản lý khách hàng: hạng tách khỏi quyền U22, phân quyền, đồng bộ CRM](docs/agents/customer-management.md)
 - [Project decisions memory](.codex/memory/project-decisions.md)
 
 ## Skill Nội Bộ

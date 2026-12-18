@@ -54,6 +54,14 @@ BE ghi audit ở module `news` (`NEWS_AUDIT_MODEL = "News"`, hàm `toAuditValues
 
 `News` đặt `allowCommonFields: false` để chỉ hiện đúng các trường trên.
 
+## Model `MemberCustomer` (Quản lý khách hàng)
+
+BE ghi ở `customer-audit.service.ts`, `EntityId` = mã khách hàng. Khác `Customer`, là tài khoản nhân viên.
+
+- Mọi bản ghi có `fullName` để biết là khách nào. SĐT, email, CCCD và mã HSSV đã được BE che trước khi ghi.
+- Duyệt U22: `u22` từ `PENDING` sang `APPROVED`, kèm `validUntil`. Từ chối: sang `REJECTED`, kèm `reason`.
+- Cấp mã thẻ: `cardCode`.
+
 ## Khi thêm hoặc sửa model audit
 
 1. Đọc chỗ BE ghi audit để biết chính xác chuỗi `model` và các key trong `oldValues`/`newValues`.

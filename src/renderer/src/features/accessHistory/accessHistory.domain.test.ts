@@ -200,6 +200,7 @@ describe("access history registry", () => {
       "VnpaySposTerminal",
       "News",
       "Festival",
+      "MemberCustomer",
       "Customer",
       "User"
     ]);
@@ -1486,5 +1487,96 @@ describe("news activity (StaffAuditLog rows written by api/pos/news)", () => {
     ]) {
       expect(labels).not.toContain(hidden);
     }
+  });
+});
+describe("access history of member customers (Quản lý khách hàng)", () => {
+  const view = (action: string, oldValues: object | null, newValues: object, changed?: string) =>
+    buildActivityViewModel({
+      id: 13001,
+      userId: 7,
+      username: "letan01",
+      entityId: "2912345",
+      timestamp: "2026-12-16T09:00:00+07:00",
+      model: "MemberCustomer",
+      action,
+      oldValues: oldValues && JSON.stringify(oldValues),
+      newValues: JSON.stringify(newValues),
+      changedFields: changed ?? null
+    });
+  const codes = (result: ReturnType<typeof view>) => result.diagnostics.map((item) => item.code);
+  const changes = (result: ReturnType<typeof view>) =>
+    result.changes.map(({ label, beforeText, afterText }) => [label, beforeText, afterText]);
+
+  it("names the customer and never calls them a staff account", () => {
+    const result = view("CREATE", null, {
+      fullName: "Nguyễn Văn An",
+      mobile: "0912•••001",
+      email: null,
+      birthDay: "2005-06-15",
+      sex: true,
+      idCard: "0792••••1234",
+      studentIdCard: null,
+      address: "Hà Nội"
+    });
+
+    expect(result.title).toBe("Tạo khách hàng");
+    expect(result.entityLabel).toBe("Nguyễn Văn An");
+    expect(codes(result)).not.toContain("UNKNOWN_MODEL");
+    expect(codes(result)).not.toContain("UNKNOWN_FIELDS");
+    const shown = Object.fromEntries(
+      result.snapshotItems.map((item) => [item.label, item.valueText])
+    );
+    expect(shown["Số điện thoại"]).toBe("0912•••001");
+    expect(shown["Giới tính"]).toBe("Nam");
+  });
+
+  it("tells an approval from a refusal, with the end date or the reason", () => {
+    const fullName = "Nguyễn Văn An";
+    const approved = view(
+      "UPDATE",
+      { fullName, u22: "PENDING" },
+      { fullName, u22: "APPROVED", validUntil: "2027-06-15" },
+      "u22,validUntil"
+    );
+    const refused = view(
+      "UPDATE",
+      { fullName, u22: "PENDING" },
+      { fullName, u22: "REJECTED", reason: "Giấy tờ đã hết hạn" },
+      "u22,reason"
+    );
+
+    expect(approved.entityLabel).toBe("Nguyễn Văn An");
+    expect(changes(approved)[0]).toEqual(["Yêu cầu U22", "Chờ duyệt", "Đã duyệt"]);
+    expect(changes(approved)[1].slice(0, 3)).toEqual([
+      "U22 hết hạn",
+      expect.anything(),
+      "15/06/2027"
+    ]);
+    expect(changes(refused)[0]).toEqual(["Yêu cầu U22", "Chờ duyệt", "Đã từ chối"]);
+    expect(changes(refused)[1][2]).toBe("Giấy tờ đã hết hạn");
+    // Tên khách đi kèm chỉ để gọi tên, không phải một thay đổi
+    expect(changes(approved).map(([label]) => label)).not.toContain("Họ và tên");
+  });
+
+  it("tells a lock from an unlock, with the reason of each", () => {
+    const fullName = "Nguyễn Văn An";
+    const lock = view(
+      "UPDATE",
+      { fullName, accountLocked: false },
+      { fullName, accountLocked: true, lockReason: "Khách báo mất tài khoản" },
+      "accountLocked,lockReason"
+    );
+    const unlock = view(
+      "UPDATE",
+      { fullName, accountLocked: true },
+      { fullName, accountLocked: false, lockReason: "Đã xác minh" },
+      "accountLocked,lockReason"
+    );
+
+    expect(changes(lock)[0]).toEqual(["Tài khoản", "Không khóa", "Đã khóa"]);
+    expect(changes(lock)[1][0]).toBe("Lý do khóa, mở khóa");
+    expect(changes(lock)[1][2]).toBe("Khách báo mất tài khoản");
+    expect(changes(unlock)[0]).toEqual(["Tài khoản", "Đã khóa", "Không khóa"]);
+    expect(codes(lock)).not.toContain("UNKNOWN_FIELDS");
   });
 });

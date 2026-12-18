@@ -70,6 +70,10 @@ export interface CustomerPosProps {
   cardCode: string;
   cardLevelName: string;
   currentCardId: number;
+  /** Quyền U22 đang có hiệu lực, tách khỏi hạng thẻ. Backend cũ không trả trường này. */
+  u22Eligible?: boolean;
+  /** Tài khoản đang bị khóa: backend từ chối mọi đơn dùng thẻ này. Backend cũ không trả trường này. */
+  accountLocked?: boolean;
   cardIssued: boolean;
   lastVisitedPage: string;
   dateCreateCard: string;

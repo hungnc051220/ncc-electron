@@ -1,3 +1,7 @@
+import {
+  CustomerGroupLabel,
+  U22PendingLabel
+} from "@renderer/features/customers/components/CustomerMenuLabels";
 import type { ReactNode } from "react";
 
 export type NavConfigItem = {
@@ -155,6 +159,25 @@ export const navConfig: NavConfigItem[] = [
         key: "paper-vouchers",
         permissionKey: "paper_vouchers",
         to: "/paper-vouchers"
+      }
+    ]
+  },
+  {
+    label: <CustomerGroupLabel />,
+    key: "customer-management",
+    children: [
+      {
+        label: "Danh sách khách hàng",
+        key: "customers",
+        permissionKey: "customers",
+        to: "/customers",
+        matchPaths: ["/customers", "/customers/:id"]
+      },
+      {
+        label: <U22PendingLabel />,
+        key: "customer-u22-requests",
+        permissionKey: "customer_u22",
+        to: "/customers/u22-requests"
       }
     ]
   },

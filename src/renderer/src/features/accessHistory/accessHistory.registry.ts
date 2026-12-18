@@ -698,6 +698,33 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       deleted: COMMON_FIELDS.deleted
     }
   },
+  MemberCustomer: {
+    label: "Khách hàng",
+    sentenceLabel: "khách hàng",
+    entityNamePaths: ["fullName"],
+    allowCommonFields: false,
+    summaryVisibleCount: 3,
+    fields: {
+      u22: field("Yêu cầu U22", "status", 1, {
+        valueLabels: { PENDING: "Chờ duyệt", APPROVED: "Đã duyệt", REJECTED: "Đã từ chối" }
+      }),
+      accountLocked: field("Tài khoản", "boolean", 1, {
+        booleanLabels: { true: "Đã khóa", false: "Không khóa" }
+      }),
+      lockReason: field("Lý do khóa, mở khóa", "text", 2, { afterOnly: true }),
+      reason: field("Lý do từ chối", "text", 2, { afterOnly: true }),
+      validUntil: field("U22 hết hạn", "date", 3, { afterOnly: true }),
+      cardCode: field("Mã thẻ", "text", 4),
+      fullName: field("Họ và tên", "text", 5),
+      mobile: field("Số điện thoại", "text", 6),
+      email: field("Email", "text", 7),
+      birthDay: field("Ngày sinh", "date", 8),
+      sex: field("Giới tính", "boolean", 9, { booleanLabels: { true: "Nam", false: "Nữ" } }),
+      idCard: field("Số CCCD", "text", 10),
+      studentIdCard: field("Mã HSSV", "text", 11),
+      address: field("Địa chỉ", "text", 12)
+    }
+  },
   Customer: USER_ACCOUNT_MODEL_DEFINITION,
   User: USER_ACCOUNT_MODEL_DEFINITION
 };
