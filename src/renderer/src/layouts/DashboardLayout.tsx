@@ -20,7 +20,7 @@ const DashboardLayout: React.FC = () => {
 
   return (
     <Layout className="h-screen">
-      <header className="sticky top-0 z-50 flex h-12 w-full items-center gap-10 border-b border-transparent bg-white/80 px-4 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/58 dark:shadow-[0_14px_40px_-28px_rgba(0,0,0,0.9)]">
+      <header className="sticky top-0 z-50 flex h-12 w-full items-center gap-4 border-b border-transparent bg-white/80 px-4 shadow-sm backdrop-blur-xl min-[1361px]:gap-10 dark:border-white/10 dark:bg-slate-950/58 dark:shadow-[0_14px_40px_-28px_rgba(0,0,0,0.9)]">
         <div className="flex shrink-0 items-center gap-2">
           <Link to="/">
             <img src={logo} alt="logo" className="h-8 w-auto object-contain" />

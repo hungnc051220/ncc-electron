@@ -89,6 +89,40 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     actions: ["access"]
   },
   {
+    // Cùng bốn dòng PermissionCatalog của migration backend 20261217_02 (không tự cấp cho nhóm nào).
+    key: "customers",
+    module: "Quản lý khách hàng",
+    label: "Danh sách khách hàng",
+    route: "/customers",
+    description: "Hồ sơ, thẻ và lịch sử của khách hàng thành viên. Sửa = sửa hồ sơ, cấp mã thẻ",
+    actions: ["access", "list", "view", "create", "update"]
+  },
+  {
+    key: "customer_u22",
+    module: "Quản lý khách hàng",
+    label: "Duyệt U22",
+    route: "/customers/u22-requests",
+    description: "Yêu cầu U22 từ Website/App. Duyệt = duyệt hoặc từ chối",
+    actions: ["access", "list", "view", "approve"]
+  },
+  {
+    key: "customer_sync",
+    module: "Quản lý khách hàng",
+    label: "Đồng bộ với CRM",
+    route: "/customers",
+    description: "Chi tiết = xem lịch sử đồng bộ; Sửa = đồng bộ lại",
+    actions: ["access", "view", "update"]
+  },
+  {
+    key: "customer_lock",
+    module: "Quản lý khách hàng",
+    label: "Khóa tài khoản khách hàng",
+    route: "/customers",
+    description:
+      "Sửa = khóa và mở khóa tài khoản. Cần cả quyền “Chi tiết” của Danh sách khách hàng",
+    actions: ["access", "update"]
+  },
+  {
     key: "films",
     module: "Quản lý danh sách",
     label: "Danh sách phim",

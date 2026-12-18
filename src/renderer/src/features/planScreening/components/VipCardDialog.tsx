@@ -49,7 +49,7 @@ type NoticeTone = "warning" | "info" | "neutral";
 const U22_REASON_MESSAGES: Record<string, string> = {
   price_not_eligible: "Giá vé suất này không cao hơn giá U22, không áp dụng ưu đãi U22.",
   not_u22: "Thẻ thành viên không đủ điều kiện ưu đãi U22.",
-  converted_to_member: "Thẻ U22 không còn hiệu lực vì khách hàng đã quá 22 tuổi.",
+  converted_to_member: "Ưu đãi U22 đã hết hiệu lực vì khách hàng đã đủ 22 tuổi.",
   card_not_found: "Không tìm thấy thẻ thành viên.",
   not_2d: "Phiên bản phim của suất chiếu này không áp dụng ưu đãi U22. Giá vé giữ nguyên.",
   // Mọi suất chiếu: đơn U22 đúng 1 ghế thường hoặc VIP. Chọn nhiều ghế đã bị khóa trước khi gọi backend.
@@ -302,6 +302,8 @@ const VipCardDialog = ({
     isPlaceholderData
   } = useCustomer(lastSearched ?? undefined);
   const customer = lastSearched && !isPlaceholderData ? rawCustomer : undefined;
+  // Backend từ chối mọi đơn gắn tài khoản bị khóa: dừng ở đây để nhân viên biết trước khi thu tiền
+  const isAccountLocked = Boolean(customer?.accountLocked);
   const pointExchangeConfig = configExchangePoints?.data;
 
   const isCustomerSearched = Boolean(customer);
@@ -383,10 +385,12 @@ const VipCardDialog = ({
       planScreenId,
       ...seatFields
     },
-    Boolean(customer?.id) && !isPromotionLocked
+    Boolean(customer?.id) && !isPromotionLocked && !isAccountLocked
   );
 
-  const isU22Member = customer?.currentCardId === 12;
+  // Khách VIP/VVIP được NCC duyệt U22 vẫn có ưu đãi U22 (`u22Eligible`). Thẻ hạng U22 luôn hỏi backend: thẻ đã đủ 22
+  // tuổi nhận lý do để hiện cho nhân viên, và backend cũ chưa trả `u22Eligible` vẫn chạy như trước.
+  const isU22Member = Boolean(customer?.u22Eligible) || customer?.currentCardId === 12;
   const voucherItems = useMemo(() => vouchers?.items ?? [], [vouchers?.items]);
   const isSingleSeatSelected = selectedSeats.length === 1;
   const isU22UsedToday = u22ValidationReason === "used_today";
@@ -522,7 +526,7 @@ const VipCardDialog = ({
       isFestival ||
       !lastSearched ||
       !customer?.id ||
-      customer.currentCardId !== 12 ||
+      !isU22Member ||
       !isSingleSeatSelected
     ) {
       return;
@@ -575,9 +579,9 @@ const VipCardDialog = ({
       isCancelled = true;
     };
   }, [
-    customer?.currentCardId,
     customer?.id,
     isFestival,
+    isU22Member,
     lastSearched,
     open,
     planScreenId,
@@ -870,6 +874,7 @@ const VipCardDialog = ({
         title={isFestival ? "Thẻ thành viên (không ưu đãi)" : "Sử dụng CTKM cho thành viên"}
         centered
         onOk={onConfirm}
+        okButtonProps={{ disabled: isAccountLocked }}
         mask={{ closable: false }}
         style={{ marginTop: 24, marginBottom: 24 }}
       >
@@ -920,6 +925,13 @@ const VipCardDialog = ({
               ))}
             </div>
           </div>
+
+          {isAccountLocked && (
+            <NoticeCard tone="warning" icon={<AlertTriangle size={14} strokeWidth={2.25} />}>
+              Tài khoản này đang bị khóa nên không dùng thẻ để mua vé được. Bán vé không dùng thẻ,
+              hoặc mở khóa ở Quản lý khách hàng.
+            </NoticeCard>
+          )}
 
           <Radio.Group
             value={voucherType}
