@@ -8,7 +8,6 @@ name: Release Desktop App (DEV)
 # - Định danh riêng (appId, tên app, thư mục dữ liệu, file cài): cài song song với bản chính thức trên cùng máy,
 #   không ghi đè bản chính thức và không dùng chung cấu hình/đăng nhập.
 # - Giao diện có nhãn "DEV" ở góc trên bên trái (APP_RELEASE_CHANNEL=dev lúc build).
-#   Góc dưới bên phải có nhãn môi trường backend (Develop / Production / Tùy chỉnh) theo Endpoint đang dùng.
 # Luồng phát hành chính thức (`main`, release.yml) giữ nguyên.
 
 on:

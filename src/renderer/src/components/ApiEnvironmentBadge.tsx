@@ -1,7 +1,6 @@
 import { getApiBaseUrl, subscribeApiBaseUrl } from "@renderer/api/client";
 import { type ApiEnvironment, resolveApiEnvironment } from "@renderer/lib/apiEnvironment";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { isDevReleaseBuild } from "./DevBuildBadge";
 
 const ENVIRONMENT_STYLES: Record<
   ApiEnvironment,
@@ -67,7 +66,8 @@ const useFadeNearPointer = (element: HTMLElement | null) => {
   return isNear;
 };
 
-const ApiEnvironmentBadgeContent = () => {
+/** Nhãn môi trường backend ở góc dưới bên phải, có trên mọi bản cài, theo Endpoint đang kết nối. */
+const ApiEnvironmentBadge = () => {
   const apiBaseUrl = useSyncExternalStore(subscribeApiBaseUrl, getApiBaseUrl);
   const [element, setElement] = useState<HTMLDivElement | null>(null);
   const isNear = useFadeNearPointer(element);
@@ -93,11 +93,5 @@ const ApiEnvironmentBadgeContent = () => {
     </div>
   );
 };
-
-/**
- * Nhãn môi trường backend ở góc dưới bên phải, chỉ có trên bản cài kênh DEV. Bản chính thức không bao giờ hiện,
- * kể cả khi trỏ Endpoint Develop.
- */
-const ApiEnvironmentBadge = () => (isDevReleaseBuild ? <ApiEnvironmentBadgeContent /> : null);
 
 export default ApiEnvironmentBadge;
