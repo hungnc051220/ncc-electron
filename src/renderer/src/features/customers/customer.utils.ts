@@ -9,6 +9,7 @@ import { formatMoney, formatNumber } from "@renderer/lib/utils";
 import type {
   CreateMemberCustomerDto,
   CustomerOrderChannel,
+  CustomerResyncResult,
   CustomerSync,
   CustomerSyncLogItem,
   CustomerSyncStatus,
@@ -200,10 +201,16 @@ const SYNC_OUTCOME_LABEL: Record<string, string> = {
   ERROR: "CRM gặp lỗi",
   RETRY: "Chưa gửi được",
   REQUESTED: "Yêu cầu đồng bộ lại",
-  TIER_CHANGED: "Đổi hạng",
+  TIER_CHANGED: "Đổi hạng theo CRM",
   TIER_WOULD_CHANGE: "Hạng sẽ đổi khi bật đồng bộ hạng",
-  TIER_MISMATCH: "Hạng khác nhau giữa NCC và CRM",
-  TIER_KEPT: "Giữ hạng của NCC"
+  TIER_MISMATCH: "Chưa cập nhật được hạng"
+};
+
+/** Vì sao hạng của CRM chưa được áp dụng: chỉ khi dữ liệu không tin được (hạng luôn theo CRM). */
+const TIER_HOLD_REASON: Record<string, string> = {
+  CARD_CODE_DIFFERS: "Mã thẻ trên CRM khác NCC",
+  UNKNOWN_TIER: "CRM dùng hạng chưa hỗ trợ",
+  UNKNOWN_LEVEL: "Hạng tại NCC chưa hỗ trợ"
 };
 
 const SYNC_CODE = /^[A-Z][A-Z0-9_]+$/;
@@ -212,14 +219,87 @@ const SYNC_CODE = /^[A-Z][A-Z0-9_]+$/;
 export const describeSyncLog = ({ outcome, detail }: CustomerSyncLogItem) => {
   const label = SYNC_OUTCOME_LABEL[outcome] ?? "Đồng bộ";
   if (!detail) return { label, detail: "" };
-  if (outcome.startsWith("TIER_"))
-    return {
-      label,
-      detail: detail.replace(/^[A-Z0-9_]+: /, "").replaceAll("chưa có thẻ", "Chưa có thẻ")
-    };
+  if (outcome.startsWith("TIER_")) {
+    const [, reason, rest] = detail.match(/^([A-Z0-9_]+): (.*)$/) ?? [null, null, detail];
+    const text = rest.replaceAll("chưa có thẻ", "Chưa có thẻ");
+    const why = reason ? TIER_HOLD_REASON[reason] : undefined;
+    return { label, detail: why ? `${why}. ${text}` : text };
+  }
   const [code, ...fields] = detail.split(" ");
   if (!SYNC_CODE.test(code)) return { label, detail };
   return { label, detail: describeSyncCode(code, fields[0] ?? null) };
+};
+
+/* ---------- Đồng bộ lại ---------- */
+
+export const RESYNC_RUNNING = "Đang đồng bộ dữ liệu khách hàng.";
+const CRM_DOWN = "Không thể kết nối CRM. Vui lòng thử lại.";
+
+const resyncProfileText = ({ profile, profileErrorCode }: CustomerResyncResult): string => {
+  switch (profile) {
+    case "SYNCED":
+      return "Đã đồng bộ thông tin khách hàng.";
+    case "IN_PROGRESS":
+      return RESYNC_RUNNING;
+    case "FAILED":
+      return profileErrorCode === "CRM_UNAUTHORIZED"
+        ? describeSyncCode(profileErrorCode, null)
+        : CRM_DOWN;
+    default:
+      return profileErrorCode
+        ? describeSyncCode(profileErrorCode, null)
+        : "CRM chưa nhận thông tin khách hàng này.";
+  }
+};
+
+const resyncLoyaltyText = ({ loyalty, crmTierCode }: CustomerResyncResult): string => {
+  const tier = crmTierCode ?? "";
+  switch (loyalty) {
+    case "UPDATED":
+      return `Đã đồng bộ hạng thành viên ${tier}.`;
+    case "AGREED":
+      return `Hạng thành viên ${tier} đã khớp với CRM.`;
+    case "SHADOW":
+      return "Hệ thống đang chạy thử đồng bộ hạng, chưa cập nhật hạng thành viên theo CRM.";
+    case "MISMATCH":
+      return "Chưa cập nhật được hạng thành viên vì thông tin khách trên CRM cần kiểm tra lại.";
+    case "RESENT":
+      return "Đã gửi lại quyền U22 sang CRM, hạng thành viên sẽ được cập nhật sau.";
+    case "OFF":
+      return "Hệ thống chưa bật đồng bộ hạng thành viên từ CRM.";
+    case "NOT_READY":
+      return "CRM chưa sẵn sàng đồng bộ hạng thành viên.";
+    case "NOT_IN_CRM":
+      return "CRM chưa có khách hàng này nên chưa đọc được hạng thành viên.";
+    case "BUSY":
+      return RESYNC_RUNNING;
+    default:
+      return CRM_DOWN;
+  }
+};
+
+export interface ResyncNotice {
+  type: "success" | "info" | "warning" | "error";
+  content: string;
+}
+
+/**
+ * Thông báo sau "Đồng bộ lại": mỗi chiều một câu, câu trùng chỉ nói một lần. Chỉ báo thành công khi hồ sơ đã sang CRM
+ * và hạng đã đọc về xong; còn chiều nào đang chạy thì chỉ báo đang đồng bộ.
+ */
+export const describeResync = (
+  result: CustomerResyncResult | undefined,
+  fullName?: string
+): ResyncNotice => {
+  const prefix = fullName ? `${fullName}: ` : "";
+  if (!result) return { type: "info", content: `${prefix}Đã gửi yêu cầu đồng bộ lại.` };
+  const content =
+    prefix + [...new Set([resyncProfileText(result), resyncLoyaltyText(result)])].join(" ");
+  if (!result.completed) return { type: "info", content };
+  const isTierDone = result.loyalty === "UPDATED" || result.loyalty === "AGREED";
+  if (result.profile === "SYNCED" && isTierDone) return { type: "success", content };
+  if (result.profile === "FAILED" && result.loyalty === "FAILED") return { type: "error", content };
+  return { type: "warning", content };
 };
 
 /* ---------- U22 ---------- */

@@ -54,7 +54,7 @@ const CustomerLoyaltyPanel = ({ customer }: { customer: MemberCustomer }) => {
         <Alert
           type="warning"
           showIcon
-          title={`Hạng trên CRM là ${data.tierCode}, chưa khớp với NCC.`}
+          title={`Hạng trên CRM là ${data.tierCode}, NCC chưa cập nhật.`}
         />
       )}
       <div className="grid grid-cols-2 gap-4">
