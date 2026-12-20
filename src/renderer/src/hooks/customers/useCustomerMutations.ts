@@ -8,8 +8,8 @@ import { CARD_LOOKUP_KEY, customerKeys } from "./keys";
  * Mọi thao tác ghi làm mới danh sách, chi tiết, hàng chờ U22, và cả kết quả tra thẻ của màn bán vé để máy này không
  * bán vé theo hồ sơ cũ. 404/409 cũng làm mới: dữ liệu trên màn hình đã cũ.
  */
-const useCustomerMutation = <TVariables>(
-  mutationFn: MutationFunction<MemberCustomer, TVariables>
+const useCustomerMutation = <TVariables, TCustomer extends MemberCustomer = MemberCustomer>(
+  mutationFn: MutationFunction<TCustomer, TVariables>
 ) => {
   const queryClient = useQueryClient();
   const invalidate = () => {

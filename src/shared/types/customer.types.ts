@@ -121,6 +121,36 @@ export interface MemberCustomer extends MemberCustomerProfile {
   nextSyncAttemptAt: string | null;
 }
 
+/** Chiều NCC → CRM của "Đồng bộ lại". */
+export type CustomerProfileResync = "SYNCED" | "IN_PROGRESS" | "REJECTED" | "INCOMPLETE" | "FAILED";
+
+/** Chiều CRM → NCC: hạng đọc lại theo đúng quy tắc của đồng bộ tự động. */
+export type CustomerLoyaltyResync =
+  | "UPDATED"
+  | "AGREED"
+  | "SHADOW"
+  | "MISMATCH"
+  | "RESENT"
+  | "OFF"
+  | "NOT_READY"
+  | "NOT_IN_CRM"
+  | "BUSY"
+  | "FAILED";
+
+/** Kết quả riêng của từng chiều; `completed` là `false` khi còn một chiều đang chạy. */
+export interface CustomerResyncResult {
+  profile: CustomerProfileResync;
+  profileErrorCode: string | null;
+  loyalty: CustomerLoyaltyResync;
+  crmTierCode: string | null;
+  completed: boolean;
+}
+
+/** Backend cũ chỉ trả chi tiết khách hàng, không có `resync`. */
+export interface MemberCustomerResync extends MemberCustomer {
+  resync?: CustomerResyncResult;
+}
+
 export interface CustomerPage<T> {
   data: T[];
   total: number;

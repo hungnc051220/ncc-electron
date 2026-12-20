@@ -4,10 +4,8 @@ import PageHeader from "@renderer/components/PageHeader";
 import RefreshButton from "@renderer/components/RefreshButton";
 import OrderDetailDialog from "@renderer/features/orderHistory/components/OrderDetailDialog";
 import { customerKeys } from "@renderer/hooks/customers/keys";
-import {
-  useIssueCustomerCard,
-  useResyncCustomer
-} from "@renderer/hooks/customers/useCustomerMutations";
+import { useIssueCustomerCard } from "@renderer/hooks/customers/useCustomerMutations";
+import { useCustomerResync } from "@renderer/hooks/customers/useCustomerResync";
 import { syncMarkOf, useCustomerDetail } from "@renderer/hooks/customers/useCustomers";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
 import { usePermission } from "@renderer/permissions/usePermission";
@@ -67,7 +65,7 @@ const CustomerDetailPage = () => {
   const canOpenOrder = can("order_history", "view");
   const detail = useCustomerDetail(customerId, permissions.canView);
   const issueCard = useIssueCustomerCard();
-  const resync = useResyncCustomer();
+  const resync = useCustomerResync();
   const [editing, setEditing] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [changingLock, setChangingLock] = useState(false);
@@ -259,14 +257,8 @@ const CustomerDetailPage = () => {
             {permissions.canResync && (
               <Button
                 icon={<RefreshCcw size={16} strokeWidth={1.75} />}
-                loading={resync.isPending}
-                onClick={() =>
-                  void run(
-                    () => resync.mutateAsync(customer.id),
-                    "Đã yêu cầu đồng bộ lại",
-                    "Không yêu cầu đồng bộ lại được"
-                  )
-                }
+                loading={resync.isRunning(customer.id)}
+                onClick={() => void resync.run(customer.id)}
               >
                 Đồng bộ lại
               </Button>

@@ -14,6 +14,7 @@ import type {
   CustomerVoucherItem,
   MemberCustomer,
   MemberCustomerListItem,
+  MemberCustomerResync,
   U22Request,
   U22RequestQuery,
   UpdateMemberCustomerDto
@@ -62,7 +63,8 @@ export const customersApi = {
     return res.data;
   },
   issueCard: (id: number) => post<MemberCustomer>(`/${id}/card`),
-  resync: (id: number) => post<MemberCustomer>(`/${id}/resync`),
+  /** Hai chiều: gửi hồ sơ sang CRM rồi đọc lại hạng, điểm từ CRM. */
+  resync: (id: number) => post<MemberCustomerResync>(`/${id}/resync`),
   approveU22: ({ id, revision }: { id: number; revision: string }) =>
     post<MemberCustomer>(`/${id}/u22/approve`, { revision, documentsChecked: true }),
   rejectU22: ({ id, reason }: { id: number; reason: string }) =>
