@@ -104,7 +104,7 @@ describe("CustomerDetailPage", { timeout: 60_000 }, () => {
     expect(screen.getByText("Duyệt bởi letan01 lúc 09:00 11/12/2026")).toBeInTheDocument();
     expect(screen.getByText("Điểm thưởng 500 (chưa quy đổi)")).toBeInTheDocument();
     expect(await screen.findByText("1,200", undefined, slow)).toBeInTheDocument();
-    expect(screen.getByText("Hạng trên CRM là MEMBER, chưa khớp với NCC.")).toBeInTheDocument();
+    expect(screen.getByText("Hạng trên CRM là MEMBER, NCC chưa cập nhật.")).toBeInTheDocument();
     // Tiến độ tính từ hạng của CRM, không có nghĩa với khách đang VIP tại NCC
     expect(screen.queryByText(/để lên VIP/)).not.toBeInTheDocument();
   });
@@ -374,7 +374,7 @@ describe("CustomerDetailPage", { timeout: 60_000 }, () => {
       [
         "shadow mode",
         resyncResult({ loyalty: "SHADOW" }),
-        "Đã đồng bộ thông tin khách hàng. Hệ thống đang ở chế độ đối soát, chưa cập nhật hạng thành viên."
+        "Đã đồng bộ thông tin khách hàng. Hệ thống đang chạy thử đồng bộ hạng, chưa cập nhật hạng thành viên theo CRM."
       ],
       [
         "a CRM without its migration",
@@ -384,7 +384,7 @@ describe("CustomerDetailPage", { timeout: 60_000 }, () => {
       [
         "a tier that still differs",
         resyncResult({ loyalty: "MISMATCH" }),
-        "Đã đồng bộ thông tin khách hàng. Hạng thành viên chưa khớp, đang chờ đối soát."
+        "Đã đồng bộ thông tin khách hàng. Chưa cập nhật được hạng thành viên vì thông tin khách trên CRM cần kiểm tra lại."
       ],
       [
         "a CRM that does not answer",

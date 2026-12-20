@@ -201,11 +201,16 @@ const SYNC_OUTCOME_LABEL: Record<string, string> = {
   ERROR: "CRM gặp lỗi",
   RETRY: "Chưa gửi được",
   REQUESTED: "Yêu cầu đồng bộ lại",
-  TIER_BASELINE: "Ghi nhận hạng ban đầu",
-  TIER_CHANGED: "Đổi hạng",
+  TIER_CHANGED: "Đổi hạng theo CRM",
   TIER_WOULD_CHANGE: "Hạng sẽ đổi khi bật đồng bộ hạng",
-  TIER_MISMATCH: "Hạng khác nhau giữa NCC và CRM",
-  TIER_KEPT: "Giữ hạng của NCC"
+  TIER_MISMATCH: "Chưa cập nhật được hạng"
+};
+
+/** Vì sao hạng của CRM chưa được áp dụng: chỉ khi dữ liệu không tin được (hạng luôn theo CRM). */
+const TIER_HOLD_REASON: Record<string, string> = {
+  CARD_CODE_DIFFERS: "Mã thẻ trên CRM khác NCC",
+  UNKNOWN_TIER: "CRM dùng hạng chưa hỗ trợ",
+  UNKNOWN_LEVEL: "Hạng tại NCC chưa hỗ trợ"
 };
 
 const SYNC_CODE = /^[A-Z][A-Z0-9_]+$/;
@@ -214,11 +219,12 @@ const SYNC_CODE = /^[A-Z][A-Z0-9_]+$/;
 export const describeSyncLog = ({ outcome, detail }: CustomerSyncLogItem) => {
   const label = SYNC_OUTCOME_LABEL[outcome] ?? "Đồng bộ";
   if (!detail) return { label, detail: "" };
-  if (outcome.startsWith("TIER_"))
-    return {
-      label,
-      detail: detail.replace(/^[A-Z0-9_]+: /, "").replaceAll("chưa có thẻ", "Chưa có thẻ")
-    };
+  if (outcome.startsWith("TIER_")) {
+    const [, reason, rest] = detail.match(/^([A-Z0-9_]+): (.*)$/) ?? [null, null, detail];
+    const text = rest.replaceAll("chưa có thẻ", "Chưa có thẻ");
+    const why = reason ? TIER_HOLD_REASON[reason] : undefined;
+    return { label, detail: why ? `${why}. ${text}` : text };
+  }
   const [code, ...fields] = detail.split(" ");
   if (!SYNC_CODE.test(code)) return { label, detail };
   return { label, detail: describeSyncCode(code, fields[0] ?? null) };
@@ -254,9 +260,9 @@ const resyncLoyaltyText = ({ loyalty, crmTierCode }: CustomerResyncResult): stri
     case "AGREED":
       return `Hạng thành viên ${tier} đã khớp với CRM.`;
     case "SHADOW":
-      return "Hệ thống đang ở chế độ đối soát, chưa cập nhật hạng thành viên.";
+      return "Hệ thống đang chạy thử đồng bộ hạng, chưa cập nhật hạng thành viên theo CRM.";
     case "MISMATCH":
-      return "Hạng thành viên chưa khớp, đang chờ đối soát.";
+      return "Chưa cập nhật được hạng thành viên vì thông tin khách trên CRM cần kiểm tra lại.";
     case "RESENT":
       return "Đã gửi lại quyền U22 sang CRM, hạng thành viên sẽ được cập nhật sau.";
     case "OFF":

@@ -189,7 +189,7 @@ describe("CRM synchronisation texts", () => {
       log("CONFLICT", "PHONE_IN_USE phone"),
       log("RETRY", "CRM_UNREACHABLE"),
       log("CONFLICT", "CRM_HTTP_400"),
-      log("TIER_MISMATCH", "NO_BASELINE: NCC VIP, CRM MEMBER"),
+      log("TIER_MISMATCH", "CARD_CODE_DIFFERS: NCC VIP, CRM MEMBER"),
       log("TIER_CHANGED", "MEMBER → VIP"),
       log("SOMETHING_NEW", "NEW_CODE")
     ].map(describeSyncLog);
@@ -198,11 +198,11 @@ describe("CRM synchronisation texts", () => {
       "CRM chưa nhận",
       "Chưa gửi được",
       "CRM chưa nhận",
-      "Hạng khác nhau giữa NCC và CRM",
-      "Đổi hạng",
+      "Chưa cập nhật được hạng",
+      "Đổi hạng theo CRM",
       "Đồng bộ"
     ]);
-    expect(rows[3].detail).toBe("NCC VIP, CRM MEMBER");
+    expect(rows[3].detail).toBe("Mã thẻ trên CRM khác NCC. NCC VIP, CRM MEMBER");
     expect(rows.map(({ detail }) => detail).join(" ")).not.toMatch(/[A-Z]+_[A-Z0-9_]+/);
   });
 });
@@ -227,12 +227,12 @@ describe("Đồng bộ lại", () => {
     [
       result({ loyalty: "SHADOW" }),
       "warning",
-      "Đã đồng bộ thông tin khách hàng. Hệ thống đang ở chế độ đối soát, chưa cập nhật hạng thành viên."
+      "Đã đồng bộ thông tin khách hàng. Hệ thống đang chạy thử đồng bộ hạng, chưa cập nhật hạng thành viên theo CRM."
     ],
     [
       result({ loyalty: "MISMATCH" }),
       "warning",
-      "Đã đồng bộ thông tin khách hàng. Hạng thành viên chưa khớp, đang chờ đối soát."
+      "Đã đồng bộ thông tin khách hàng. Chưa cập nhật được hạng thành viên vì thông tin khách trên CRM cần kiểm tra lại."
     ],
     [
       result({ loyalty: "NOT_READY", crmTierCode: null }),
@@ -288,17 +288,17 @@ describe("Đồng bộ lại", () => {
     expect(describeResync(input)).toEqual({ type, content });
   });
 
-  it("shows the tier both sides agreed on when the CRM created the customer", () => {
+  it("shows a tier lowered by the CRM like any other change", () => {
     const log: CustomerSyncLogItem = {
       id: 1,
       direction: "FROM_CRM",
-      outcome: "TIER_BASELINE",
-      detail: "MEMBER",
+      outcome: "TIER_CHANGED",
+      detail: "VIP → MEMBER",
       attempt: null,
       actorName: null,
-      createdAt: "2026-12-18T03:00:00.000Z"
+      createdAt: "2026-12-20T03:00:00.000Z"
     };
-    expect(describeSyncLog(log)).toEqual({ label: "Ghi nhận hạng ban đầu", detail: "MEMBER" });
+    expect(describeSyncLog(log)).toEqual({ label: "Đổi hạng theo CRM", detail: "VIP → MEMBER" });
   });
 
   it("names the customer in the list, and works with a backend that only queues", () => {
