@@ -29,6 +29,12 @@ Nhánh `feat/checkin-app-permissions-notifications`, 21/12/2026. Backend cùng t
 - `src/renderer/src/permissions/checkinAppPermissions.test.ts`: khai báo đúng 2 quyền, chỉ `access`, không route; không có trong `navConfig`; không mở route POS nào; ma trận đọc lại giá trị đã lưu.
 - `src/renderer/src/features/userRoles/UserRolesPage.checkinApp.test.tsx`: nhóm cha và đúng 2 dòng con; chỉ ô Truy cập dùng được; nhóm cha bật cả hai; trạng thái indeterminate; payload lưu chỉ có `access` và giữ quyền cũ; tải lại hiển thị đúng.
 
+- `e2e/electron/checkin-app-permissions.spec.ts` (Electron thật, cửa sổ 1024x768, backend local nhánh Backend cùng tên trỏ DB DEV, nhóm QA "QA-CHECKIN Lịch chiếu"):
+  1. POS mới: nhóm "Ứng dụng Check-in" hiển thị đủ hai dòng, không tràn ngang trang, nút "Lưu thay đổi" nằm trong màn hình; cấp Check-in → lưu → backend có `checkin_app_checkin.access = true` → tải lại vẫn tích; thu hồi → lưu → `false`; `Lịch chiếu` không đổi.
+  2. POS bản cũ (build không có hai key, đặt `CHECKIN_E2E_LEGACY_APP_DIR`): mở cùng nhóm, không có nhóm "Ứng dụng Check-in", bấm "Lưu thay đổi" → hai quyền Check-in đã cấp **vẫn còn** trên backend.
+
+  Kết quả 21/12/2026: **PASS 2/2** (POS cũ = build 18/12 của nhánh `release/ncc-golive-202612`, chỉ chạy, không sửa nhánh đó). Lệnh chạy ở đầu file spec.
+
 ## Kiểm tra trên máy (1024x768)
 
 1. `npm run dev` trên nhánh này, endpoint backend DEV (hoặc backend local có nhánh Backend cùng tên).
