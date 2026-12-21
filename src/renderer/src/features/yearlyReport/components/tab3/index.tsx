@@ -4,6 +4,7 @@ import DateRangeRequiredEmptyState from "@renderer/features/staffRevenueReport/c
 import { formatMoney } from "@renderer/lib/utils";
 import { YearlyReportFilmDetail, YearlyReportManufacturerDetail } from "@shared/types";
 import FullHeightTabs from "@renderer/components/FullHeightTabs";
+import { Tooltip } from "antd";
 import type { TabsProps } from "antd";
 import { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
@@ -22,25 +23,37 @@ export interface TreeRow {
   name: string;
   isSummary?: boolean;
   children?: TreeRow[];
-  [key: string]: string | number | boolean | TreeRow[] | undefined;
+  [key: string]: string | number | boolean | TreeRow[] | null | undefined;
 }
 
-const renderMoney = (value: number | undefined) => {
+const renderMoney = (value: number | null | undefined) => {
+  if (value === null) {
+    return (
+      <Tooltip title="Có vé chưa xác định được doanh thu căn cứ chia. Xem chi tiết ở Quản lý phân chia doanh thu.">
+        <span className="cursor-help">—</span>
+      </Tooltip>
+    );
+  }
   if (!value) return "";
   return formatMoney(value);
 };
+
+/** Cộng doanh thu đối tác; một phần chưa xác định (`null`) thì tổng cũng chưa xác định. */
+const addPartnerRevenue = (total: TreeRow[string], value: TreeRow[string]): number | null =>
+  total === null || value === null ? null : Number(total || 0) + Number(value || 0);
 
 const buildFilmRow = (film: YearlyReportFilmDetail, key: string): TreeRow => {
   const row: TreeRow = {
     key,
     name: film.filmName,
-    totalPartnerRevenue: film.totalPartnerRevenue || 0,
+    totalPartnerRevenue: film.totalPartnerRevenue === null ? null : film.totalPartnerRevenue || 0,
     totalRevenue: film.totalRevenue || 0
   };
 
   QUARTERS.forEach((quarter) => {
     const detail = getQuarterDetail(film.quarters, quarter);
-    row[`q${quarter}PartnerRevenue`] = detail.partnerRevenue || 0;
+    row[`q${quarter}PartnerRevenue`] =
+      detail.partnerRevenue === null ? null : detail.partnerRevenue || 0;
     row[`q${quarter}Revenue`] = detail.totalRevenue || 0;
   });
 
@@ -68,14 +81,14 @@ const buildManufacturerRow = (
   });
 
   children.forEach((child) => {
-    row.totalPartnerRevenue =
-      Number(row.totalPartnerRevenue || 0) + Number(child.totalPartnerRevenue || 0);
+    row.totalPartnerRevenue = addPartnerRevenue(row.totalPartnerRevenue, child.totalPartnerRevenue);
     row.totalRevenue = Number(row.totalRevenue || 0) + Number(child.totalRevenue || 0);
 
     QUARTERS.forEach((quarter) => {
-      row[`q${quarter}PartnerRevenue`] =
-        Number(row[`q${quarter}PartnerRevenue`] || 0) +
-        Number(child[`q${quarter}PartnerRevenue`] || 0);
+      row[`q${quarter}PartnerRevenue`] = addPartnerRevenue(
+        row[`q${quarter}PartnerRevenue`],
+        child[`q${quarter}PartnerRevenue`]
+      );
       row[`q${quarter}Revenue`] =
         Number(row[`q${quarter}Revenue`] || 0) + Number(child[`q${quarter}Revenue`] || 0);
     });
@@ -124,7 +137,7 @@ const Tab3 = () => {
             key: "totalPartnerRevenue",
             align: "right",
             width: 150,
-            render: (value: number | undefined) => renderMoney(value)
+            render: (value: number | null | undefined) => renderMoney(value)
           },
           {
             title: "Tổng doanh thu",
@@ -132,7 +145,7 @@ const Tab3 = () => {
             key: "totalRevenue",
             align: "right",
             width: 150,
-            render: (value: number | undefined) => renderMoney(value)
+            render: (value: number | null | undefined) => renderMoney(value)
           }
         ],
         fixed: "right"

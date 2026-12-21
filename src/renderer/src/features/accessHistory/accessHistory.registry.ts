@@ -122,7 +122,12 @@ const COMMON_FIELDS: Record<string, AuditFieldDefinition> = {
   total: field("Tổng tiền", "money", 30),
   quantity: field("Số lượng", "number", 30),
   percent: field("Tỷ lệ", "number", 40),
-  orderNo: field("Thứ tự hiển thị", "number", 70)
+  orderNo: field("Thứ tự hiển thị", "number", 70),
+  imageUrl: field("Ảnh", "text", 45),
+  pictureUrl: field("Ảnh", "text", 45),
+  posterUrl: field("Ảnh poster", "text", 45),
+  trailerUrl: field("Trailer", "text", 46),
+  videoUrl: field("Video", "text", 46)
 };
 
 const relationField = (
@@ -236,7 +241,8 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       }),
       languageCode: field("Ngôn ngữ", "text", 20),
       ageAbove: field("Độ tuổi tối thiểu", "number", 18),
-      proposedPrice: field("Giá vé đề xuất", "money", 19),
+      // Cộng vào giá vé của suất chiếu áp dụng bảng giá cũ (LEGACY); suất CONFIG không dùng.
+      proposedPrice: field("Giá cộng thêm", "money", 19),
       sellOnline: field("Bán vé online", "boolean", 6, {
         booleanLabels: { true: "Đang bật", false: "Đang tắt" }
       }),
@@ -429,6 +435,29 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       priceSun: field("Giá Chủ nhật", "money", 7)
     }
   },
+  // Danh sách giá vé → tab "Cấu hình phụ thu vé": BE ghi StaffAuditLog model `TicketSurchargeConfig` (EntityId = 1)
+  // mỗi lần lưu có thay đổi (PUT /api/pos/ticket-surcharge/config), đủ giá trị trước → sau. Nguồn cấu hình phụ thu duy
+  // nhất.
+  TicketSurchargeConfig: {
+    label: "Phụ thu giá vé",
+    sentenceLabel: "cấu hình phụ thu giá vé",
+    entityNamePaths: [],
+    fixedEntityLabel: "Cấu hình phụ thu vé (Danh sách giá vé)",
+    allowCommonFields: false,
+    summaryVisibleCount: 8,
+    fields: {
+      isEnabled: field("Tự động cộng phụ thu", "boolean", 1, {
+        booleanLabels: { true: "Bật", false: "Tắt" }
+      }),
+      normalSeatSurcharge: field("Phụ thu ghế thường", "money", 2),
+      vipSeatSurcharge: field("Phụ thu ghế VIP", "money", 3),
+      coupleSeatSurcharge: field("Phụ thu ghế đôi (cặp)", "money", 4),
+      normal3DSurcharge: field("Phụ thu 3D ngày thường", "money", 5),
+      holiday3DSurcharge: field("Phụ thu 3D cuối tuần/ngày lễ", "money", 6),
+      longFilmMinDuration: field("Phim dài từ (phút)", "number", 7),
+      longFilmSurcharge: field("Phụ thu phim dài", "money", 8)
+    }
+  },
   // Danh sách ngày: BE ghi StaffAuditLog khi đánh dấu / đổi tên / bỏ đánh dấu ngày lễ, đổi "Giá vé áp dụng" của
   // ngày lễ, bật/tắt "Không áp ưu đãi" (EntityId = ngày, UPDATE) và khi "Khởi tạo năm" (EntityId = năm, CREATE).
   // Ngày lễ hoặc ngày không áp ưu đãi quyết định ưu đãi U22 có được áp hay không.
@@ -497,6 +526,22 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       reason: field("Lý do", "text", 13, { omitWhenEmpty: true }),
       dateValue: field("Ngày chiếu", "date", 14, { visibleIn: DETAIL_CONTEXTS }),
       time: field("Giờ chiếu", "text", 15, { visibleIn: DETAIL_CONTEXTS }),
+      // Cấu hình phụ thu vé (tab Danh sách giá vé): giá bảng = giá vé cơ bản + phụ thu (CONFIG) hoặc cơ chế cũ
+      // Pricing + giá cộng thêm của phim (LEGACY, công tắc tắt).
+      surchargeMode: field("Cách tính phụ thu", "status", 16, {
+        visibleIn: DETAIL_CONTEXTS,
+        omitWhenEmpty: true,
+        valueLabels: {
+          CONFIG: "Theo cấu hình phụ thu vé",
+          LEGACY: "Cơ chế cũ (giá cộng thêm của phim)"
+        }
+      }),
+      filmSurcharge: field("Phụ thu phim dài trong giá", "money", 17, {
+        visibleIn: DETAIL_CONTEXTS,
+        omitWhenEmpty: true
+      }),
+      surchargeConfigVersion: field("Phiên bản cấu hình phụ thu", "number", 90, HIDDEN),
+      priceBreakdown: field("Chi tiết phụ thu", "json", 90, HIDDEN),
       // Trùng/thuần kỹ thuật: đã có Nguồn giá, Khung giờ, giá đã lưu.
       priceMode: field("Chế độ giá", "status", 90, HIDDEN),
       baseDateTypeId: field("Loại ngày gốc", "number", 90, HIDDEN),
@@ -547,6 +592,62 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       deleted: COMMON_FIELDS.deleted
     }
   },
+  // Hệ thống › Quản lý SmartPOS: BE ghi StaffAuditLog model `VnpaySposTerminal` (EntityId = mã SmartPOS NCC) khi thêm
+  // máy (CREATE, đủ cột) và khi sửa (UPDATE, chỉ cột đổi), gồm cả danh sách quầy dùng chung (`posShortNames`, các mã
+  // quầy cách nhau dấu phẩy). Máy bị chuyển bớt quầy sang máy khác cũng có một dòng UPDATE riêng.
+  VnpaySposTerminal: {
+    label: "SmartPOS",
+    sentenceLabel: "máy SmartPOS",
+    entityNamePaths: ["terminalName"],
+    allowCommonFields: false,
+    fields: {
+      terminalName: field("Tên máy", "text", 1),
+      posShortNames: field("Quầy sử dụng", "text", 2),
+      isActive: field("Trạng thái", "boolean", 3, {
+        booleanLabels: { true: "Đang bật", false: "Đang tắt" }
+      }),
+      merchantId: field("Merchant Code (VNPay)", "text", 4),
+      terminalId: field("Terminal Code (VNPay)", "text", 5),
+      supportedPaymentTypes: field("Hình thức thanh toán", "text", 6)
+    }
+  },
+  // Quản lý bài viết: BE ghi StaffAuditLog model `News` (`api/pos/news`, `toAuditValues`): CREATE là ảnh chụp các
+  // cột ghi, UPDATE chỉ các cột đổi. Nhãn theo form Thêm/Sửa bài viết. `full` được BE rút gọn thành "[HTML n ký tự]".
+  // Ẩn những gì người dùng không thao tác trên POS: `endDate` (bài viết không còn ngày kết thúc, BE tự ghi 2099-12-31
+  // khi tạo hoặc ghi bài Công khai), `pictureId` (ảnh cũ, BE tự xóa khi đổi ảnh đại diện) và các cột POS không cho sửa.
+  News: {
+    label: "Bài viết",
+    sentenceLabel: "bài viết",
+    entityNamePaths: ["title"],
+    allowCommonFields: false,
+    fields: {
+      title: field("Tiêu đề", "text", 1),
+      published: field("Trạng thái", "boolean", 2, {
+        booleanLabels: { true: "Công khai", false: "Đang ẩn" }
+      }),
+      // BE ghi nội dung là "[HTML n ký tự]": chỉ báo đã sửa, không hiện chuỗi này.
+      full: field("Nội dung", "text", 3, {
+        changedText: "Đã chỉnh sửa nội dung",
+        presentText: "Đã soạn nội dung"
+      }),
+      imageUrl: field("Ảnh đại diện", "text", 4),
+      short: field("Tóm tắt", "text", 5),
+      zoneId: field("Nhóm bài viết", "number", 6),
+      startDate: field("Thời gian hiển thị", "datetime", 7),
+      isHot: field("Tin nổi bật", "boolean", 8, {
+        booleanLabels: { true: "Nổi bật", false: "Không nổi bật" }
+      }),
+      pictureIds: field("Ảnh bài viết (Giới thiệu)", "text", 9),
+      endDate: field("Ngày kết thúc", "date", 90, HIDDEN),
+      pictureId: field("Ảnh (cũ)", "number", 90, HIDDEN),
+      orderNo: field("Thứ tự hiển thị", "number", 90, HIDDEN),
+      allowComments: field("Cho phép bình luận", "boolean", 90, HIDDEN),
+      isFocus: field("Tiêu điểm", "boolean", 90, HIDDEN),
+      metaTitle: field("Tiêu đề SEO", "text", 90, HIDDEN),
+      metaDescription: field("Mô tả SEO", "text", 90, HIDDEN),
+      metaKeywords: field("Từ khóa SEO", "text", 90, HIDDEN)
+    }
+  },
   // Quản lý Liên hoan phim: BE ghi StaffAuditLog model `Festival` (`utils/festival-audit.ts`). CREATE/DELETE là ảnh
   // chụp (kèm `films` một dòng "1. Tên (#id); 2. ..." và `filmCount`); UPDATE chỉ các trường đổi, phim thay đổi là
   // dòng chữ (`addedFilms`...), kèm `operation` (công khai/ẩn/kéo dài/rút ngắn hiển thị) và `impactAcknowledged`.
@@ -595,6 +696,33 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
         }
       }),
       deleted: COMMON_FIELDS.deleted
+    }
+  },
+  MemberCustomer: {
+    label: "Khách hàng",
+    sentenceLabel: "khách hàng",
+    entityNamePaths: ["fullName"],
+    allowCommonFields: false,
+    summaryVisibleCount: 3,
+    fields: {
+      u22: field("Yêu cầu U22", "status", 1, {
+        valueLabels: { PENDING: "Chờ duyệt", APPROVED: "Đã duyệt", REJECTED: "Đã từ chối" }
+      }),
+      accountLocked: field("Tài khoản", "boolean", 1, {
+        booleanLabels: { true: "Đã khóa", false: "Không khóa" }
+      }),
+      lockReason: field("Lý do khóa, mở khóa", "text", 2, { afterOnly: true }),
+      reason: field("Lý do từ chối", "text", 2, { afterOnly: true }),
+      validUntil: field("U22 hết hạn", "date", 3, { afterOnly: true }),
+      cardCode: field("Mã thẻ", "text", 4),
+      fullName: field("Họ và tên", "text", 5),
+      mobile: field("Số điện thoại", "text", 6),
+      email: field("Email", "text", 7),
+      birthDay: field("Ngày sinh", "date", 8),
+      sex: field("Giới tính", "boolean", 9, { booleanLabels: { true: "Nam", false: "Nữ" } }),
+      idCard: field("Số CCCD", "text", 10),
+      studentIdCard: field("Mã HSSV", "text", 11),
+      address: field("Địa chỉ", "text", 12)
     }
   },
   Customer: USER_ACCOUNT_MODEL_DEFINITION,
@@ -677,6 +805,11 @@ const SENSITIVE_FIELD_PATTERNS = [
   /^transactionid$/
 ];
 
+/**
+ * Trường kỹ thuật: khóa, phiên bản, dấu thời gian/người tạo-sửa, cấu hình cửa hàng/ACL, phân trang, SEO, `pictureId`
+ * (mã ảnh của bảng Picture). KHÔNG phải trường kỹ thuật: nội dung người dùng nhìn thấy như ảnh/video (`imageUrl`,
+ * `posterUrl`, `trailerUrl`…) — xem docs/agents/access-history.md.
+ */
 const TECHNICAL_FIELDS = new Set([
   "id",
   // Bộ đếm khóa lạc quan (vd. U22PriceConfig.version): không phải nội dung nghiệp vụ.
@@ -694,11 +827,6 @@ const TECHNICAL_FIELDS = new Set([
   "subjecttoacl",
   "limitedtostores",
   "pictureid",
-  "pictureurl",
-  "imageurl",
-  "posterurl",
-  "trailerurl",
-  "videourl",
   "metadescription",
   "metakeyword",
   "metakeywords",
@@ -737,7 +865,7 @@ export const isSensitiveAuditField = (path: string) => {
 
 /**
  * Field kỹ thuật bị ẩn khỏi nội dung thay đổi, trừ khi model khai báo rõ field đó là nội dung nghiệp vụ
- * (vd `imageUrl` của SeatIconConfig chính là ảnh icon được đổi).
+ * (trường kỹ thuật là khóa, phiên bản, dấu thời gian…; ảnh/video như `imageUrl` là nội dung, không bị ẩn ở đây).
  */
 export const isTechnicalAuditField = (path: string, model?: string | null) => {
   if (!TECHNICAL_FIELDS.has(normalizePolicyKey(path))) return false;

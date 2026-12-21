@@ -2,8 +2,8 @@ import { useReportRevenueByFilm } from "@renderer/hooks/reports/useReportRevenue
 import RefreshButton from "@renderer/components/RefreshButton";
 import { filterEmptyValues, formatMoney, formatNumber } from "@renderer/lib/utils";
 import FullHeightTabs from "@renderer/components/FullHeightTabs";
-import type { PlanScreen, RevenuesByFilmProps } from "@shared/types";
-import type { TabsProps } from "antd";
+import type { PlanScreen, RevenuesByFilmProps, SurchargeReportAmounts } from "@shared/types";
+import { Tooltip, type TabsProps } from "antd";
 import { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
 import { useMemo, useState } from "react";
@@ -56,6 +56,14 @@ export type Row = {
   paperVoucherExcess: number;
   /** Phần đơn trả bằng voucher giấy: không phải cột, chỉ để tính "Thực nộp". */
   paperVoucherApplied: number;
+  /** Cột "Phụ thu": phụ thu phân bổ NCC của các vé cơ chế mới đã phân bổ (backend tính). */
+  allocatedSurcharge: number;
+  /** Số vé cơ chế cũ (không tách phụ thu): không tính vào `allocatedSurcharge`. */
+  surchargeLegacyQuantity: number;
+  /** Số vé chưa xác định được phụ thu phân bổ (không tính vào `allocatedSurcharge`). */
+  surchargeUnknownQuantity: number;
+  /** Phần của số trên: vé có khuyến mại chưa có quy tắc phân bổ phụ thu. */
+  surchargePendingDiscountQuantity: number;
   children?: Row[];
 };
 
@@ -96,6 +104,109 @@ export const buildPaperVoucherColumns = <
     render: (value?: number) => formatMoney(value ?? 0)
   }
 ];
+
+type SurchargeFields =
+  | "allocatedSurcharge"
+  | "surchargeLegacyQuantity"
+  | "surchargeUnknownQuantity"
+  | "surchargePendingDiscountQuantity";
+type SurchargeAmounts = Pick<Row, SurchargeFields | "totalQuantity">;
+
+export const SURCHARGE_COLUMN_TITLE = "Phụ thu";
+export const SURCHARGE_COLUMN_TOOLTIP =
+  "Phụ thu phân bổ NCC của các vé được ghi nhận doanh thu: phụ thu sau Discount (Thiết lập giảm giá, NCC và chủ phim " +
+  "cùng chịu); Promotion (chiến dịch CRM, voucher khuyến mại, đổi điểm) do NCC chịu và voucher giấy không làm giảm. " +
+  "Vé theo cơ chế cũ không tách phụ thu.";
+
+/**
+ * Trường "Phụ thu" (phụ thu phân bổ NCC) của báo cáo. Backend cũ không trả `allocatedSurcharge`: mọi vé tính
+ * doanh thu coi là chưa xác định phụ thu (không hiển thị 0).
+ */
+export const getSurchargeReportAmounts = (
+  source: SurchargeReportAmounts | undefined,
+  totalQuantity: number
+): Pick<Row, SurchargeFields> =>
+  source?.allocatedSurcharge === undefined || source?.allocatedSurcharge === null
+    ? {
+        allocatedSurcharge: 0,
+        surchargeLegacyQuantity: 0,
+        surchargeUnknownQuantity: totalQuantity || 0,
+        surchargePendingDiscountQuantity: 0
+      }
+    : {
+        allocatedSurcharge: source.allocatedSurcharge,
+        surchargeLegacyQuantity: source.surchargeLegacyQuantity ?? 0,
+        surchargeUnknownQuantity: source.surchargeUnknownQuantity ?? 0,
+        surchargePendingDiscountQuantity: source.surchargePendingDiscountQuantity ?? 0
+      };
+
+/**
+ * Giá trị ô "Phụ thu": null khi không vé nào được phân bổ phụ thu (toàn vé cơ chế cũ hoặc chưa xác định: hiển thị
+ * "—", Excel để trống), còn lại là phụ thu phân bổ NCC của các vé đã phân bổ (kèm cảnh báo khi còn vé khác).
+ */
+export const getSurchargeValue = (row: SurchargeAmounts): number | null => {
+  const excludedQuantity = (row.surchargeLegacyQuantity ?? 0) + (row.surchargeUnknownQuantity ?? 0);
+  const isNothingAllocated =
+    excludedQuantity > 0 &&
+    row.allocatedSurcharge === 0 &&
+    excludedQuantity >= (row.totalQuantity || 0);
+  return isNothingAllocated ? null : row.allocatedSurcharge;
+};
+
+/**
+ * Ghi chú khi có vé không nằm trong số tiền (tooltip, ghi chú ô Excel): vé cơ chế cũ (không tách phụ thu), vé chưa
+ * xác định (thiếu snapshot / không rõ cơ chế) và vé có khoản giảm chưa có quy tắc phân bổ.
+ */
+export const getSurchargeNote = (row: SurchargeAmounts): string | undefined => {
+  const legacyQuantity = row.surchargeLegacyQuantity ?? 0;
+  const unknownQuantity = row.surchargeUnknownQuantity ?? 0;
+  if (legacyQuantity <= 0 && unknownQuantity <= 0) return undefined;
+  const pendingQuantity = Math.min(row.surchargePendingDiscountQuantity ?? 0, unknownQuantity);
+  const missingQuantity = unknownQuantity - pendingQuantity;
+  const reasons = [
+    legacyQuantity > 0
+      ? `${formatNumber(legacyQuantity)} vé theo cơ chế cũ (suất định giá trước khi áp dụng tách phụ thu, không tách phụ thu)`
+      : null,
+    missingQuantity > 0
+      ? `${formatNumber(missingQuantity)} vé chưa xác định được phụ thu (cơ chế mới nhưng thiếu snapshot hoặc ` +
+        "không theo giá bảng, hoặc chưa xác định được cơ chế)"
+      : null,
+    pendingQuantity > 0
+      ? `${formatNumber(pendingQuantity)} vé có khoản giảm chưa có quy tắc phân bổ phụ thu`
+      : null
+  ].filter(Boolean);
+  return `Không tính vào phụ thu: ${reasons.join("; ")}.`;
+};
+
+export const renderSurcharge = (row: SurchargeAmounts) => {
+  const value = getSurchargeValue(row);
+  const note = getSurchargeNote(row);
+  const text = value === null ? "—" : formatMoney(value);
+  if (!note) return text;
+  return (
+    <Tooltip title={note}>
+      <span className="cursor-help">
+        {text}
+        {value !== null && <span className="text-amber-600">*</span>}
+      </span>
+    </Tooltip>
+  );
+};
+
+/** Cột "Phụ thu": ngay trước "Tổng doanh thu sau KM" (lọc theo nhân viên: trước nhóm thanh toán). */
+export const buildSurchargeColumn = <T extends SurchargeAmounts>(
+  width = 130
+): ColumnsType<T>[number] => ({
+  title: (
+    <Tooltip title={SURCHARGE_COLUMN_TOOLTIP}>
+      <span className="cursor-help">{SURCHARGE_COLUMN_TITLE}</span>
+    </Tooltip>
+  ),
+  key: "allocatedSurcharge",
+  width,
+  align: "right",
+  render: (_: unknown, row: T) => renderSurcharge(row)
+});
 
 export const getRevenueColumnMode = (filterValues: ValuesProps): RevenueColumnMode => {
   if (filterValues.manufacturerId) {
@@ -168,7 +279,8 @@ export const buildRevenueByFilmRows = (revenuesByFilm: RevenuesByFilmProps[] = [
         discountPartner: crmDiscount.discountPartner ?? p.discountPartner ?? 0,
         discountTotal: crmDiscount.discountTotal ?? p.discountTotal ?? 0,
         internalDiscountTotal: internalDiscount.discountTotal ?? 0,
-        ...getPaperVoucherReportAmounts(p)
+        ...getPaperVoucherReportAmounts(p),
+        ...getSurchargeReportAmounts(p, p.totalQuantity)
       };
     });
 
@@ -202,6 +314,7 @@ export const buildRevenueByFilmRows = (revenuesByFilm: RevenuesByFilmProps[] = [
       discountTotal: children.reduce((sum, row) => sum + row.discountTotal, 0),
       internalDiscountTotal: children.reduce((sum, row) => sum + row.internalDiscountTotal, 0),
       ...getPaperVoucherReportAmounts(film),
+      ...getSurchargeReportAmounts(film, film.totalQuantity),
       children
     };
   });
@@ -329,8 +442,10 @@ const RevenueByFilm = ({ dateType }: { dateType: number }) => {
       align: "right",
       width: 150
     },
+    // Bảng trên POS là báo cáo nội bộ NCC kể cả khi lọc theo hãng phim: có "Phụ thu" (sau "Tổng doanh thu", chế độ
+    // này không có cột KM / Tổng doanh thu sau KM). Excel cho chủ phim dựng riêng từ projection của backend.
     ...(columnMode === "manufacturer"
-      ? []
+      ? [buildSurchargeColumn<Row>()]
       : [
           {
             title: "Khuyến mại",
@@ -348,6 +463,8 @@ const RevenueByFilm = ({ dateType }: { dateType: number }) => {
             align: "right" as const,
             render: (value: number) => formatMoney(value)
           },
+          // "Phụ thu" ngay trước "Tổng doanh thu sau KM"; lọc theo nhân viên (không có cột đó): trước nhóm thanh toán.
+          buildSurchargeColumn<Row>(),
           ...(columnMode === "user"
             ? [
                 {
@@ -417,6 +534,7 @@ const RevenueByFilm = ({ dateType }: { dateType: number }) => {
             totalRevenueOffline={reportData?.totalRevenueOffline}
             columnMode={columnMode}
             showPaperVoucherColumns
+            showSurchargeColumn
           />
         </div>
       ) : (
@@ -455,6 +573,7 @@ const RevenueByFilm = ({ dateType }: { dateType: number }) => {
                 employeeName={filterValues?.userName}
                 manufacturerName={filterValues?.manufacturerName}
                 columnMode={columnMode}
+                filmOwnerRequest={params}
               />
             )}
           </div>

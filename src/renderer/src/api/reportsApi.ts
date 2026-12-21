@@ -2,6 +2,7 @@ import { api } from "@renderer/api/client";
 import {
   DiscountOfflineUsageReportResponse,
   ExamineTicketByPlanProps,
+  FilmOwnerRevenueReportProps,
   MonthlyReportPlanProps,
   MonthlyReportRoomProps,
   MonthlyReportTicketProps,
@@ -9,8 +10,8 @@ import {
   ReportMonthlyRevenueTicketByStaffProps,
   ReportRevenueFilmByStaffProps,
   ReportRevenueFilmProps,
+  ReportRevenueSharingByFilmResponse,
   ReportRevenueSharingDetailResponse,
-  ReportRevenueSharingProps,
   ReportRevenueStaffProps,
   ReportU22UsageProps,
   ReportVoucherUsageProps,
@@ -74,6 +75,16 @@ export const reportsApi = {
     const res = await api.post("/api/reports/revenue-by-film", dto);
     return res.data;
   },
+  /**
+   * Báo cáo doanh thu theo phim cho chủ phim (bắt buộc `manufacturerId`): giá và doanh thu không gồm phụ thu.
+   * 409 `FILM_OWNER_REVENUE_SURCHARGE_UNRESOLVED` khi còn vé chưa xác định phụ thu (không trả dữ liệu).
+   */
+  getFilmOwnerRevenueByFilm: async (
+    dto: ReportRevenueByFilmDto
+  ): Promise<FilmOwnerRevenueReportProps> => {
+    const res = await api.post("/api/reports/revenue-by-film/film-owner", dto);
+    return res.data;
+  },
   getReportRevenueDayInMonth: async (
     dto: ReportRevenueByFilmDto
   ): Promise<ReportMonthlyRevenueTicketByStaffProps> => {
@@ -122,8 +133,8 @@ export const reportsApi = {
   },
   getReportRevenueSharing: async (
     dto?: ReportRevenueSharingDto
-  ): Promise<ReportRevenueSharingProps[]> => {
-    const res = await api.post("/api/reports/revenue-sharing", dto);
+  ): Promise<ReportRevenueSharingByFilmResponse> => {
+    const res = await api.post("/api/reports/revenue-sharing/by-film", dto);
     return res.data;
   },
   getReportRevenueSharingDetails: async (

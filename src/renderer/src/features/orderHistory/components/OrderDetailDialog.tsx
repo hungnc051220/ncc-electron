@@ -59,6 +59,7 @@ import { useLocation, useNavigate } from "react-router";
 import { usePermission } from "@renderer/permissions/usePermission";
 import InvitationTicketPreview from "./InvitationTicketPreview";
 import { OrderPaperVoucherLines, OrderPaperVoucherPaymentRows } from "./OrderPaperVoucherPayment";
+import SmartPosOrderInfo from "@renderer/features/vnpaySpos/components/SmartPosOrderInfo";
 import { PAPER_VOUCHER_PAYMENT_LABELS } from "./OrderPaperVoucherPayment.utils";
 import {
   canExportOrderETicket,
@@ -249,6 +250,7 @@ const OrderDetailDialog = ({
    * `ready` (dòng danh sách/cache cũ) chưa biết đơn có voucher hay không nên không hiện số tiền trả.
    */
   const paperVoucher = isDetailReady ? (currentDetail?.paperVoucher ?? null) : null;
+  const u22Surcharge = currentDetail?.u22Surcharge;
   const currentOrderId = currentOrder?.id ?? 0;
   const currentPlanScreeningId =
     currentDetail?.planScreening?.id ?? currentOrder?.planScreenId ?? 0;
@@ -1568,6 +1570,18 @@ const OrderDetailDialog = ({
                     valueClassName: "text-rose-600"
                   }
                 )}
+                {u22Surcharge && (u22Surcharge.versionSurcharge || u22Surcharge.filmSurcharge) ? (
+                  <>
+                    {renderInfoRow("Giá U22", formatMoney(u22Surcharge.u22ConfigPrice))}
+                    {!!u22Surcharge.versionSurcharge &&
+                      renderInfoRow("Phụ thu 3D", `+${formatMoney(u22Surcharge.versionSurcharge)}`)}
+                    {!!u22Surcharge.filmSurcharge &&
+                      renderInfoRow(
+                        "Phụ thu phim dài",
+                        `+${formatMoney(u22Surcharge.filmSurcharge)}`
+                      )}
+                  </>
+                ) : null}
                 {renderInfoRow("Điểm thưởng đã áp dụng", `-${formatMoney(pricePointReward)}`, {
                   valueClassName: "text-rose-600"
                 })}
@@ -1599,6 +1613,11 @@ const OrderDetailDialog = ({
         )}
 
         {paperVoucher && <OrderPaperVoucherLines paperVoucher={paperVoucher} />}
+
+        {currentOrder?.id &&
+          resolvePaymentType(currentOrder.paymentMethodSystemName) === PaymentType.VNPAY_SPOS && (
+            <SmartPosOrderInfo orderId={currentOrder.id} />
+          )}
 
         {hasCancelTickets && (
           <section className="h-fit self-start rounded-xl border border-rose-200 bg-rose-50/70 p-3 dark:border-rose-500/20 dark:bg-rose-500/5">

@@ -13,9 +13,13 @@ import {
   formatMoney
 } from "@renderer/lib/utils";
 import { usePermission } from "@renderer/permissions/usePermission";
+import { useMissingInvoices } from "@renderer/hooks/invoices/useMissingInvoices";
+import { usePendingInvoices } from "@renderer/hooks/invoices/usePendingInvoices";
+import { invoicesKeys } from "@renderer/hooks/invoices/keys";
 import { InvoiceProps, InvoiceStatus } from "@shared/types";
-import type { PaginationProps, TableProps } from "antd";
-import { Button, Dropdown } from "antd";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
+import type { PaginationProps, TableProps, TabsProps } from "antd";
+import { Badge, Button, Dropdown, Tabs } from "antd";
 import { DownloadIcon, Eye, RefreshCcw, SquarePen } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import InvoiceDialog from "./components/InvoiceDialog";
@@ -24,6 +28,12 @@ import UpdateStatusInvoiceDialog from "./components/UpdateStatusInvoiceDialog";
 import dayjs from "dayjs";
 import OrderDetailDialog from "../orderHistory/components/OrderDetailDialog";
 import { exportInvoicesExcel, fetchAllInvoicesForExport } from "./components/exportInvoicesExcel";
+import FailedInvoicesTab from "./components/FailedInvoicesTab";
+import MissingInvoicesTab from "./components/MissingInvoicesTab";
+import { isFailedWalkIn } from "./missingInvoice.utils";
+import { getIssueModeLabel, isInvoiceEditable } from "./invoiceRequest.utils";
+
+type InvoicesTab = "all" | "pending" | "missing";
 
 const InvoicesPage = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -34,6 +44,7 @@ const InvoicesPage = () => {
   const [dialogViewOrderDetailOpen, setDialogViewOrderDetailOpen] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [activeTab, setActiveTab] = useState<InvoicesTab>("all");
   const { message } = useAntdApp();
 
   const params = useMemo(
@@ -45,18 +56,43 @@ const InvoicesPage = () => {
   );
 
   const { data: invoices, isFetching, refetch } = useInvoices(params);
+  const pendingInvoices = usePendingInvoices();
+  const missingInvoices = useMissingInvoices();
+  const queryClient = useQueryClient();
+  const refetchingInvoices = useIsFetching({ queryKey: invoicesKeys.all });
+  const failedCount =
+    (pendingInvoices.data?.total ?? 0) +
+    (missingInvoices.data?.items.filter(isFailedWalkIn).length ?? 0);
   const { can } = usePermission();
   const canView = can("invoices", "view");
   const canUpdate = can("invoices", "update");
+  const canExport = can("invoices", "export");
 
-  const handleViewOrderDetail = useCallback((item: InvoiceProps) => {
-    if (!item.order?.id) {
-      return;
-    }
+  const tabItems: TabsProps["items"] = [
+    { key: "all", label: "Tất cả hóa đơn" },
+    {
+      key: "pending",
+      label: (
+        <span className="inline-flex items-center gap-2">
+          Xuất lỗi
+          <Badge count={failedCount} size="small" />
+        </span>
+      )
+    },
+    { key: "missing", label: "Chưa có hóa đơn" }
+  ];
 
-    setSelectedOrderId(item.order.id);
+  const handleViewOrder = useCallback((orderId: number) => {
+    setSelectedOrderId(orderId);
     setDialogViewOrderDetailOpen(true);
   }, []);
+
+  const handleViewOrderDetail = useCallback(
+    (item: InvoiceProps) => {
+      if (item.order?.id) handleViewOrder(item.order.id);
+    },
+    [handleViewOrder]
+  );
 
   const handleEdit = useCallback((item: InvoiceProps) => {
     setSelectedItem(item);
@@ -128,11 +164,11 @@ const InvoicesPage = () => {
     }
   }, [message]);
 
-  const actionItems = [
+  const getActionItems = (record: InvoiceProps) => [
     ...(canView
       ? [{ key: "view-order-detail", icon: <Eye size={16} />, label: "Xem chi tiết đơn" }]
       : []),
-    ...(canUpdate
+    ...(canUpdate && isInvoiceEditable(record)
       ? [
           { key: "edit", icon: <SquarePen size={16} />, label: "Cập nhật" },
           { key: "update-status", icon: <RefreshCcw size={16} />, label: "Thay đổi trạng thái" }
@@ -192,6 +228,13 @@ const InvoicesPage = () => {
           b.invoiceType === "personal" ? "Cá nhân" : "Đơn vị"
         ),
       render: (value: string) => (value === "personal" ? "Cá nhân" : "Đơn vị")
+    },
+    {
+      title: "Chế độ xuất",
+      key: "issueMode",
+      dataIndex: "issueMode",
+      sorter: (a, b) => compareText(getIssueModeLabel(a.issueMode), getIssueModeLabel(b.issueMode)),
+      render: (value: InvoiceProps["issueMode"]) => getIssueModeLabel(value)
     },
     {
       title: "Mã vé",
@@ -262,34 +305,38 @@ const InvoicesPage = () => {
       render: (status: InvoiceStatus) => <InvoiceStatusBadge status={status} />,
       fixed: "right"
     },
-    ...(actionItems.length
+    ...(canView || canUpdate
       ? [
           {
             title: "",
             key: "operation",
             width: 50,
-            render: (_: unknown, record: InvoiceProps) => (
-              <Dropdown
-                menu={{
-                  items: actionItems,
-                  onClick: (e) => {
-                    if (e.key === "view-order-detail") {
-                      handleViewOrderDetail(record);
+            render: (_: unknown, record: InvoiceProps) => {
+              const items = getActionItems(record);
+              if (items.length === 0) return null;
+              return (
+                <Dropdown
+                  menu={{
+                    items,
+                    onClick: (e) => {
+                      if (e.key === "view-order-detail") {
+                        handleViewOrderDetail(record);
+                      }
+                      if (e.key === "edit") {
+                        handleEdit(record);
+                      }
+                      if (e.key === "update-status") {
+                        handleUpdateStatus(record);
+                      }
                     }
-                    if (e.key === "edit") {
-                      handleEdit(record);
-                    }
-                    if (e.key === "update-status") {
-                      handleUpdateStatus(record);
-                    }
-                  }
-                }}
-                arrow
-                trigger={["click"]}
-              >
-                <MoreOutlined />
-              </Dropdown>
-            ),
+                  }}
+                  arrow
+                  trigger={["click"]}
+                >
+                  <MoreOutlined />
+                </Dropdown>
+              );
+            },
             align: "center" as const,
             fixed: "right" as const
           }
@@ -312,7 +359,7 @@ const InvoicesPage = () => {
         left={<AppBreadcrumb />}
         right={
           <>
-            {canView && (
+            {canView && activeTab === "all" && (
               <Button
                 variant="solid"
                 color="green"
@@ -324,30 +371,59 @@ const InvoicesPage = () => {
                 Xuất Excel
               </Button>
             )}
-            <RefreshButton loading={isFetching} onRefresh={() => refetch()} />
+            {activeTab === "all" ? (
+              <RefreshButton loading={isFetching} onRefresh={() => refetch()} />
+            ) : (
+              <RefreshButton
+                loading={refetchingInvoices > 0}
+                onRefresh={() => queryClient.invalidateQueries({ queryKey: invoicesKeys.all })}
+              />
+            )}
           </>
         }
       />
 
-      <AutoHeightTable
-        rowKey={(record) => record.id}
-        dataSource={invoices?.data || []}
-        columns={columns}
-        bordered
-        size="small"
-        loading={isFetching}
-        pagination={{
-          current,
-          onChange,
-          total: invoices?.total || 0,
-          size: "middle",
-          pageSize,
-          pageSizeOptions: [20, 50, 100],
-          showSizeChanger: true,
-          onShowSizeChange,
-          showTotal: (total) => `Tổng ${formatNumber(total)} bản ghi`
-        }}
+      <Tabs
+        activeKey={activeTab}
+        items={tabItems}
+        onChange={(key) => setActiveTab(key as InvoicesTab)}
+        className="shrink-0"
+        tabBarStyle={{ marginBottom: 0 }}
       />
+
+      {activeTab === "pending" && (
+        <FailedInvoicesTab
+          canView={canView}
+          canUpdate={canUpdate}
+          canExport={canExport}
+          onViewOrder={handleViewOrder}
+          onEdit={handleEdit}
+        />
+      )}
+      {activeTab === "missing" && (
+        <MissingInvoicesTab canView={canView} canExport={canExport} onViewOrder={handleViewOrder} />
+      )}
+      {activeTab === "all" && (
+        <AutoHeightTable
+          rowKey={(record) => record.id}
+          dataSource={invoices?.data || []}
+          columns={columns}
+          bordered
+          size="small"
+          loading={isFetching}
+          pagination={{
+            current,
+            onChange,
+            total: invoices?.total || 0,
+            size: "middle",
+            pageSize,
+            pageSizeOptions: [20, 50, 100],
+            showSizeChanger: true,
+            onShowSizeChange,
+            showTotal: (total) => `Tổng ${formatNumber(total)} bản ghi`
+          }}
+        />
+      )}
 
       {dialogOpen && (
         <InvoiceDialog

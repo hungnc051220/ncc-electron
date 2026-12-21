@@ -5,6 +5,9 @@ import CancellationTicketsPage from "./features/cancellationTickets/Cancellation
 import ContractTicketSaleDetailPage from "./features/contractTicketSales/ContractTicketSaleDetailPage";
 import ContractTicketSalesPage from "./features/contractTicketSales/ContractTicketSalesPage";
 import CustomerRolesPage from "./features/customerRoles/CustomerRolesPage";
+import CustomerDetailPage from "./features/customers/CustomerDetailPage";
+import CustomersPage from "./features/customers/CustomersPage";
+import U22RequestsPage from "./features/customers/U22RequestsPage";
 import Dashboard from "./features/Dashboard";
 import DiscountSettingsPage from "./features/discountSettings/DiscountSettingsPage";
 import FilmCategoriesPage from "./features/filmCategories/FilmCategoriesPage";
@@ -21,6 +24,7 @@ import InvitationTicketsPage from "./features/invitationTickets/InvitationTicket
 import InvoicesPage from "./features/invoices/InvoicesPage";
 import Login from "./features/Login";
 import MachineSerialsPage from "./features/machineSerials/MachineSerialsPage";
+import SmartPosTerminalsPage from "./features/smartposTerminals/SmartPosTerminalsPage";
 import ManufacturersPage from "./features/manufacturers/ManufacturersPage";
 import MonthlyReportPage from "./features/monthlyReport/MonthlyReportPage";
 import OnlineSeatBookingDetailPage from "./features/onlineSeatBooking/OnlineSeatBookingDetailPage";
@@ -101,6 +105,22 @@ export const router = createHashRouter([
           {
             path: "/machine-serials",
             element: withAccess("machine_serials", <MachineSerialsPage />)
+          },
+          {
+            path: "/smartpos-terminals",
+            element: withAccess("smartpos_terminals", <SmartPosTerminalsPage />)
+          },
+          {
+            path: "/customers",
+            element: withAccess("customers", <CustomersPage />)
+          },
+          {
+            path: "/customers/u22-requests",
+            element: withAccess("customer_u22", <U22RequestsPage />)
+          },
+          {
+            path: "/customers/:id",
+            element: withAccess("customers", <CustomerDetailPage />)
           },
           {
             path: "/settings",

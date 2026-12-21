@@ -73,7 +73,8 @@ beforeEach(() => {
     isAuth: false
   });
   usePermissionStore.setState({
-    assignments: []
+    assignments: [],
+    isFullAdmin: false
   });
 
   Object.defineProperty(window, "matchMedia", {

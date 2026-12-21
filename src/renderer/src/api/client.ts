@@ -12,9 +12,21 @@ interface RefreshResponse {
 }
 
 let apiBaseUrl = "";
+const apiBaseUrlListeners = new Set<() => void>();
 
 export const initApi = async (url: string) => {
   apiBaseUrl = url;
+  apiBaseUrlListeners.forEach((listener) => listener());
+};
+
+/** Endpoint đang dùng, cho giao diện theo dõi qua `useSyncExternalStore`. */
+export const getApiBaseUrl = () => apiBaseUrl;
+
+export const subscribeApiBaseUrl = (listener: () => void) => {
+  apiBaseUrlListeners.add(listener);
+  return () => {
+    apiBaseUrlListeners.delete(listener);
+  };
 };
 
 export const refreshApi = axios.create();

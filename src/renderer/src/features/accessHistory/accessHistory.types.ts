@@ -103,6 +103,13 @@ export interface AuditFieldDefinition {
   omitWhenEmpty?: boolean;
   /** Trường mô tả hành động (không có giá trị "trước"): chỉ hiện giá trị sau, cột "Trước thay đổi" để "—". */
   afterOnly?: boolean;
+  /**
+   * Trường có giá trị không đọc được cho người vận hành (vd nội dung HTML bài viết, BE chỉ ghi "[HTML n ký tự]"):
+   * khi thay đổi chỉ hiện câu này thay cho "trước → sau".
+   */
+  changedText?: string;
+  /** Như `changedText`, cho Thêm mới/Xóa: hiện câu này thay cho giá trị khi trường có dữ liệu. */
+  presentText?: string;
 }
 
 export interface AuditModelDefinition {

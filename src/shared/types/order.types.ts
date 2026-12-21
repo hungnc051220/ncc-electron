@@ -202,6 +202,16 @@ export interface OrderDetailProps {
   planDetails: OrderDetailProps[];
   /** Chỉ có ở API chi tiết đơn; `null` với đơn không dùng voucher giấy, thiếu ở danh sách đơn. */
   paperVoucher?: OrderPaperVoucherDetail | null;
+  /** Vé U22 (API chi tiết đơn): giá U22 cuối = giá U22 theo ngày + phụ thu 3D + phụ thu phim dài. */
+  u22Surcharge?: OrderU22SurchargeDetail | null;
+}
+
+export interface OrderU22SurchargeDetail {
+  u22ConfigPrice: number;
+  /** Backend cũ không trả. */
+  versionSurcharge?: number;
+  filmSurcharge: number;
+  u22Price: number;
 }
 
 export interface CancellationTicketProps {
@@ -352,7 +362,9 @@ export interface QrCodeResponseProps {
 export enum PaymentType {
   POS = "POS",
   VNPAY = "Payments.VNPay",
-  VIETQR = "Payments.VietQR"
+  VIETQR = "Payments.VietQR",
+  /** Thanh toán qua máy VNPay SmartPOS của quầy; không nằm trong danh sách chọn khi bán. */
+  VNPAY_SPOS = "Payments.VNPay.SmartPOS"
 }
 
 export interface ContractTicketSaleProps {

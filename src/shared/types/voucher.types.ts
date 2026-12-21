@@ -58,5 +58,7 @@ export interface ConfigExchangePointsProps {
   isRoundPoint: boolean;
   isAutoAccumulate: boolean;
   minPointsForRedemption: number;
+  /** % tối đa giá trị đơn được trừ bằng điểm; null/<= 0 hoặc >= 100 là không giới hạn thêm. */
+  maxDiscountPercent?: number | null;
   createdAt: string;
 }

@@ -345,8 +345,11 @@ const buildChanges = (
           ? buildTicketPriceChange(diff, formatValue)
           : {
               label: definition?.label || diff.path,
-              beforeText: definition?.afterOnly ? "—" : formatValue(diff.before).text,
-              afterText: formatValue(diff.after).text
+              beforeText:
+                definition?.afterOnly || definition?.changedText
+                  ? "—"
+                  : formatValue(diff.before).text,
+              afterText: definition?.changedText ?? formatValue(diff.after).text
             };
 
       return {
@@ -354,15 +357,17 @@ const buildChanges = (
         label: ticketPriceValues.label,
         beforeText: ticketPriceValues.beforeText,
         afterText: ticketPriceValues.afterText,
-        summary: buildChangeSummary(
-          diff.path,
-          ticketPriceValues.label,
-          ticketPriceValues.beforeText,
-          ticketPriceValues.afterText,
-          diff.before,
-          diff.after,
-          definition
-        )
+        summary: definition?.changedText
+          ? withPeriod(definition.changedText)
+          : buildChangeSummary(
+              diff.path,
+              ticketPriceValues.label,
+              ticketPriceValues.beforeText,
+              ticketPriceValues.afterText,
+              diff.before,
+              diff.after,
+              definition
+            )
       };
     });
 
@@ -390,7 +395,9 @@ const buildSnapshotItems = (
     const formatted = markReferenceSource(
       formatAuditValueDetailed(value, definition, { references })
     );
-    result.push({ path, label: definition.label, value, valueText: formatted.text });
+    const valueText =
+      definition.presentText && !isEmptyAuditValue(value) ? definition.presentText : formatted.text;
+    result.push({ path, label: definition.label, value, valueText });
     return result;
   }, []);
 
@@ -534,7 +541,7 @@ export const buildActivityViewModel = (
   }
 
   let summaryItems: ActivitySummaryItem[] = changes.map((change) =>
-    change.definition?.afterOnly
+    change.definition?.afterOnly || change.definition?.changedText
       ? { type: "snapshot", path: change.path, label: change.label, value: change.afterText }
       : {
           type: "update",
