@@ -1,14 +1,15 @@
 {
   "enabled": true,
-  "latestVersion": "1.0.127",
-  "minSupportedVersion": "1.0.125",
-  "mode": "optional",
+  "latestVersion": "1.0.128",
+  "minSupportedVersion": "1.0.128",
+  "mode": "force",
   "messages": [
-    "Quản lý bài viết ngay trong ứng dụng: xem, thêm, sửa, công khai hoặc ẩn tin tức, khuyến mãi và các trang nội dung trên website.",
-    "Soạn bài trực quan: chèn ảnh, bảng, liên kết, kéo để đổi cỡ ảnh; nút Xem trước hiển thị bài đúng như trên website.",
-    "Quản lý Liên hoan phim theo từng sự kiện: tạo sự kiện, chọn phim, banner và thứ tự hiển thị.",
-    "Lịch sử hoạt động hiển thị rõ hơn nội dung thay đổi của từng thao tác.",
-    "Sơ đồ ghế tại quầy và màn hình khách luôn hiển thị kiểu ghế chuẩn, dễ nhìn."
+    "Thanh toán qua máy VNPay SmartPOS ngay tại quầy; một máy có thể dùng chung cho nhiều quầy.",
+    "Giá vé quản lý theo ngày hiệu lực, sẵn sàng bảng giá năm 2027 và cấu hình phụ thu vé.",
+    "Vé U22 bán theo quyền U22 đã được duyệt, mỗi đơn một ghế thường hoặc VIP; đổi ghế trong cùng suất vẫn giữ giá U22.",
+    "Nhập thông tin xuất hóa đơn điện tử ngay khi thanh toán tại quầy.",
+    "Báo cáo doanh thu có thêm phụ thu và file phân chia doanh thu cho chủ phim theo quy định năm 2027.",
+    "Màn hình bán vé, cửa sổ giảm giá, cài đặt chi nhánh, quầy, máy in và đổi mật khẩu được làm mới, hiển thị tốt hơn trên màn hình nhỏ."
   ],
-  "releaseNotesUrl": "https://github.com/hungnc051220/ncc-electron/releases/tag/v1.0.127"
+  "releaseNotesUrl": "https://github.com/hungnc051220/ncc-electron/releases/tag/v1.0.128"
 }
