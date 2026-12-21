@@ -115,6 +115,7 @@ Người dùng làm việc trên nhiều máy (công ty, nhà…). Mọi ngữ c
 - [Data flow](.codex/context/data-flow.md)
 - [Lịch sử hoạt động: registry, trường kỹ thuật, model Bài viết](docs/agents/access-history.md)
 - [Quản lý khách hàng: hạng tách khỏi quyền U22, phân quyền, đồng bộ CRM](docs/agents/customer-management.md)
+- [Quyền ứng dụng NCC Check-in (Lịch chiếu, Check-in): nhóm "Ứng dụng Check-in" trong Phân nhóm quyền người dùng, không route, không menu](docs/agents/checkin-app-permissions.md)
 - [Project decisions memory](.codex/memory/project-decisions.md)
 
 ## Skill Nội Bộ
