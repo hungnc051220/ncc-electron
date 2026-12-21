@@ -400,8 +400,28 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     label: "Báo cáo năm",
     route: "/yearly-report",
     actions: ["access", "list", "view", "export"]
+  },
+  // Ứng dụng di động NCC Check-in: cùng hai dòng PermissionCatalog của migration backend 20261221_01 (không tự
+  // cấp cho nhóm nào). Không có route: quyền của app di động, không sinh menu và không qua PermissionGuard của POS.
+  {
+    key: "checkin_app_schedule",
+    module: "Ứng dụng Check-in",
+    label: "Lịch chiếu",
+    description:
+      "Tab Lịch chiếu của ứng dụng NCC Check-in, kèm nhận và xem thông báo khi thêm hoặc xóa suất chiếu",
+    actions: ["access"]
+  },
+  {
+    key: "checkin_app_checkin",
+    module: "Ứng dụng Check-in",
+    label: "Check-in",
+    description: "Tab Check-in (soát vé) của ứng dụng NCC Check-in",
+    actions: ["access"]
   }
 ];
+
+/** Quyền của ứng dụng di động NCC Check-in (không phải màn hình POS). */
+export const CHECKIN_APP_PERMISSION_KEYS = ["checkin_app_schedule", "checkin_app_checkin"] as const;
 
 export const DEFAULT_PERMISSION_ACTIONS: PermissionAction[] = [
   "access",
