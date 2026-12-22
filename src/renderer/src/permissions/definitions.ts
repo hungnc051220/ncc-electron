@@ -110,8 +110,8 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     label: "Xóa khách hàng",
     route: "/customers",
     description:
-      "Xóa = xóa mềm khách hàng (giữ mã thẻ, lịch sử; giải phóng email, SĐT để đăng ký lại). Đơn đang xử lý, hoàn tiền, vé chưa chiếu, điểm, voucher, quyền lợi còn lại hiện thành cảnh báo trước khi xóa",
-    actions: ["access", "delete"]
+      "Xóa = xóa mềm khách hàng (giữ mã thẻ, lịch sử; giải phóng email, SĐT để đăng ký lại), vướng mắc hiện thành cảnh báo. Xem DS = danh sách Khách hàng đã xóa có cảnh báo. Sửa = khôi phục khi không trùng SĐT, email, CCCD, mã thẻ",
+    actions: ["access", "list", "delete", "update"]
   },
   {
     key: "customer_password",

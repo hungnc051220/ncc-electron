@@ -157,6 +157,7 @@ const CustomerPasswordModal = ({ customer, onClose }: CustomerPasswordModalProps
           <Input.Password
             id={ids.password}
             autoFocus
+            placeholder="Nhập mật khẩu mới"
             autoComplete="new-password"
             maxLength={CUSTOMER_PASSWORD_MAX_LENGTH}
             status={passwordError ? "error" : undefined}
@@ -183,6 +184,7 @@ const CustomerPasswordModal = ({ customer, onClose }: CustomerPasswordModalProps
           </label>
           <Input.Password
             id={ids.confirmPassword}
+            placeholder="Nhập lại mật khẩu mới"
             autoComplete="new-password"
             maxLength={CUSTOMER_PASSWORD_MAX_LENGTH}
             status={confirmError ? "error" : undefined}
@@ -202,6 +204,7 @@ const CustomerPasswordModal = ({ customer, onClose }: CustomerPasswordModalProps
           </label>
           <Input.TextArea
             id={ids.reason}
+            placeholder="Ví dụ: Khách quên mật khẩu, đã xác minh qua CCCD"
             rows={2}
             maxLength={REASON_MAX_LENGTH}
             value={reason}

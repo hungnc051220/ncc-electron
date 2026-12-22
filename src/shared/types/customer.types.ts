@@ -353,3 +353,43 @@ export interface ResetCustomerPasswordDto {
   reason: string;
   revision: string;
 }
+
+/* ---------- Khách hàng đã xóa (quyền customer_delete: list = xem, update = khôi phục) ---------- */
+
+export type DeletedCustomerStatus = "DELETED" | "RESTORED" | "ALL";
+
+export interface DeletedCustomerQuery extends CustomerPageQuery {
+  keyword?: string;
+  status?: DeletedCustomerStatus;
+}
+
+/** Một lần xóa có cảnh báo. SĐT, email, tên đăng nhập là giá trị trước khi xóa (khôi phục sẽ trả lại). */
+export interface DeletedCustomer {
+  deletionId: number;
+  customerId: number;
+  fullName: string | null;
+  cardCode: string | null;
+  oldPhone: string | null;
+  oldEmail: string | null;
+  oldUsername: string | null;
+  reason: string;
+  warnings: CustomerDeleteWarning[];
+  deletedAt: string;
+  deletedByName: string;
+  restoredAt: string | null;
+  restoredByName: string | null;
+  restoreReason: string | null;
+  /** Còn đang xóa và là lần xóa mới nhất của khách. */
+  restorable: boolean;
+}
+
+export interface CustomerRestoreConflict {
+  field: "phone" | "email" | "username" | "idCard" | "cardCode" | string;
+  customerId: number;
+  message: string;
+}
+
+export interface CustomerRestoreCheck extends DeletedCustomer {
+  conflicts: CustomerRestoreConflict[];
+  canRestore: boolean;
+}

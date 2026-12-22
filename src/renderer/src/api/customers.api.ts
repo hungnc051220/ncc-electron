@@ -10,11 +10,14 @@ import type {
   CustomerPage,
   CustomerPageQuery,
   CustomerPointItem,
+  CustomerRestoreCheck,
   CustomerSummary,
   CustomerSyncLogItem,
   CustomerTierHistoryItem,
   CustomerVoucherItem,
   DeleteMemberCustomerDto,
+  DeletedCustomer,
+  DeletedCustomerQuery,
   MemberCustomer,
   MemberCustomerListItem,
   MemberCustomerResync,
@@ -83,6 +86,11 @@ export const customersApi = {
     post<CustomerDeleted>(`/${id}/delete`, dto),
   resetPassword: ({ id, ...dto }: { id: number } & ResetCustomerPasswordDto) =>
     post<MemberCustomer>(`/${id}/password`, dto),
+  getDeleted: (query: DeletedCustomerQuery) =>
+    get<CustomerPage<DeletedCustomer>>("/deleted", query),
+  getRestoreCheck: (id: number) => get<CustomerRestoreCheck>(`/${id}/restore-check`),
+  restore: ({ id, ...dto }: { id: number; deletionId: number; reason: string }) =>
+    post<MemberCustomer>(`/${id}/restore`, dto),
   getLoyalty: (id: number) => get<CustomerLoyalty>(`/${id}/loyalty`),
   getTierHistory: getHistory<CustomerTierHistoryItem>("tier-history"),
   getPoints: getHistory<CustomerPointItem>("points"),

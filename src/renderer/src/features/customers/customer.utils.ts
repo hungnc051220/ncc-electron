@@ -28,6 +28,7 @@ import dayjs, { type Dayjs } from "dayjs";
 
 export const CUSTOMERS_ROUTE = "/customers";
 export const U22_REQUESTS_ROUTE = `${CUSTOMERS_ROUTE}/u22-requests`;
+export const DELETED_CUSTOMERS_ROUTE = `${CUSTOMERS_ROUTE}/deleted`;
 export const customerDetailPath = (id: number) => `${CUSTOMERS_ROUTE}/${id}`;
 
 export const CUSTOMER_PERMISSION_KEY = "customers";
@@ -48,6 +49,8 @@ export interface CustomerPermissions {
   canResync: boolean;
   canLock: boolean;
   canDelete: boolean;
+  canListDeleted: boolean;
+  canRestore: boolean;
   canResetPassword: boolean;
 }
 
@@ -65,6 +68,8 @@ export const resolveCustomerPermissions = (
   canResync: can(CUSTOMER_SYNC_PERMISSION_KEY, "update"),
   canLock: can(CUSTOMER_LOCK_PERMISSION_KEY, "update"),
   canDelete: can(CUSTOMER_DELETE_PERMISSION_KEY, "delete"),
+  canListDeleted: can(CUSTOMER_DELETE_PERMISSION_KEY, "list"),
+  canRestore: can(CUSTOMER_DELETE_PERMISSION_KEY, "update"),
   canResetPassword: can(CUSTOMER_PASSWORD_PERMISSION_KEY, "update")
 });
 
@@ -478,6 +483,8 @@ export type CustomerErrorKind =
   | "u22IdCardInUse"
   | "lockChanged"
   | "notApplicable"
+  | "restoreConflict"
+  | "restoreUnavailable"
   | "notReady"
   | "unsupported"
   | "network"
@@ -503,6 +510,8 @@ const KIND_BY_CODE: Record<string, CustomerErrorKind> = {
   CUSTOMER_U22_ID_CARD_IN_USE: "u22IdCardInUse",
   CUSTOMER_LOCK_UNCHANGED: "lockChanged",
   CUSTOMER_ACTION_NOT_APPLICABLE: "notApplicable",
+  CUSTOMER_RESTORE_CONFLICT: "restoreConflict",
+  CUSTOMER_RESTORE_UNAVAILABLE: "restoreUnavailable",
   CUSTOMER_MANAGEMENT_NOT_READY: "notReady",
   CUSTOMER_ACTION_NOT_READY: "notReady"
 };

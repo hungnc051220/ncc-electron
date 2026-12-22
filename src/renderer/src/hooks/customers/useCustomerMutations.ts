@@ -40,6 +40,7 @@ export const useRejectU22 = () => useCustomerMutation(customersApi.rejectU22);
 export const useLockCustomer = () => useCustomerMutation(customersApi.lock);
 export const useUnlockCustomer = () => useCustomerMutation(customersApi.unlock);
 export const useResetCustomerPassword = () => useCustomerMutation(customersApi.resetPassword);
+export const useRestoreCustomer = () => useCustomerMutation(customersApi.restore);
 
 /** Khách đã xóa không còn hồ sơ để đọc lại: bỏ bản chi tiết đang giữ, làm mới danh sách và tra thẻ của màn bán vé. */
 export const useDeleteCustomer = () => {

@@ -12,6 +12,8 @@ interface CustomerDeleteModalProps {
     "id" | "fullName" | "cardCode" | "phone" | "email" | "tierName"
   >;
   onClose: () => void;
+  /** Gọi sau khi xóa xong, trước `onClose`: màn chi tiết dùng để quay về danh sách. */
+  onDeleted?: () => void;
 }
 
 const EFFECTS = [
@@ -25,7 +27,7 @@ const EFFECTS = [
  * lợi thì hiện thành cảnh báo, không chặn (NCC chốt 22/12/2026); cảnh báo lúc xóa được lưu vào lịch sử. Lý do xóa bắt
  * buộc và chỉ lưu nội bộ.
  */
-const CustomerDeleteModal = ({ customer, onClose }: CustomerDeleteModalProps) => {
+const CustomerDeleteModal = ({ customer, onClose, onDeleted }: CustomerDeleteModalProps) => {
   const { message } = useAntdApp();
   const check = useCustomerDeleteCheck(customer.id);
   const remove = useDeleteCustomer();
@@ -44,6 +46,7 @@ const CustomerDeleteModal = ({ customer, onClose }: CustomerDeleteModalProps) =>
         revision: check.data.revision
       });
       message.success(`Đã xóa khách hàng ${customer.fullName}`);
+      onDeleted?.();
       onClose();
     } catch (submitError) {
       const classified = classifyCustomerError(submitError, "Không xóa được khách hàng");
@@ -147,6 +150,7 @@ const CustomerDeleteModal = ({ customer, onClose }: CustomerDeleteModalProps) =>
               </label>
               <Input.TextArea
                 id={reasonId}
+                placeholder="Ví dụ: Khách yêu cầu xóa tài khoản"
                 autoFocus
                 rows={2}
                 maxLength={REASON_MAX_LENGTH}
