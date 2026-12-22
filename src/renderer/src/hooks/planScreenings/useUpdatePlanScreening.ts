@@ -9,8 +9,9 @@ export const useUpdatePlanScreening = () => {
     mutationFn: ({ id, dto }: { id: number; dto: PlanScreeningUpdateDto }) =>
       planScreeningsApi.update(id, dto),
 
+    // Không chờ tải lại danh sách: thao tác xong là xong, popup đóng ngay (xem invalidatePlanScreeningsQueries).
     onSuccess: () => {
-      return invalidatePlanScreeningsQueries(queryClient);
+      void invalidatePlanScreeningsQueries(queryClient);
     }
   });
 };

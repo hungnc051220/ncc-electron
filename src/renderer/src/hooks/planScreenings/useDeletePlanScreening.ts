@@ -8,8 +8,9 @@ export const useDeletePlanScreening = () => {
   return useMutation({
     mutationFn: planScreeningsApi.delete,
 
+    // Không chờ tải lại danh sách: thao tác xong là xong, popup đóng ngay (xem invalidatePlanScreeningsQueries).
     onSuccess: () => {
-      return invalidatePlanScreeningsQueries(queryClient);
+      void invalidatePlanScreeningsQueries(queryClient);
     }
   });
 };

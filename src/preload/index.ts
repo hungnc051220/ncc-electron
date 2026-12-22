@@ -108,6 +108,12 @@ const api: PreloadAPI = {
     ipcRenderer.on("theme:update", handler);
     return () => ipcRenderer.removeListener("theme:update", handler);
   },
+  isDevToolsOpened: (): Promise<boolean> => ipcRenderer.invoke("devtools:is-opened"),
+  onDevToolsStateChange: (cb: (opened: boolean) => void) => {
+    const handler = (_: unknown, opened: boolean) => cb(opened);
+    ipcRenderer.on("devtools:state", handler);
+    return () => ipcRenderer.removeListener("devtools:state", handler);
+  },
   quitApp: () => ipcRenderer.send("app:quit"),
   quitAppConfirmed: () => ipcRenderer.send("app:quit-confirmed")
 };

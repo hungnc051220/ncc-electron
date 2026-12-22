@@ -136,6 +136,17 @@ function configureDebugTools(win: BrowserWindow, openOnStart = false) {
     return;
   }
 
+  // Báo renderer khi DevTools mở / đóng: khi DevTools mở, animation đóng/mở popup của antd có lúc không chạy (không
+  // có `animationend`), popup kẹt ở trạng thái chuyển động (mất overlay, không đóng được). Renderer tắt animation của
+  // antd trong lúc DevTools mở (`useDevToolsOpened`). Bản không bật DevTools (Production) không bị ảnh hưởng.
+  const sendDevToolsState = () => {
+    if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
+      win.webContents.send("devtools:state", win.webContents.isDevToolsOpened());
+    }
+  };
+  win.webContents.on("devtools-opened", sendDevToolsState);
+  win.webContents.on("devtools-closed", sendDevToolsState);
+
   win.webContents.on("before-input-event", (event, input) => {
     const key = input.key.toLowerCase();
     const toggleWithShortcut =
@@ -334,6 +345,8 @@ async function renderTicketImage(htmlContent, outputPath) {
 
   win.destroy();
 }
+
+ipcMain.handle("devtools:is-opened", (event) => event.sender.isDevToolsOpened());
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
