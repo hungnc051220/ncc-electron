@@ -682,4 +682,97 @@ describe("CustomerDetailPage", { timeout: 60_000 }, () => {
     ).toBeInTheDocument();
     expect(bodyOf("POST", "/u22/approve")).toEqual({ revision: "rev-1", documentsChecked: true });
   });
+
+  describe("Đặt lại mật khẩu và Xóa khách hàng", () => {
+    const ACCOUNT_GRANTS: Parameters<typeof grant>[0] = {
+      ...ALL_GRANTS,
+      customer_delete: ["access", "delete"],
+      customer_password: ["access", "update"]
+    };
+    const openMenu = async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Thao tác khác" }));
+      return screen.findByRole("menu", undefined, slow);
+    };
+
+    it("offers both in the menu, Xóa khách hàng in red at the end, only with each permission", async () => {
+      grant(ACCOUNT_GRANTS);
+      current = customerDetail();
+      const { unmount } = renderPage();
+      await screen.findByRole("heading", { name: current.fullName }, slow);
+      const menu = await openMenu();
+      expect(
+        within(menu)
+          .getAllByRole("menuitem")
+          .map((item) => item.textContent)
+      ).toEqual(["Đặt lại mật khẩu", "Xóa khách hàng"]);
+      expect(within(menu).getByText("Xóa khách hàng").closest("li")).toHaveClass(
+        "ant-dropdown-menu-item-danger"
+      );
+      unmount();
+
+      grant(ALL_GRANTS);
+      await open();
+      expect(screen.queryByRole("button", { name: "Thao tác khác" })).not.toBeInTheDocument();
+    });
+
+    it("resets the password from the detail with the revision of the detail", async () => {
+      grant(ACCOUNT_GRANTS);
+      server.use(http.post(`${BASE}/101/password`, () => HttpResponse.json(customerDetail())));
+      await open({ revision: "rev-open" });
+      fireEvent.click(within(await openMenu()).getByText("Đặt lại mật khẩu"));
+      const modal = await findModal("Đặt lại mật khẩu");
+      for (const [label, value] of [
+        [/Mật khẩu mới/, "MatKhau@2027"],
+        [/Xác nhận mật khẩu/, "MatKhau@2027"],
+        [/^Lý do/, "Khách quên mật khẩu"]
+      ] as const) {
+        fireEvent.change(within(modal).getByLabelText(label), { target: { value } });
+      }
+      const submit = within(modal).getByRole("button", { name: "Đặt lại mật khẩu" });
+      await waitFor(() => expect(submit).toBeEnabled(), slow);
+      fireEvent.click(submit);
+
+      expect(
+        await screen.findByText(`Đã đặt lại mật khẩu cho ${current.fullName}`, undefined, slow)
+      ).toBeInTheDocument();
+      expect(bodyOf("POST", "/101/password")).toMatchObject({ revision: "rev-open" });
+      expect(screen.getByRole("heading", { name: current.fullName })).toBeInTheDocument();
+    });
+
+    it("deletes with the warnings shown, then goes back to the list", async () => {
+      grant(ACCOUNT_GRANTS);
+      server.use(
+        http.get(`${BASE}/101/delete-check`, () =>
+          HttpResponse.json({
+            customerId: 101,
+            fullName: current.fullName,
+            cardCode: current.cardCode,
+            revision: "rev-check",
+            warnings: [{ code: "POINTS", message: "Khách còn 1.200 điểm trên CRM" }],
+            checkedAt: "2026-12-22T03:00:00.000Z"
+          })
+        ),
+        http.post(`${BASE}/101/delete`, () =>
+          HttpResponse.json({ id: 101, deletedAt: "2026-12-22T03:01:00.000Z", warnings: [] })
+        )
+      );
+      await open();
+      fireEvent.click(within(await openMenu()).getByText("Xóa khách hàng"));
+      const modal = await findModal("Xóa khách hàng");
+      expect(
+        await within(modal).findByText("Khách còn 1.200 điểm trên CRM", undefined, slow)
+      ).toBeInTheDocument();
+      fireEvent.change(within(modal).getByLabelText(/Lý do xóa/), {
+        target: { value: "Khách yêu cầu xóa" }
+      });
+      fireEvent.click(within(modal).getByRole("button", { name: "Xóa khách hàng" }));
+
+      expect(await screen.findByText("Danh sách", undefined, slow)).toBeInTheDocument();
+      expect(bodyOf("POST", "/101/delete")).toEqual({
+        reason: "Khách yêu cầu xóa",
+        revision: "rev-check"
+      });
+      expect(screen.queryByText("Không tìm thấy khách hàng")).not.toBeInTheDocument();
+    });
+  });
 });

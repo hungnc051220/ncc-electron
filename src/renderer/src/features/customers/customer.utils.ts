@@ -28,12 +28,15 @@ import dayjs, { type Dayjs } from "dayjs";
 
 export const CUSTOMERS_ROUTE = "/customers";
 export const U22_REQUESTS_ROUTE = `${CUSTOMERS_ROUTE}/u22-requests`;
+export const DELETED_CUSTOMERS_ROUTE = `${CUSTOMERS_ROUTE}/deleted`;
 export const customerDetailPath = (id: number) => `${CUSTOMERS_ROUTE}/${id}`;
 
 export const CUSTOMER_PERMISSION_KEY = "customers";
 export const CUSTOMER_U22_PERMISSION_KEY = "customer_u22";
 export const CUSTOMER_SYNC_PERMISSION_KEY = "customer_sync";
 export const CUSTOMER_LOCK_PERMISSION_KEY = "customer_lock";
+export const CUSTOMER_DELETE_PERMISSION_KEY = "customer_delete";
+export const CUSTOMER_PASSWORD_PERMISSION_KEY = "customer_password";
 
 export interface CustomerPermissions {
   canList: boolean;
@@ -45,6 +48,10 @@ export interface CustomerPermissions {
   canViewSync: boolean;
   canResync: boolean;
   canLock: boolean;
+  canDelete: boolean;
+  canListDeleted: boolean;
+  canRestore: boolean;
+  canResetPassword: boolean;
 }
 
 /** Cùng quy tắc với backend: mỗi thao tác cần đúng quyền của nó, thiếu khoá thì không có quyền. */
@@ -59,7 +66,11 @@ export const resolveCustomerPermissions = (
   canApproveU22: can(CUSTOMER_U22_PERMISSION_KEY, "approve"),
   canViewSync: can(CUSTOMER_SYNC_PERMISSION_KEY, "view"),
   canResync: can(CUSTOMER_SYNC_PERMISSION_KEY, "update"),
-  canLock: can(CUSTOMER_LOCK_PERMISSION_KEY, "update")
+  canLock: can(CUSTOMER_LOCK_PERMISSION_KEY, "update"),
+  canDelete: can(CUSTOMER_DELETE_PERMISSION_KEY, "delete"),
+  canListDeleted: can(CUSTOMER_DELETE_PERMISSION_KEY, "list"),
+  canRestore: can(CUSTOMER_DELETE_PERMISSION_KEY, "update"),
+  canResetPassword: can(CUSTOMER_PASSWORD_PERMISSION_KEY, "update")
 });
 
 /* ---------- Nhãn ---------- */
@@ -328,6 +339,42 @@ export const u22NoticeColor = (notice: U22Notice) => {
 };
 
 export const REASON_MAX_LENGTH = 500;
+
+/* ---------- Mật khẩu khách hàng (đặt lại tại quầy) ---------- */
+
+/** Cùng quy tắc với Website, App và máy chủ: 6–128 ký tự, không chỉ gồm khoảng trắng. */
+export const CUSTOMER_PASSWORD_MIN_LENGTH = 6;
+export const CUSTOMER_PASSWORD_MAX_LENGTH = 128;
+
+export const customerPasswordProblem = (password: string): string | null => {
+  if (password.length < CUSTOMER_PASSWORD_MIN_LENGTH)
+    return `Mật khẩu phải có ít nhất ${CUSTOMER_PASSWORD_MIN_LENGTH} ký tự.`;
+  if (password.length > CUSTOMER_PASSWORD_MAX_LENGTH)
+    return `Mật khẩu tối đa ${CUSTOMER_PASSWORD_MAX_LENGTH} ký tự.`;
+  if (password.trim().length === 0) return "Mật khẩu không được chỉ gồm khoảng trắng.";
+  return null;
+};
+
+export type PasswordStrength = "weak" | "medium" | "strong";
+
+/**
+ * Chỉ để gợi ý cho nhân viên, không chặn lưu: quy tắc bắt buộc là `customerPasswordProblem`. Mạnh = từ 10 ký tự và có
+ * ít nhất 3 trong 4 loại (chữ thường, chữ hoa, số, ký tự đặc biệt).
+ */
+export const passwordStrength = (password: string): PasswordStrength => {
+  const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^a-zA-Z\d]/].filter((pattern) =>
+    pattern.test(password)
+  ).length;
+  if (password.length >= 10 && kinds >= 3) return "strong";
+  if (password.length >= 8 && kinds >= 2) return "medium";
+  return "weak";
+};
+
+export const PASSWORD_STRENGTH_LABEL: Record<PasswordStrength, string> = {
+  weak: "Yếu",
+  medium: "Trung bình",
+  strong: "Mạnh"
+};
 /** Gợi ý để nhân viên chọn nhanh, vẫn sửa được. */
 export const U22_REJECT_SUGGESTIONS = [
   "Thông tin không khớp giấy tờ",
@@ -435,6 +482,9 @@ export type CustomerErrorKind =
   | "u22NotEligible"
   | "u22IdCardInUse"
   | "lockChanged"
+  | "notApplicable"
+  | "restoreConflict"
+  | "restoreUnavailable"
   | "notReady"
   | "unsupported"
   | "network"
@@ -459,7 +509,11 @@ const KIND_BY_CODE: Record<string, CustomerErrorKind> = {
   CUSTOMER_U22_NOT_ELIGIBLE: "u22NotEligible",
   CUSTOMER_U22_ID_CARD_IN_USE: "u22IdCardInUse",
   CUSTOMER_LOCK_UNCHANGED: "lockChanged",
-  CUSTOMER_MANAGEMENT_NOT_READY: "notReady"
+  CUSTOMER_ACTION_NOT_APPLICABLE: "notApplicable",
+  CUSTOMER_RESTORE_CONFLICT: "restoreConflict",
+  CUSTOMER_RESTORE_UNAVAILABLE: "restoreUnavailable",
+  CUSTOMER_MANAGEMENT_NOT_READY: "notReady",
+  CUSTOMER_ACTION_NOT_READY: "notReady"
 };
 
 const readDetails = (error: unknown): { field?: CustomerFormField; customerId?: number } => {

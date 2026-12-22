@@ -6,6 +6,7 @@ import type {
   CustomerListQuery,
   CustomerPage,
   CustomerPageQuery,
+  DeletedCustomerQuery,
   MemberCustomer,
   MemberCustomerListItem,
   U22RequestQuery
@@ -89,6 +90,35 @@ export const useCustomerDetail = (id: number | null, enabled = true) => {
     refetchInterval: ({ state }) => syncWait(state.data && [state.data])
   });
 };
+
+/** "Khách hàng đã xóa": giữ trang cũ trong lúc đọc trang mới. */
+export const useDeletedCustomers = (query: DeletedCustomerQuery, enabled = true) =>
+  useQuery({
+    queryKey: customerKeys.deleted(query),
+    queryFn: () => customersApi.getDeleted(query),
+    enabled,
+    placeholderData: keepPreviousData
+  });
+
+/** Kiểm tra trùng thông tin trước khi khôi phục: đọc mới mỗi lần mở hộp thoại. */
+export const useCustomerRestoreCheck = (id: number) =>
+  useQuery({
+    queryKey: customerKeys.restoreCheck(id),
+    queryFn: () => customersApi.getRestoreCheck(id),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false
+  });
+
+/** Kiểm tra trước khi xóa: đọc mới mỗi lần mở hộp thoại (đơn, điểm, voucher thay đổi liên tục), không giữ lại. */
+export const useCustomerDeleteCheck = (id: number) =>
+  useQuery({
+    queryKey: customerKeys.deleteCheck(id),
+    queryFn: () => customersApi.getDeleteCheck(id),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false
+  });
 
 /** Đổi khi khách được gửi sang CRM xong: hạng và lịch sử trên CRM có thể đã khác. */
 export const syncMarkOf = ({ sync }: Pick<MemberCustomer, "sync">) =>

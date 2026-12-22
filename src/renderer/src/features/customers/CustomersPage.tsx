@@ -29,10 +29,12 @@ import {
   type MenuProps,
   type TableProps
 } from "antd";
-import { Eye, PlusIcon, RefreshCcw, SquarePen } from "lucide-react";
+import { Eye, KeyRound, PlusIcon, RefreshCcw, SquarePen, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
+import CustomerDeleteModal from "./components/CustomerDeleteModal";
 import CustomerFormModal from "./components/CustomerFormModal";
+import CustomerPasswordModal from "./components/CustomerPasswordModal";
 import { CustomerStatusTag, CustomerSyncTag, CustomerTierCell } from "./components/CustomerTags";
 import {
   customerDetailPath,
@@ -72,6 +74,7 @@ type SortField = "fullName" | "cardIssuedAt";
 const ANTD_ORDER = { asc: "ascend", desc: "descend" } as const;
 
 type FormDialog = { open: false } | { open: true; customer: MemberCustomer | null };
+type AccountDialog = { kind: "delete" | "password"; customer: MemberCustomerListItem } | null;
 
 const SecondLine = ({ children }: { children: string }) => (
   <Text type="secondary" className="text-xs" ellipsis={{ tooltip: children }}>
@@ -90,6 +93,7 @@ const CustomersPage = () => {
   const [keyword, setKeyword] = useState(useCustomerReturnState().keyword);
   const debouncedKeyword = useDebounce(keyword.trim(), 400);
   const [dialog, setDialog] = useState<FormDialog>({ open: false });
+  const [accountDialog, setAccountDialog] = useState<AccountDialog>(null);
   const [openingId, setOpeningId] = useState<number | null>(null);
   const resync = useCustomerResync();
 
@@ -143,12 +147,35 @@ const CustomersPage = () => {
       : []),
     ...(permissions.canResync
       ? [{ key: "resync", icon: <RefreshCcw size={16} strokeWidth={1.75} />, label: "Đồng bộ lại" }]
+      : []),
+    // Hộp thoại đọc hồ sơ mới nhất qua API chi tiết (để chắc đúng tài khoản) nên cần cả quyền xem
+    ...(permissions.canResetPassword && permissions.canView
+      ? [
+          {
+            key: "password",
+            icon: <KeyRound size={16} strokeWidth={1.75} />,
+            label: "Đặt lại mật khẩu"
+          }
+        ]
+      : []),
+    // Luôn ở cuối, tách riêng: thao tác không hoàn tác được từ màn hình
+    ...(permissions.canDelete
+      ? [
+          { type: "divider" as const },
+          {
+            key: "delete",
+            icon: <Trash2 size={16} strokeWidth={1.75} />,
+            label: "Xóa khách hàng",
+            danger: true
+          }
+        ]
       : [])
   ];
 
   const onMenuClick = (customer: MemberCustomerListItem, key: string) => {
     if (key === "view") openDetail(customer.id);
     else if (key === "edit") void openEdit(customer.id);
+    else if (key === "delete" || key === "password") setAccountDialog({ kind: key, customer });
     else void resync.run(customer.id, customer.fullName);
   };
 
@@ -413,6 +440,18 @@ const CustomersPage = () => {
             if (!dialog.customer && permissions.canView) openDetail(saved.id);
           }}
           onOpenCustomer={permissions.canView ? openDetail : undefined}
+        />
+      )}
+      {accountDialog?.kind === "delete" && (
+        <CustomerDeleteModal
+          customer={accountDialog.customer}
+          onClose={() => setAccountDialog(null)}
+        />
+      )}
+      {accountDialog?.kind === "password" && (
+        <CustomerPasswordModal
+          customer={accountDialog.customer}
+          onClose={() => setAccountDialog(null)}
         />
       )}
     </div>

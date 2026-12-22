@@ -1,6 +1,7 @@
 "use client";
 
 import { useOrderDetail } from "@renderer/hooks/orders/useOrderDetail";
+import { useHideApiEnvironmentBadge } from "@renderer/lib/apiEnvironmentBadgeVisibility";
 import { useOrdersByScreening } from "@renderer/hooks/orders/useOrdersByScreening";
 import { usePlanScreeningDetail } from "@renderer/hooks/planScreenings/usePlanScreeningDetail";
 import { Spin } from "antd";
@@ -13,6 +14,8 @@ import Actions from "./components/Actions";
 const screenMode: ScreenMode = "contract";
 
 const ContractTicketSaleDetailPage = () => {
+  // Nhãn môi trường ở góc dưới bên phải đè lên thanh thao tác / chú thích ghế của màn này
+  useHideApiEnvironmentBadge();
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const planScreeningId = searchParams.get("plan-screening");
