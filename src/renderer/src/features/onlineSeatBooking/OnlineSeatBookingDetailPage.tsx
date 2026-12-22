@@ -1,6 +1,7 @@
 "use client";
 
 import { useOrdersByScreening } from "@renderer/hooks/orders/useOrdersByScreening";
+import { useHideApiEnvironmentBadge } from "@renderer/lib/apiEnvironmentBadgeVisibility";
 import { usePlanScreeningDetail } from "@renderer/hooks/planScreenings/usePlanScreeningDetail";
 import { ListSeat } from "@shared/types";
 import { Spin } from "antd";
@@ -10,6 +11,8 @@ import Seats from "../planScreening/components/Seats";
 import Actions from "./components/Actions";
 
 const OnlineSeatBookingDetailPage = () => {
+  // Nhãn môi trường ở góc dưới bên phải đè lên thanh thao tác / chú thích ghế của màn này
+  useHideApiEnvironmentBadge();
   const [searchParams] = useSearchParams();
   const planScreeningId = searchParams.get("plan-screening");
   const [selectedSeats, setSelectedSeats] = useState<ListSeat[]>([]);

@@ -1,5 +1,6 @@
 import { usePlanScreeningsByDate } from "@renderer/hooks/planScreenings/usePlanScreeningsByDate";
 import { useRealtimeClock } from "@renderer/hooks/useRealtimeClock";
+import { useHideApiEnvironmentBadge } from "@renderer/lib/apiEnvironmentBadgeVisibility";
 import { DetailPlanScreeningProps, PlanScreeningProps } from "@shared/types";
 import { Button, Checkbox, DatePicker, Table } from "antd";
 import dayjs from "dayjs";
@@ -24,6 +25,8 @@ const capitalizeFirstLetter = (value: string) =>
   value ? value.charAt(0).toUpperCase() + value.slice(1) : value;
 
 const ShowtimesPage = () => {
+  // Màn bán vé (chọn suất chiếu): nhân viên bán không cần nhãn môi trường (NCC 22/12/2026)
+  useHideApiEnvironmentBadge();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();

@@ -1,4 +1,5 @@
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
+import { useHideApiEnvironmentBadge } from "@renderer/lib/apiEnvironmentBadgeVisibility";
 
 import { ordersApi } from "@renderer/api/orders.api";
 import { useOrderDetail } from "@renderer/hooks/orders/useOrderDetail";
@@ -63,6 +64,8 @@ const buildSeatFieldsByFloor = (selectedSeats: ListSeat[]) => {
 };
 
 const OrderHistorySwapSeatsPage = () => {
+  // Nhãn môi trường ở góc dưới bên phải đè lên thanh thao tác / chú thích ghế của màn này
+  useHideApiEnvironmentBadge();
   const { message } = useAntdApp();
 
   const navigate = useNavigate();

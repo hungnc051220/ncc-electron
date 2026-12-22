@@ -97,7 +97,13 @@ export const page = <T,>(data: T[], total = data.length) => ({
 
 type Grants = Partial<
   Record<
-    "customers" | "customer_u22" | "customer_sync" | "customer_lock" | "order_history",
+    | "customers"
+    | "customer_u22"
+    | "customer_sync"
+    | "customer_lock"
+    | "customer_delete"
+    | "customer_password"
+    | "order_history",
     PermissionAction[]
   >
 >;

@@ -90,6 +90,16 @@ export const useCustomerDetail = (id: number | null, enabled = true) => {
   });
 };
 
+/** Kiểm tra trước khi xóa: đọc mới mỗi lần mở hộp thoại (đơn, điểm, voucher thay đổi liên tục), không giữ lại. */
+export const useCustomerDeleteCheck = (id: number) =>
+  useQuery({
+    queryKey: customerKeys.deleteCheck(id),
+    queryFn: () => customersApi.getDeleteCheck(id),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false
+  });
+
 /** Đổi khi khách được gửi sang CRM xong: hạng và lịch sử trên CRM có thể đã khác. */
 export const syncMarkOf = ({ sync }: Pick<MemberCustomer, "sync">) =>
   `${sync.status}:${sync.lastSyncedAt ?? ""}`;

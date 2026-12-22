@@ -13,6 +13,7 @@ import SmartPosCustomerView from "@renderer/features/vnpaySpos/components/SmartP
 import { Button, Result, Spin } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
+import { useHideApiEnvironmentBadge } from "@renderer/lib/apiEnvironmentBadgeVisibility";
 import Actions from "./components/Actions";
 import QrCodeDialog from "./components/QrCodeDialog";
 import Seats from "./components/Seats";
@@ -120,6 +121,8 @@ const buildSelectingDto = (planScreenId: number, currentPosName: string, seats: 
 };
 
 const PlanScreeningPage = () => {
+  // Nhãn môi trường ở góc dưới bên phải đè lên thanh thao tác (thanh toán, quét QR) của màn này
+  useHideApiEnvironmentBadge();
   const { id } = useParams();
   const [selectedSeats, setSelectedSeats] = useState<ListSeat[]>([]);
   const [cancelOrderSelection, setCancelOrderSelection] = useState<CancelOrderSelection | null>(

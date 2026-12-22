@@ -1,5 +1,7 @@
 import type {
   CreateMemberCustomerDto,
+  CustomerDeleteCheck,
+  CustomerDeleted,
   CustomerDuplicate,
   CustomerDuplicateQuery,
   CustomerListQuery,
@@ -12,9 +14,11 @@ import type {
   CustomerSyncLogItem,
   CustomerTierHistoryItem,
   CustomerVoucherItem,
+  DeleteMemberCustomerDto,
   MemberCustomer,
   MemberCustomerListItem,
   MemberCustomerResync,
+  ResetCustomerPasswordDto,
   U22Request,
   U22RequestQuery,
   UpdateMemberCustomerDto
@@ -48,8 +52,9 @@ const getHistory =
     get<CustomerPage<T>>(`/${id}/${path}`, query);
 
 /**
- * API "Quản lý khách hàng" (quyền `customers`, `customer_u22`, `customer_sync`, `customer_lock`, backend kiểm tra lại từng route).
- * Không có API đổi hạng, điểm, mã thẻ hay xoá khách hàng. `customer.api.ts` là API tra thẻ khi bán vé.
+ * API "Quản lý khách hàng" (quyền `customers`, `customer_u22`, `customer_sync`, `customer_lock`, `customer_delete`,
+ * `customer_password`; backend kiểm tra lại từng route). Không có API đổi hạng, điểm hay mã thẻ; xóa khách hàng là xóa
+ * mềm. `customer.api.ts` là API tra thẻ khi bán vé.
  */
 export const customersApi = {
   getPage: (query: CustomerListQuery) => get<CustomerPage<MemberCustomerListItem>>("", query),
@@ -73,6 +78,11 @@ export const customersApi = {
     post<MemberCustomer>(`/${id}/lock`, { reason }),
   unlock: ({ id, reason }: { id: number; reason: string }) =>
     post<MemberCustomer>(`/${id}/unlock`, { reason }),
+  getDeleteCheck: (id: number) => get<CustomerDeleteCheck>(`/${id}/delete-check`),
+  delete: ({ id, ...dto }: { id: number } & DeleteMemberCustomerDto) =>
+    post<CustomerDeleted>(`/${id}/delete`, dto),
+  resetPassword: ({ id, ...dto }: { id: number } & ResetCustomerPasswordDto) =>
+    post<MemberCustomer>(`/${id}/password`, dto),
   getLoyalty: (id: number) => get<CustomerLoyalty>(`/${id}/loyalty`),
   getTierHistory: getHistory<CustomerTierHistoryItem>("tier-history"),
   getPoints: getHistory<CustomerPointItem>("points"),
