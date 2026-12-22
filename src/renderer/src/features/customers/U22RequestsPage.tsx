@@ -8,6 +8,7 @@ import { formatNumber } from "@renderer/lib/utils";
 import { usePermission } from "@renderer/permissions/usePermission";
 import type { U22Request } from "@shared/types";
 import { Alert, Button, Input, Tag, Typography, type TableProps } from "antd";
+import { ClipboardCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { CustomerTierTag } from "./components/CustomerTags";
@@ -59,7 +60,7 @@ const U22RequestsPage = () => {
     {
       title: "Khách hàng",
       key: "customer",
-      width: 150,
+      width: 145,
       render: (_, request) => (
         <div className="flex min-w-0 flex-col items-start">
           {permissions.canView ? (
@@ -82,7 +83,7 @@ const U22RequestsPage = () => {
     {
       title: "Ngày sinh",
       key: "birthDay",
-      width: 100,
+      width: 96,
       render: (_, { birthDay, u22Request }) => (
         <div className="flex flex-col">
           <span>{formatDay(birthDay)}</span>
@@ -98,7 +99,7 @@ const U22RequestsPage = () => {
     {
       title: "Mã HSSV",
       key: "studentIdCard",
-      width: 108,
+      width: 102,
       render: (_, { studentIdCard }) => studentIdCard ?? EMPTY
     },
     {
@@ -110,7 +111,7 @@ const U22RequestsPage = () => {
     {
       title: "Lưu ý",
       key: "notices",
-      width: 158,
+      width: 150,
       render: (_, { u22Request }) => (
         <div className="flex flex-col items-start gap-1">
           {u22Request.notices.map((notice) => (
@@ -132,13 +133,13 @@ const U22RequestsPage = () => {
           {
             title: "",
             key: "operation",
-            width: 70,
+            width: 88,
             align: "center" as const,
             fixed: "right" as const,
             render: (_: unknown, request: U22Request) => (
               <Button
                 size="small"
-                type="primary"
+                icon={<ClipboardCheck size={14} strokeWidth={1.75} />}
                 aria-label={`Xử lý yêu cầu của ${request.fullName}`}
                 onClick={() => setReviewingId(request.id)}
               >
@@ -202,7 +203,7 @@ const U22RequestsPage = () => {
             size="small"
             loading={page.isFetching}
             locale={{ emptyText }}
-            scroll={{ x: 975 }}
+            scroll={{ x: 974 }}
             pagination={{
               ...paging,
               total: page.data?.total ?? 0,

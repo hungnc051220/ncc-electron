@@ -23,7 +23,7 @@ import {
 import { customerDetail } from "./customerTestUtils";
 
 describe("customer management wiring", () => {
-  it("declares the four permission keys of the backend migration", () => {
+  it("declares the six permission keys of the backend migrations (20261217_02, 20261222_02)", () => {
     const declared = PERMISSION_CATALOG.filter(({ module }) => module === "Quản lý khách hàng").map(
       ({ key, label, actions }) => ({ key, label, actions })
     );
@@ -47,6 +47,16 @@ describe("customer management wiring", () => {
         key: "customer_lock",
         label: "Khóa tài khoản khách hàng",
         actions: ["access", "update"]
+      },
+      {
+        key: "customer_delete",
+        label: "Xóa khách hàng",
+        actions: ["access", "list", "delete", "update"]
+      },
+      {
+        key: "customer_password",
+        label: "Đặt lại mật khẩu khách hàng",
+        actions: ["access", "update"]
       }
     ]);
   });
@@ -55,12 +65,14 @@ describe("customer management wiring", () => {
     const group = navConfig.find(({ key }) => key === "customer-management");
     expect(group?.children?.map(({ to, permissionKey }) => [to, permissionKey])).toEqual([
       ["/customers", "customers"],
-      ["/customers/u22-requests", "customer_u22"]
+      ["/customers/u22-requests", "customer_u22"],
+      ["/customers/deleted", "customer_delete"]
     ]);
     const guards: [path: string, permission: string, element: string][] = [
       ["/customers", "customers", "CustomersPage"],
       ["/customers/:id", "customers", "CustomerDetailPage"],
-      ["/customers/u22-requests", "customer_u22", "U22RequestsPage"]
+      ["/customers/u22-requests", "customer_u22", "U22RequestsPage"],
+      ["/customers/deleted", "customer_delete", "DeletedCustomersPage"]
     ];
     for (const [path, permission, element] of guards) {
       expect(routerSource).toMatch(
@@ -71,6 +83,9 @@ describe("customer management wiring", () => {
     }
     // Đứng trước `/customers/:id` để "u22-requests" không bị hiểu là mã khách hàng
     expect(routerSource.indexOf('"/customers/u22-requests"')).toBeLessThan(
+      routerSource.indexOf('"/customers/:id"')
+    );
+    expect(routerSource.indexOf('"/customers/deleted"')).toBeLessThan(
       routerSource.indexOf('"/customers/:id"')
     );
   });

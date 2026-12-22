@@ -8,8 +8,9 @@ export const useCreatePlanScreening = () => {
   return useMutation({
     mutationFn: planScreeningsApi.create,
 
+    // Không chờ tải lại danh sách: thao tác xong là xong, popup đóng ngay (xem invalidatePlanScreeningsQueries).
     onSuccess: () => {
-      return invalidatePlanScreeningsQueries(queryClient);
+      void invalidatePlanScreeningsQueries(queryClient);
     }
   });
 };

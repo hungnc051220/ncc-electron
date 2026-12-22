@@ -1,6 +1,7 @@
 "use client";
 
 import { useOrdersByScreening } from "@renderer/hooks/orders/useOrdersByScreening";
+import { useHideApiEnvironmentBadge } from "@renderer/lib/apiEnvironmentBadgeVisibility";
 import { usePlanScreeningDetail } from "@renderer/hooks/planScreenings/usePlanScreeningDetail";
 import { useSeatTypes } from "@renderer/hooks/seatTypes/useSeatTypes";
 import {
@@ -19,6 +20,8 @@ import Actions from "./components/Actions";
 const screenMode: ScreenMode = "invitation";
 
 const InvitationTicketsDetailPage = () => {
+  // Nhãn môi trường ở góc dưới bên phải đè lên thanh thao tác / chú thích ghế của màn này
+  useHideApiEnvironmentBadge();
   const [searchParams] = useSearchParams();
   const planScreeningId = searchParams.get("plan-screening");
   const isCustomerMode = window.location.hash.includes("view=customer");

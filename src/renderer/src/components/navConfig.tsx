@@ -178,6 +178,12 @@ export const navConfig: NavConfigItem[] = [
         key: "customer-u22-requests",
         permissionKey: "customer_u22",
         to: "/customers/u22-requests"
+      },
+      {
+        label: "Khách hàng đã xóa",
+        key: "customer-deleted",
+        permissionKey: "customer_delete",
+        to: "/customers/deleted"
       }
     ]
   },

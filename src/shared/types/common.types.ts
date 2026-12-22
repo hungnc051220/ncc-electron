@@ -65,12 +65,33 @@ export interface SmartPosCustomerDisplayData {
   projectTime: string;
 }
 
+/**
+ * Màn hình phụ hướng về khách khi thu ngân nhập form "Lấy hóa đơn" (cùng kênh `qr:open`): khách đọc lại thông
+ * tin trước khi thanh toán, vì hóa đơn xuất ngay sau khi thanh toán và không sửa được. Không gồm ghi chú cho kế toán.
+ */
+export interface InvoiceCustomerDisplayData {
+  kind: "invoice";
+  invoiceType: "business" | "personal";
+  partyA?: string;
+  taxCode?: string;
+  address?: string;
+  email?: string;
+  phoneNumber?: string;
+  representative?: string;
+  citizenId?: string;
+}
+
 export interface QrState {
   isOpen: boolean;
-  data?: QrDialogData | SmartPosCustomerDisplayData;
+  data?: QrDialogData | SmartPosCustomerDisplayData | InvoiceCustomerDisplayData;
 }
 
 export const isSmartPosCustomerDisplayData = (
   data: QrState["data"]
 ): data is SmartPosCustomerDisplayData =>
   !!data && (data as SmartPosCustomerDisplayData).kind === "smartpos";
+
+export const isInvoiceCustomerDisplayData = (
+  data: QrState["data"]
+): data is InvoiceCustomerDisplayData =>
+  !!data && (data as InvoiceCustomerDisplayData).kind === "invoice";

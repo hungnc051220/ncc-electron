@@ -2,6 +2,7 @@ import { usePlanScreeningDetail } from "@renderer/hooks/planScreenings/usePlanSc
 import { useSeatTypes } from "@renderer/hooks/seatTypes/useSeatTypes";
 import { useThemeStore } from "@renderer/store/theme.store";
 import {
+  isInvoiceCustomerDisplayData,
   isSmartPosCustomerDisplayData,
   ListSeat,
   OrderResponseProps,
@@ -10,9 +11,11 @@ import {
   SeatTypeProps
 } from "@shared/types";
 import SmartPosCustomerView from "@renderer/features/vnpaySpos/components/SmartPosCustomerView";
+import InvoiceCustomerView from "@renderer/features/invoices/components/InvoiceCustomerView";
 import { Button, Result, Spin } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
+import { useHideApiEnvironmentBadge } from "@renderer/lib/apiEnvironmentBadgeVisibility";
 import Actions from "./components/Actions";
 import QrCodeDialog from "./components/QrCodeDialog";
 import Seats from "./components/Seats";
@@ -120,6 +123,8 @@ const buildSelectingDto = (planScreenId: number, currentPosName: string, seats: 
 };
 
 const PlanScreeningPage = () => {
+  // Nhãn môi trường ở góc dưới bên phải đè lên thanh thao tác (thanh toán, quét QR) của màn này
+  useHideApiEnvironmentBadge();
   const { id } = useParams();
   const [selectedSeats, setSelectedSeats] = useState<ListSeat[]>([]);
   const [cancelOrderSelection, setCancelOrderSelection] = useState<CancelOrderSelection | null>(
@@ -1490,6 +1495,8 @@ const PlanScreeningPage = () => {
           qrState.data &&
           (isSmartPosCustomerDisplayData(qrState.data) ? (
             <SmartPosCustomerView data={qrState.data} />
+          ) : isInvoiceCustomerDisplayData(qrState.data) ? (
+            <InvoiceCustomerView data={qrState.data} />
           ) : (
             <QrCodeDialog open dataQr={qrState.data} isCustomerView />
           ))}

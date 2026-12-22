@@ -104,6 +104,25 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     actions: ["access", "update"]
   },
   {
+    // Hai dòng PermissionCatalog của migration backend 20261222_02 (độc lập nhau, không tự cấp cho nhóm nào).
+    key: "customer_delete",
+    module: "Quản lý khách hàng",
+    label: "Xóa khách hàng",
+    route: "/customers",
+    description:
+      "Xóa = xóa mềm khách hàng (giữ mã thẻ, lịch sử; giải phóng email, SĐT để đăng ký lại), vướng mắc hiện thành cảnh báo. Xem DS = danh sách Khách hàng đã xóa có cảnh báo. Sửa = khôi phục khi không trùng SĐT, email, CCCD, mã thẻ",
+    actions: ["access", "list", "delete", "update"]
+  },
+  {
+    key: "customer_password",
+    module: "Quản lý khách hàng",
+    label: "Đặt lại mật khẩu khách hàng",
+    route: "/customers",
+    description:
+      "Sửa = đặt mật khẩu mới cho khách, đăng xuất mọi phiên cũ. Cần cả quyền “Chi tiết” của Danh sách khách hàng",
+    actions: ["access", "update"]
+  },
+  {
     key: "films",
     module: "Quản lý danh sách",
     label: "Danh sách phim",
@@ -381,8 +400,28 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     label: "Báo cáo năm",
     route: "/yearly-report",
     actions: ["access", "list", "view", "export"]
+  },
+  // Ứng dụng di động NCC Check-in: cùng hai dòng PermissionCatalog của migration backend 20261221_01 (không tự
+  // cấp cho nhóm nào). Không có route: quyền của app di động, không sinh menu và không qua PermissionGuard của POS.
+  {
+    key: "checkin_app_schedule",
+    module: "Ứng dụng Check-in",
+    label: "Lịch chiếu",
+    description:
+      "Tab Lịch chiếu của ứng dụng NCC Check-in, kèm nhận và xem thông báo khi thêm hoặc xóa suất chiếu",
+    actions: ["access"]
+  },
+  {
+    key: "checkin_app_checkin",
+    module: "Ứng dụng Check-in",
+    label: "Check-in",
+    description: "Tab Check-in (soát vé) của ứng dụng NCC Check-in",
+    actions: ["access"]
   }
 ];
+
+/** Quyền của ứng dụng di động NCC Check-in (không phải màn hình POS). */
+export const CHECKIN_APP_PERMISSION_KEYS = ["checkin_app_schedule", "checkin_app_checkin"] as const;
 
 export const DEFAULT_PERMISSION_ACTIONS: PermissionAction[] = [
   "access",

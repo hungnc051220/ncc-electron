@@ -6,7 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App, ConfigProvider } from "antd";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findTaxCodeProblem } from "../invoiceRequest.utils";
 import InvoiceRequestDialog from "./InvoiceRequestDialog";
 
@@ -30,7 +30,7 @@ const setup = (
   );
   const onConfirm = vi.fn();
   const onCancel = vi.fn();
-  render(
+  const { unmount } = render(
     <QueryClientProvider client={queryClient}>
       <ConfigProvider theme={{ token: { motion: false } }}>
         <App>
@@ -45,7 +45,7 @@ const setup = (
       </ConfigProvider>
     </QueryClientProvider>
   );
-  return { latestBuyerCalls, onConfirm, onCancel };
+  return { latestBuyerCalls, onConfirm, onCancel, unmount };
 };
 
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Lưu thông tin" }));
@@ -171,5 +171,66 @@ describe("InvoiceRequestDialog", () => {
 
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+});
+
+describe("InvoiceRequestDialog on the customer screen", () => {
+  const sendQrOpen = vi.fn();
+  const sendQrClose = vi.fn();
+
+  beforeEach(async () => {
+    await initApi(TEST_API);
+    sendQrOpen.mockReset();
+    sendQrClose.mockReset();
+    vi.stubGlobal("api", { ...window.api, sendQrOpen, sendQrClose });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const lastShown = () => sendQrOpen.mock.lastCall?.[0];
+
+  it("shows what the cashier types, as it will be sent, without the note for the accountant", async () => {
+    setup();
+
+    type("Tên đơn vị", "  Công ty ABC ");
+    type("Mã số thuế", "0107 003 437");
+    type("Email nhận hóa đơn", "ketoan@abc.vn");
+    type("Ghi chú cho kế toán", "khách quen");
+
+    await waitFor(() =>
+      expect(lastShown()).toEqual({
+        kind: "invoice",
+        invoiceType: "business",
+        partyA: "Công ty ABC",
+        taxCode: "0107003437",
+        email: "ketoan@abc.vn"
+      })
+    );
+    expect(JSON.stringify(sendQrOpen.mock.calls)).not.toContain("khách quen");
+  });
+
+  it("shows only an individual's fields after switching to Cá nhân", async () => {
+    setup();
+    type("Địa chỉ", "123 Nguyễn Huệ");
+    fireEvent.click(screen.getByLabelText("Cá nhân"));
+    await screen.findByLabelText("Họ tên người mua");
+    type("Họ tên người mua", "Nguyễn Văn A");
+
+    await waitFor(() =>
+      expect(lastShown()).toMatchObject({ invoiceType: "personal", partyA: "Nguyễn Văn A" })
+    );
+    expect(lastShown().address).toBeUndefined();
+  });
+
+  it("gives the customer screen back when the form closes", async () => {
+    const { unmount } = setup();
+    await waitFor(() => expect(sendQrOpen).toHaveBeenCalled());
+    expect(sendQrClose).not.toHaveBeenCalled();
+
+    unmount();
+
+    expect(sendQrClose).toHaveBeenCalledTimes(1);
   });
 });

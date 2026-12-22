@@ -86,6 +86,13 @@ Luồng cho mọi phiên bản: develop/hotfix → test → nhánh trên `origin
 - Backup sang `company` bằng nhánh riêng (ví dụ `backup/personal-main`). Không ghi đè, reset, force-push hoặc xóa nhánh/PR của nhóm; không tự merge code chưa được duyệt vào nhánh phát triển của công ty; không chạy workflow deploy/release của công ty.
 - Không dùng `company` làm nguồn phát hành production trừ khi chủ dự án yêu cầu rõ.
 
+**Số phiên bản trên `develop`:** `package.json` của `develop` luôn là **phiên bản Production kế tiếp** (bản Production mới nhất tăng 1 ở số cuối). Nhờ vậy bản DEV `v<version>-dev.N` theo semver luôn mới hơn bản Production đang phát hành và cũ hơn chính bản sẽ phát hành từ nó.
+
+- Ngay sau mỗi lần phát hành Production (`origin/main` lên `X.Y.Z`, có tag `vX.Y.Z`), mở PR vào `develop` nâng `version` lên `X.Y.(Z+1)` nếu `develop` đang thấp hơn. PR chỉ đổi trường `version`.
+- Phát hành từ `develop` thì nhánh release giữ đúng số đang có, không cần commit nâng số riêng trên `main`. Nếu khi phát hành phải đổi số (ví dụ nhảy minor), đổi trên nhánh release rồi đưa số kế tiếp về `develop` như trên.
+- Không bao giờ hạ số phiên bản trên `develop`: máy cài bản DEV không cập nhật xuống bản có số thấp hơn.
+- Lý do: 22/12/2026 `develop` vẫn ở `1.0.124` (bản DEV `1.0.124-dev.27`) trong khi Production đã `1.0.128`, vì các lần nâng 1.0.125 → 1.0.128 chỉ làm trên nhánh release và `main`.
+
 ## Hướng Dẫn Test
 
 Vitest chạy trong jsdom với Testing Library, jest-dom, MSW, setup timezone dayjs, reset store và `queryClient.clear()` từ `src/renderer/src/test/setup.ts`. Dùng React Testing Library để test hành vi người dùng và trạng thái hiển thị. Dùng MSW khi cần mô phỏng network behavior; mock trực tiếp domain API cho test mutation hook hẹp nếu test gần đó đang theo pattern này. Dùng Playwright cho luồng end-to-end như booking/customer-display hoặc tích hợp trình duyệt.
@@ -115,6 +122,8 @@ Người dùng làm việc trên nhiều máy (công ty, nhà…). Mọi ngữ c
 - [Data flow](.codex/context/data-flow.md)
 - [Lịch sử hoạt động: registry, trường kỹ thuật, model Bài viết](docs/agents/access-history.md)
 - [Quản lý khách hàng: hạng tách khỏi quyền U22, phân quyền, đồng bộ CRM](docs/agents/customer-management.md)
+- [Quyền ứng dụng NCC Check-in (Lịch chiếu, Check-in): nhóm "Ứng dụng Check-in" trong Phân nhóm quyền người dùng, không route, không menu](docs/agents/checkin-app-permissions.md)
+- [Hotfix treo popup tạo / xóa suất chiếu (DevTools + animation antd, tải lại danh sách suất)](docs/agents/plan-screening-mutation-hang.md)
 - [Project decisions memory](.codex/memory/project-decisions.md)
 
 ## Skill Nội Bộ

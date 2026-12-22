@@ -7,6 +7,7 @@ import ContractTicketSalesPage from "./features/contractTicketSales/ContractTick
 import CustomerRolesPage from "./features/customerRoles/CustomerRolesPage";
 import CustomerDetailPage from "./features/customers/CustomerDetailPage";
 import CustomersPage from "./features/customers/CustomersPage";
+import DeletedCustomersPage from "./features/customers/DeletedCustomersPage";
 import U22RequestsPage from "./features/customers/U22RequestsPage";
 import Dashboard from "./features/Dashboard";
 import DiscountSettingsPage from "./features/discountSettings/DiscountSettingsPage";
@@ -117,6 +118,10 @@ export const router = createHashRouter([
           {
             path: "/customers/u22-requests",
             element: withAccess("customer_u22", <U22RequestsPage />)
+          },
+          {
+            path: "/customers/deleted",
+            element: withAccess("customer_delete", <DeletedCustomersPage />)
           },
           {
             path: "/customers/:id",

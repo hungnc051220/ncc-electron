@@ -16,7 +16,7 @@ import { holidaysKeys } from "@renderer/hooks/holidays/keys";
 import { usePlanFilms } from "@renderer/hooks/planFilms/usePlanCinemas";
 import { useInfiniteQuery, useQueries } from "@tanstack/react-query";
 import type { TableColumnsType, TableProps } from "antd";
-import { Button, DatePicker, Modal, Select } from "antd";
+import { Alert, Button, DatePicker, Modal, Select } from "antd";
 import dayjs, { Dayjs } from "dayjs";
 import { useEffect, useMemo, useState } from "react";
 import AddSchedulingDialog from "./AddSchedulingDialog";
@@ -104,6 +104,8 @@ const TabScheduling = ({ planCinemaId }: TabSchedulingProps) => {
     fetchNextPage: fetchNextScreeningsPage,
     hasNextPage: hasNextScreeningsPage,
     isFetchingNextPage: isFetchingNextScreeningsPage,
+    isFetchNextPageError: isFetchNextScreeningsPageError,
+    isRefetchError: isRefetchScreeningsError,
     refetch
   } = useInfiniteQuery({
     queryKey: [...planScreeningsKeys.all, "all-pages", params],
@@ -122,11 +124,20 @@ const TabScheduling = ({ planCinemaId }: TabSchedulingProps) => {
     refetchOnMount: "always"
   });
 
+  // Tự tải các trang còn lại (kế hoạch trên 100 suất) chỉ khi query đứng yên: không chen vào lượt tải lại sau khi
+  // tạo/xóa (lượt đó tự tải lại đủ các trang đã có) và dừng khi một trang lỗi, tránh lặp request vô hạn; người dùng
+  // bấm Làm mới để tải lại.
+  const isScreeningsListIncomplete = isFetchNextScreeningsPageError || isRefetchScreeningsError;
   useEffect(() => {
-    if (hasNextScreeningsPage && !isFetchingNextScreeningsPage) {
+    if (hasNextScreeningsPage && !isFetchingScreenings && !isScreeningsListIncomplete) {
       fetchNextScreeningsPage();
     }
-  }, [fetchNextScreeningsPage, hasNextScreeningsPage, isFetchingNextScreeningsPage]);
+  }, [
+    fetchNextScreeningsPage,
+    hasNextScreeningsPage,
+    isFetchingScreenings,
+    isScreeningsListIncomplete
+  ]);
 
   useEffect(() => {
     setSelectedRowKeys([]);
@@ -430,6 +441,15 @@ const TabScheduling = ({ planCinemaId }: TabSchedulingProps) => {
           )}
         </div>
       </div>
+
+      {isScreeningsListIncomplete && (
+        <Alert
+          type="warning"
+          showIcon
+          className="mt-2 shrink-0"
+          title="Chưa tải được đầy đủ danh sách ca chiếu. Bấm Làm mới để tải lại."
+        />
+      )}
 
       <div className="mt-2 flex min-h-0 min-w-0 flex-1 flex-col">
         <AutoHeightTable
