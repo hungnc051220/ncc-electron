@@ -1,6 +1,6 @@
 import type { InvoiceRequestDto } from "@renderer/api/invoice.api";
 import { useLatestInvoiceBuyer } from "@renderer/hooks/invoices/useLatestInvoiceBuyer";
-import type { InvoiceProps } from "@shared/types";
+import type { InvoiceCustomerDisplayData, InvoiceProps } from "@shared/types";
 import type { FormProps } from "antd";
 import { Form, Input, Modal, Radio } from "antd";
 import { useEffect } from "react";
@@ -39,6 +39,26 @@ const toInvoiceRequest = (values: FormValues): InvoiceRequestDto => ({
 const toInvoiceType = (value?: string | null): InvoiceProps["invoiceType"] =>
   value === "personal" ? "personal" : "business";
 
+/** Thời gian chờ thu ngân ngừng gõ rồi mới gửi sang màn hình khách. */
+export const CUSTOMER_DISPLAY_DELAY_MS = 200;
+
+/** Những gì khách thấy trên màn hình phụ: như sẽ gửi đi (đã bỏ khoảng trắng), trừ ghi chú cho kế toán. */
+export const toCustomerDisplay = (values: Partial<FormValues>): InvoiceCustomerDisplayData => {
+  const request = toInvoiceRequest({ ...values, invoiceType: toInvoiceType(values.invoiceType) });
+  const business = request.invoiceType === "business";
+  return {
+    kind: "invoice",
+    invoiceType: business ? "business" : "personal",
+    partyA: request.partyA,
+    taxCode: request.taxCode,
+    address: business ? request.address : undefined,
+    email: request.email,
+    phoneNumber: request.phoneNumber,
+    representative: business ? request.representative : undefined,
+    citizenId: business ? undefined : request.citizenId
+  };
+};
+
 /**
  * "Lấy hóa đơn" tại quầy, nhập trước khi thu tiền: thông tin đi kèm đơn nên hóa đơn luôn được xuất ngay sau
  * khi thanh toán, không có đơn nào bị bỏ sót hóa đơn vì form chưa lưu.
@@ -55,6 +75,24 @@ const InvoiceRequestDialog = ({
 
   const invoiceType = Form.useWatch("invoiceType", form) ?? INITIAL_VALUES.invoiceType;
   const isBusiness = invoiceType === "business";
+  const watchedValues = Form.useWatch([], { form, preserve: true }) as
+    | Partial<FormValues>
+    | undefined;
+
+  // Màn hình khách hiện thông tin đang nhập để khách tự kiểm tra; đóng form thì trả màn hình khách về sơ đồ ghế.
+  useEffect(() => {
+    if (!open || !watchedValues) return;
+    const timer = setTimeout(
+      () => window.api?.sendQrOpen(toCustomerDisplay(watchedValues)),
+      CUSTOMER_DISPLAY_DELAY_MS
+    );
+    return () => clearTimeout(timer);
+  }, [open, watchedValues]);
+
+  useEffect(() => {
+    if (!open) return;
+    return () => window.api?.sendQrClose();
+  }, [open]);
 
   useEffect(() => {
     // Thu ngân đã bắt đầu nhập thì không ghi đè.
