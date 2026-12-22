@@ -39,3 +39,24 @@ export const useApproveU22 = () => useCustomerMutation(customersApi.approveU22);
 export const useRejectU22 = () => useCustomerMutation(customersApi.rejectU22);
 export const useLockCustomer = () => useCustomerMutation(customersApi.lock);
 export const useUnlockCustomer = () => useCustomerMutation(customersApi.unlock);
+export const useResetCustomerPassword = () => useCustomerMutation(customersApi.resetPassword);
+
+/** Khách đã xóa không còn hồ sơ để đọc lại: bỏ bản chi tiết đang giữ, làm mới danh sách và tra thẻ của màn bán vé. */
+export const useDeleteCustomer = () => {
+  const queryClient = useQueryClient();
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: customerKeys.all });
+    void queryClient.invalidateQueries({ queryKey: CARD_LOOKUP_KEY });
+  };
+  return useMutation({
+    mutationFn: customersApi.delete,
+    onSuccess: ({ id }) => {
+      queryClient.removeQueries({ queryKey: customerKeys.detail(id) });
+      invalidate();
+    },
+    onError: (error: unknown) => {
+      const status = getApiErrorStatus(error);
+      if (status === 404 || status === 409) invalidate();
+    }
+  });
+};

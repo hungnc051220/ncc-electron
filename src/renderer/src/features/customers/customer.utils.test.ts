@@ -23,7 +23,7 @@ import {
 import { customerDetail } from "./customerTestUtils";
 
 describe("customer management wiring", () => {
-  it("declares the four permission keys of the backend migration", () => {
+  it("declares the six permission keys of the backend migrations (20261217_02, 20261222_02)", () => {
     const declared = PERMISSION_CATALOG.filter(({ module }) => module === "Quản lý khách hàng").map(
       ({ key, label, actions }) => ({ key, label, actions })
     );
@@ -46,6 +46,16 @@ describe("customer management wiring", () => {
       {
         key: "customer_lock",
         label: "Khóa tài khoản khách hàng",
+        actions: ["access", "update"]
+      },
+      {
+        key: "customer_delete",
+        label: "Xóa khách hàng",
+        actions: ["access", "delete"]
+      },
+      {
+        key: "customer_password",
+        label: "Đặt lại mật khẩu khách hàng",
         actions: ["access", "update"]
       }
     ]);

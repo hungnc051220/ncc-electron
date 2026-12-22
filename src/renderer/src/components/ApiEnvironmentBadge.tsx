@@ -1,5 +1,6 @@
 import { getApiBaseUrl, subscribeApiBaseUrl } from "@renderer/api/client";
 import { type ApiEnvironment, resolveApiEnvironment } from "@renderer/lib/apiEnvironment";
+import { useApiEnvironmentBadgeHidden } from "@renderer/lib/apiEnvironmentBadgeVisibility";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 const ENVIRONMENT_STYLES: Record<
@@ -66,13 +67,19 @@ const useFadeNearPointer = (element: HTMLElement | null) => {
   return isNear;
 };
 
-/** Nhãn môi trường backend ở góc dưới bên phải, có trên mọi bản cài, theo Endpoint đang kết nối. */
+/**
+ * Nhãn môi trường backend ở góc dưới bên phải, có trên mọi bản cài, theo Endpoint đang kết nối. Ẩn trong lúc mở màn
+ * chọn ghế bán vé (`useHideApiEnvironmentBadge`), vì góc đó là thanh thao tác của màn này.
+ */
 const ApiEnvironmentBadge = () => {
   const apiBaseUrl = useSyncExternalStore(subscribeApiBaseUrl, getApiBaseUrl);
+  const isHidden = useApiEnvironmentBadgeHidden();
   const [element, setElement] = useState<HTMLDivElement | null>(null);
   const isNear = useFadeNearPointer(element);
   const environment = resolveApiEnvironment(apiBaseUrl);
   const style = ENVIRONMENT_STYLES[environment];
+
+  if (isHidden) return null;
 
   return (
     <div

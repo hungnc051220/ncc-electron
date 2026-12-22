@@ -304,3 +304,52 @@ export interface CustomerHistoryItems {
   syncLogs: CustomerSyncLogItem;
 }
 export type CustomerHistoryKind = keyof CustomerHistoryItems;
+
+/* ---------- Xóa khách hàng, đặt lại mật khẩu (quyền customer_delete, customer_password) ---------- */
+
+export type CustomerDeleteWarningCode =
+  | "PENDING_ORDER"
+  | "REFUND_PENDING"
+  | "UPCOMING_TICKET"
+  | "CRM_UNAVAILABLE"
+  | "POINTS"
+  | "VOUCHER"
+  | "TIER"
+  | "U22"
+  | "U22_PENDING";
+
+/** Điều nhân viên cần biết trước khi xóa (không chặn xóa); câu tiếng Việt của máy chủ hiện nguyên văn. */
+export interface CustomerDeleteWarning {
+  code: CustomerDeleteWarningCode | string;
+  message: string;
+}
+
+export interface CustomerDeleteCheck {
+  customerId: number;
+  fullName: string;
+  cardCode: string | null;
+  /** Gửi lại khi xóa: hồ sơ vừa đổi ở nơi khác thì máy chủ từ chối. */
+  revision: string;
+  warnings: CustomerDeleteWarning[];
+  checkedAt: string;
+}
+
+export interface CustomerDeleted {
+  id: number;
+  deletedAt: string;
+  /** Cảnh báo lúc xóa, đã lưu vào lịch sử hoạt động. */
+  warnings: CustomerDeleteWarning[];
+}
+
+export interface DeleteMemberCustomerDto {
+  reason: string;
+  revision: string;
+}
+
+/** Mật khẩu chỉ đi trong body tới máy chủ, không lưu ở đâu trên máy POS. */
+export interface ResetCustomerPasswordDto {
+  password: string;
+  confirmPassword: string;
+  reason: string;
+  revision: string;
+}

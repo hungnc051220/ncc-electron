@@ -104,6 +104,25 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     actions: ["access", "update"]
   },
   {
+    // Hai dòng PermissionCatalog của migration backend 20261222_02 (độc lập nhau, không tự cấp cho nhóm nào).
+    key: "customer_delete",
+    module: "Quản lý khách hàng",
+    label: "Xóa khách hàng",
+    route: "/customers",
+    description:
+      "Xóa = xóa mềm khách hàng (giữ mã thẻ, lịch sử; giải phóng email, SĐT để đăng ký lại). Đơn đang xử lý, hoàn tiền, vé chưa chiếu, điểm, voucher, quyền lợi còn lại hiện thành cảnh báo trước khi xóa",
+    actions: ["access", "delete"]
+  },
+  {
+    key: "customer_password",
+    module: "Quản lý khách hàng",
+    label: "Đặt lại mật khẩu khách hàng",
+    route: "/customers",
+    description:
+      "Sửa = đặt mật khẩu mới cho khách, đăng xuất mọi phiên cũ. Cần cả quyền “Chi tiết” của Danh sách khách hàng",
+    actions: ["access", "update"]
+  },
+  {
     key: "films",
     module: "Quản lý danh sách",
     label: "Danh sách phim",
