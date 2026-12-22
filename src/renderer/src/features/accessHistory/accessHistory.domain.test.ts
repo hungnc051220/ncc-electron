@@ -199,6 +199,7 @@ describe("access history registry", () => {
       "SeatIconConfig",
       "VnpaySposTerminal",
       "News",
+      "TicketPriceContent",
       "Festival",
       "MemberCustomer",
       "Customer",
@@ -1373,6 +1374,57 @@ describe("Festival activity (StaffAuditLog rows written by utils/festival-audit.
 
   it("labels the FESTIVAL film status", () => {
     expect(getFieldDefinition("Film", "statusCode")?.valueLabels?.FESTIVAL).toBe("Liên hoan phim");
+  });
+});
+
+describe("ticket price content activity (StaffAuditLog rows written by api/pos/news/ticket-price)", () => {
+  // Dạng bản ghi thật trên CinemaTicketDev (QA 23/12/2026, Backend nhánh feat/develop/ticket-price-content).
+  const base = {
+    id: 11608,
+    userId: 1,
+    username: "admin",
+    model: "TicketPriceContent",
+    entityId: "12",
+    action: "UPDATE",
+    timestamp: "2026-12-23T01:31:00+07:00"
+  };
+  const codes = (result: ReturnType<typeof buildActivityViewModel>) =>
+    result.diagnostics.map((item) => item.code);
+
+  it("shows title and effective date before/after and only says the content was edited", () => {
+    const result = buildActivityViewModel({
+      ...base,
+      oldValues: JSON.stringify({
+        title: "Giá vé",
+        effectiveDate: "2023-06-01",
+        body: "[HTML 10302 ký tự]"
+      }),
+      newValues: JSON.stringify({
+        title: "Giá vé 2027",
+        effectiveDate: "2027-01-01",
+        body: "[HTML 10403 ký tự]"
+      }),
+      changedFields: "title,effectiveDate,body"
+    });
+
+    expect(result.modelLabel).toBe("Nội dung Giá vé");
+    expect(codes(result)).not.toContain("UNKNOWN_MODEL");
+    expect(codes(result)).not.toContain("UNKNOWN_FIELDS");
+    expect(result.changes.map((change) => change.label)).toEqual([
+      "Tiêu đề",
+      "Ngày áp dụng",
+      "Nội dung"
+    ]);
+    expect(result.changes[0]).toMatchObject({ beforeText: "Giá vé", afterText: "Giá vé 2027" });
+    expect(result.changes[1]).toMatchObject({ beforeText: "01/06/2023", afterText: "01/01/2027" });
+    expect(result.changes[2]).toMatchObject({ afterText: "Đã chỉnh sửa nội dung" });
+    // Chuỗi "[HTML n ký tự]" của BE chỉ nằm ở giá trị thô, không hiện ở chữ hiển thị.
+    const shown = result.changes.flatMap((change) => [
+      change.beforeText,
+      change.afterText,
+      change.summary
+    ]);
+    expect(shown.some((text) => String(text).includes("[HTML"))).toBe(false);
   });
 });
 

@@ -17,6 +17,7 @@ import FestivalsPage from "./features/festivals/FestivalsPage";
 import FilmsPage from "./features/films/FilmsPage";
 import NewsEditorPage from "./features/news/NewsEditorPage";
 import NewsListPage from "./features/news/NewsListPage";
+import TicketPriceEditorPage from "./features/news/ticketPrice/TicketPriceEditorPage";
 import FindOnlineTicketsPage from "./features/findOnlineTickets/FindOnlineTicketsPage";
 import ForbiddenPage from "./features/ForbiddenPage";
 import HolidaysPage from "./features/holidays/HolidaysPage";
@@ -154,6 +155,11 @@ export const router = createHashRouter([
           {
             path: "/news/new",
             element: withAccess("news", <NewsEditorPage />)
+          },
+          {
+            // Tab Giá vé (nội dung trang Giá vé của website, không phải bài viết). Đường tĩnh, đứng trước "/news/:id".
+            path: "/news/ticket-price/edit",
+            element: withAccess("news", <TicketPriceEditorPage />)
           },
           {
             // Không còn trang chi tiết: đường dẫn cũ mở trang sửa.

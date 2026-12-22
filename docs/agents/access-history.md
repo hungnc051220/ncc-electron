@@ -54,6 +54,10 @@ BE ghi audit ở module `news` (`NEWS_AUDIT_MODEL = "News"`, hàm `toAuditValues
 
 `News` đặt `allowCommonFields: false` để chỉ hiện đúng các trường trên.
 
+## Model `TicketPriceContent` (Nội dung Giá vé)
+
+Tab "Giá vé" của Danh sách bài viết (`PUT api/pos/news/ticket-price`, xem [news-ticket-price.md](news-ticket-price.md)). BE chỉ ghi `UPDATE`, `EntityId = "12"` (Topic 12), chỉ các trường đổi: `title` ("Tiêu đề", trước → sau), `effectiveDate` ("Ngày áp dụng", ngày `YYYY-MM-DD` hiện `DD/MM/YYYY`), `body` ("Nội dung", BE ghi `"[HTML n ký tự]"` nên chỉ hiện "Đã chỉnh sửa nội dung"). Một dòng cố định: `fixedEntityLabel` = "Trang Giá vé (/ticket-price)", `allowCommonFields: false`.
+
 ## Model `MemberCustomer` (Quản lý khách hàng)
 
 BE ghi ở `customer-audit.service.ts`, `EntityId` = mã khách hàng. Khác `Customer`, là tài khoản nhân viên.

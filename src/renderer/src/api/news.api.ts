@@ -7,12 +7,16 @@ import type {
   NewsListQuery,
   NewsOptions,
   PublishNewsDto,
-  UpdateNewsDto
+  TicketPriceContent,
+  UpdateNewsDto,
+  UpdateTicketPriceContentDto
 } from "@shared/types";
 import { api } from "./client";
 
 export const NEWS_URL = "/api/pos/news";
 export const NEWS_CATEGORIES_URL = "/api/pos/news-categories";
+/** Tab Giá vé: nội dung trang Giá vé của website (Topic 12), không phải bài viết. */
+export const TICKET_PRICE_CONTENT_URL = "/api/pos/news/ticket-price";
 
 /** Bỏ tham số rỗng để backend dùng mặc định. */
 const toParams = (query: object) =>
@@ -46,6 +50,16 @@ export const newsApi = {
   },
   update: async ({ id, dto }: { id: number; dto: UpdateNewsDto }): Promise<NewsDetail> => {
     const res = await api.put<NewsDetail>(`${NEWS_URL}/${id}`, dto);
+    return res.data;
+  },
+  getTicketPriceContent: async (): Promise<TicketPriceContent> => {
+    const res = await api.get<TicketPriceContent>(TICKET_PRICE_CONTENT_URL);
+    return res.data;
+  },
+  updateTicketPriceContent: async (
+    dto: UpdateTicketPriceContentDto
+  ): Promise<TicketPriceContent> => {
+    const res = await api.put<TicketPriceContent>(TICKET_PRICE_CONTENT_URL, dto);
     return res.data;
   },
   publish: async ({ id, dto }: { id: number; dto: PublishNewsDto }): Promise<NewsDetail> => {
