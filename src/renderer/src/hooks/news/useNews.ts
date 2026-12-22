@@ -39,3 +39,13 @@ export const useNewsDetail = (id: number | null) =>
     staleTime: 0,
     refetchOnWindowFocus: false
   });
+
+/** Nội dung trang Giá vé (Topic 12). Luôn đọc mới khi mở để có revision mới nhất. */
+export const useTicketPriceContent = (enabled = true) =>
+  useQuery({
+    queryKey: newsKeys.ticketPrice(),
+    queryFn: newsApi.getTicketPriceContent,
+    enabled,
+    staleTime: 0,
+    refetchOnWindowFocus: false
+  });
