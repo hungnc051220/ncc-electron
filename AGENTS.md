@@ -86,7 +86,14 @@ Luồng cho mọi phiên bản: develop/hotfix → test → nhánh trên `origin
 - Backup sang `company` bằng nhánh riêng (ví dụ `backup/personal-main`). Không ghi đè, reset, force-push hoặc xóa nhánh/PR của nhóm; không tự merge code chưa được duyệt vào nhánh phát triển của công ty; không chạy workflow deploy/release của công ty.
 - Không dùng `company` làm nguồn phát hành production trừ khi chủ dự án yêu cầu rõ.
 
-**Bản DEV (`develop`):** mỗi lần push/merge vào `origin/develop`, `.github/workflows/release-dev.yml` build và đăng một GitHub **pre-release** `v<version>-dev.<run_number>` (kênh cập nhật `dev`). Bản DEV cài song song với bản chính thức (appId `com.hungnc.app.dev`, tên app có "(DEV)", dữ liệu/cấu hình riêng), chỉ cập nhật lên bản DEV mới hơn, đọc policy riêng `src/main/update-policy.dev.json` của nhánh `develop` (bản chính thức đọc `update-policy.json` của `main`; hai file khác tên nên merge qua lại không ghi đè nhau, đừng sửa `update-policy.json` để điều khiển bản DEV), và có nhãn "DEV" ở góc trên bên trái giao diện. Máy cài bản chính thức không bao giờ nhận bản DEV. Không đổi version trong `package.json` chỉ để tạo bản DEV. Xem thử nhãn DEV khi chạy local: `APP_RELEASE_CHANNEL=dev npm run dev`.
+**Bản DEV (`develop`):** mỗi lần push/merge vào `origin/develop`, `.github/workflows/release-dev.yml` build và đăng một GitHub **pre-release** `v<version>-dev.<run_number>` (kênh cập nhật `dev`). Bản DEV cài song song với bản chính thức (appId `com.hungnc.app.dev`, tên app có "(DEV)", dữ liệu/cấu hình riêng), chỉ cập nhật lên bản DEV mới hơn, đọc policy riêng `src/main/update-policy.dev.json` của nhánh `develop` (bản chính thức đọc `update-policy.json` của `main`; hai file khác tên nên merge qua lại không ghi đè nhau, đừng sửa `update-policy.json` để điều khiển bản DEV), và có nhãn "DEV" ở góc trên bên trái giao diện. Máy cài bản chính thức không bao giờ nhận bản DEV. Không đổi version trong `package.json` chỉ để tạo bản DEV (mỗi lần push đã có số `-dev.<run_number>` mới); việc căn số phiên bản theo Production làm theo mục dưới. Xem thử nhãn DEV khi chạy local: `APP_RELEASE_CHANNEL=dev npm run dev`.
+
+**Số phiên bản trên `develop`:** `package.json` của `develop` luôn là **phiên bản Production kế tiếp** (bản Production mới nhất tăng 1 ở số cuối). Nhờ vậy bản DEV `v<version>-dev.N` theo semver luôn mới hơn bản Production đang phát hành và cũ hơn chính bản sẽ phát hành từ nó.
+
+- Ngay sau mỗi lần phát hành Production (`origin/main` lên `X.Y.Z`, có tag `vX.Y.Z`), mở PR vào `develop` nâng `version` lên `X.Y.(Z+1)` nếu `develop` đang thấp hơn. PR chỉ đổi trường `version`.
+- Phát hành từ `develop` thì nhánh release giữ đúng số đang có, không cần commit nâng số riêng trên `main`. Nếu khi phát hành phải đổi số (ví dụ nhảy minor), đổi trên nhánh release rồi đưa số kế tiếp về `develop` như trên.
+- Không bao giờ hạ số phiên bản trên `develop`: máy cài bản DEV không cập nhật xuống bản có số thấp hơn.
+- Lý do: 22/12/2026 `develop` vẫn ở `1.0.124` (bản DEV `1.0.124-dev.27`) trong khi Production đã `1.0.128`, vì các lần nâng 1.0.125 → 1.0.128 chỉ làm trên nhánh release và `main`.
 
 ## Hướng Dẫn Test
 
