@@ -2,6 +2,7 @@ import { usePlanScreeningDetail } from "@renderer/hooks/planScreenings/usePlanSc
 import { useSeatTypes } from "@renderer/hooks/seatTypes/useSeatTypes";
 import { useThemeStore } from "@renderer/store/theme.store";
 import {
+  isInvoiceCustomerDisplayData,
   isSmartPosCustomerDisplayData,
   ListSeat,
   OrderResponseProps,
@@ -10,6 +11,7 @@ import {
   SeatTypeProps
 } from "@shared/types";
 import SmartPosCustomerView from "@renderer/features/vnpaySpos/components/SmartPosCustomerView";
+import InvoiceCustomerView from "@renderer/features/invoices/components/InvoiceCustomerView";
 import { Button, Result, Spin } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
@@ -1490,6 +1492,8 @@ const PlanScreeningPage = () => {
           qrState.data &&
           (isSmartPosCustomerDisplayData(qrState.data) ? (
             <SmartPosCustomerView data={qrState.data} />
+          ) : isInvoiceCustomerDisplayData(qrState.data) ? (
+            <InvoiceCustomerView data={qrState.data} />
           ) : (
             <QrCodeDialog open dataQr={qrState.data} isCustomerView />
           ))}
