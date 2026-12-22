@@ -686,6 +686,24 @@ const MODEL_REGISTRY_VALUE: Record<string, AuditModelDefinition> = {
       metaKeywords: field("Từ khóa SEO", "text", 90, HIDDEN)
     }
   },
+  // Tab Giá vé của Danh sách bài viết: BE ghi StaffAuditLog model `TicketPriceContent`, EntityId "12" (Topic 12), chỉ
+  // UPDATE và chỉ các trường đổi. `body` được BE rút gọn thành "[HTML n ký tự]"; `effectiveDate` là ngày YYYY-MM-DD.
+  TicketPriceContent: {
+    label: "Nội dung Giá vé",
+    sentenceLabel: "nội dung Giá vé",
+    entityNamePaths: [],
+    fixedEntityLabel: "Trang Giá vé (/ticket-price)",
+    allowCommonFields: false,
+    summaryVisibleCount: 3,
+    fields: {
+      title: field("Tiêu đề", "text", 1),
+      effectiveDate: field("Ngày áp dụng", "date", 2),
+      body: field("Nội dung", "text", 3, {
+        changedText: "Đã chỉnh sửa nội dung",
+        presentText: "Đã soạn nội dung"
+      })
+    }
+  },
   // Quản lý Liên hoan phim: BE ghi StaffAuditLog model `Festival` (`utils/festival-audit.ts`). CREATE/DELETE là ảnh
   // chụp (kèm `films` một dòng "1. Tên (#id); 2. ..." và `filmCount`); UPDATE chỉ các trường đổi, phim thay đổi là
   // dòng chữ (`addedFilms`...), kèm `operation` (công khai/ẩn/kéo dài/rút ngắn hiển thị) và `impactAcknowledged`.

@@ -3,6 +3,7 @@ import AppBreadcrumb from "@renderer/components/AppBreadcrumb";
 import AutoHeightTable from "@renderer/components/AutoHeightTable";
 import PageHeader from "@renderer/components/PageHeader";
 import RefreshButton from "@renderer/components/RefreshButton";
+import { newsKeys } from "@renderer/hooks/news/keys";
 import { useNewsCategories, useNewsOptions, useNewsPage } from "@renderer/hooks/news/useNews";
 import { usePublishNews } from "@renderer/hooks/news/useNewsMutations";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
@@ -23,6 +24,7 @@ import {
   type MenuProps,
   type TableProps
 } from "antd";
+import { useQueryClient } from "@tanstack/react-query";
 import { EyeOff, Globe, PlusIcon, SquarePen } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
@@ -32,8 +34,15 @@ import {
   HIDE_NOT_EFFECTIVE_WARNING,
   resolveNewsPermissions
 } from "./news.utils";
+import TicketPriceTab, {
+  TICKET_PRICE_TAB_KEY,
+  TICKET_PRICE_TAB_LABEL
+} from "./ticketPrice/TicketPriceTab";
 
 type PublishedFilter = "ALL" | "true" | "false";
+
+/** Tám tab bài viết (từ backend) + tab Giá vé (nội dung trang Giá vé, không phải bài viết). */
+type ListTab = NewsTab | typeof TICKET_PRICE_TAB_KEY;
 
 const PUBLISHED_OPTIONS: { value: PublishedFilter; label: string }[] = [
   { value: "ALL", label: "Mọi trạng thái" },
@@ -41,7 +50,7 @@ const PUBLISHED_OPTIONS: { value: PublishedFilter; label: string }[] = [
   { value: "false", label: "Đang ẩn" }
 ];
 
-const DEFAULT_TAB: NewsTab = "news";
+const DEFAULT_TAB: ListTab = "news";
 const PAGE_SIZES = [20, 50, 100];
 const COVER_WIDTH = 72;
 const COVER_HEIGHT = 48;
@@ -55,7 +64,7 @@ const toInt = (value: string | null, fallback: number) => {
 const useListState = () => {
   const [params, setParams] = useSearchParams();
   const state = {
-    tab: (params.get("tab") as NewsTab | null) ?? DEFAULT_TAB,
+    tab: (params.get("tab") as ListTab | null) ?? DEFAULT_TAB,
     zoneId: toInt(params.get("zoneId"), 0) || undefined,
     published: (params.get("published") as PublishedFilter | null) ?? "ALL",
     keyword: params.get("keyword") ?? "",
@@ -84,6 +93,7 @@ const useListState = () => {
 
 const NewsListPage = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { modal, message } = useAntdApp();
   const { can } = usePermission();
   const permissions = useMemo(() => resolveNewsPermissions(can), [can]);
@@ -101,9 +111,10 @@ const NewsListPage = () => {
   const options = useNewsOptions(permissions.canRead);
   const categories = useNewsCategories(permissions.canRead);
   const { tab, zoneId, keyword: keywordParam, published, current, pageSize } = state;
+  const isTicketPriceTab = tab === TICKET_PRICE_TAB_KEY;
   const query = useMemo<NewsListQuery>(
     () => ({
-      tab,
+      tab: tab as NewsTab,
       zoneId,
       keyword: keywordParam || undefined,
       published: published === "ALL" ? undefined : published === "true",
@@ -112,7 +123,8 @@ const NewsListPage = () => {
     }),
     [current, keywordParam, pageSize, published, tab, zoneId]
   );
-  const page = useNewsPage(query, permissions.canRead);
+  // Tab Giá vé không phải bài viết: không gọi danh sách News.
+  const page = useNewsPage(query, permissions.canRead && !isTicketPriceTab);
   const publishNews = usePublishNews();
 
   const zoneOptions = useMemo(
@@ -361,9 +373,13 @@ const NewsListPage = () => {
           <>
             <RefreshButton
               loading={page.isFetching}
-              onRefresh={() => Promise.all([page.refetch(), categories.refetch()])}
+              onRefresh={() =>
+                isTicketPriceTab
+                  ? queryClient.invalidateQueries({ queryKey: newsKeys.ticketPrice() })
+                  : Promise.all([page.refetch(), categories.refetch()])
+              }
             />
-            {permissions.canCreate && (
+            {permissions.canCreate && !isTicketPriceTab && (
               <Button type="primary" onClick={openCreate} icon={<Icon component={PlusIcon} />}>
                 Thêm bài viết
               </Button>
@@ -382,66 +398,75 @@ const NewsListPage = () => {
         className="news-tabs"
         activeKey={state.tab}
         size="small"
-        items={(options.data?.tabs ?? []).map((tab) => ({ key: tab.key, label: tab.label }))}
-        onChange={(key) => update({ tab: key as NewsTab, zoneId: undefined, current: 1 })}
+        items={[
+          ...(options.data?.tabs ?? []).map((tab) => ({ key: tab.key, label: tab.label })),
+          ...(options.data ? [{ key: TICKET_PRICE_TAB_KEY, label: TICKET_PRICE_TAB_LABEL }] : [])
+        ]}
+        onChange={(key) => update({ tab: key as ListTab, zoneId: undefined, current: 1 })}
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <Input.Search
-          allowClear
-          aria-label="Tìm theo tiêu đề hoặc mã bài viết"
-          placeholder="Tìm theo tiêu đề hoặc mã bài viết"
-          className="w-72! max-w-full"
-          maxLength={200}
-          value={keyword}
-          onChange={(event) => setKeyword(event.target.value)}
-          onSearch={(value) => {
-            setKeyword(value);
-            update({ keyword: value.trim(), current: 1 });
-          }}
-        />
-        {zoneOptions.length > 1 && (
-          <Select<number>
-            allowClear
-            aria-label="Lọc theo nhóm bài viết"
-            placeholder="Mọi nhóm bài viết"
-            className="w-64"
-            value={state.zoneId}
-            options={zoneOptions}
-            onChange={(value) => update({ zoneId: value, current: 1 })}
+      {isTicketPriceTab ? (
+        <TicketPriceTab permissions={permissions} returnTo={returnTo} />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input.Search
+              allowClear
+              aria-label="Tìm theo tiêu đề hoặc mã bài viết"
+              placeholder="Tìm theo tiêu đề hoặc mã bài viết"
+              className="w-72! max-w-full"
+              maxLength={200}
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              onSearch={(value) => {
+                setKeyword(value);
+                update({ keyword: value.trim(), current: 1 });
+              }}
+            />
+            {zoneOptions.length > 1 && (
+              <Select<number>
+                allowClear
+                aria-label="Lọc theo nhóm bài viết"
+                placeholder="Mọi nhóm bài viết"
+                className="w-64"
+                value={state.zoneId}
+                options={zoneOptions}
+                onChange={(value) => update({ zoneId: value, current: 1 })}
+              />
+            )}
+            <Select<PublishedFilter>
+              aria-label="Lọc theo trạng thái công khai"
+              className="w-44"
+              value={state.published}
+              options={PUBLISHED_OPTIONS}
+              onChange={(value) => update({ published: value, current: 1 })}
+            />
+          </div>
+          <AutoHeightTable<NewsListItem>
+            rowKey="id"
+            dataSource={page.isError ? [] : (page.data?.data ?? [])}
+            columns={columns}
+            bordered
+            size="small"
+            loading={page.isFetching}
+            locale={{ emptyText }}
+            scroll={{ x: 1180 }}
+            pagination={{
+              current: state.current,
+              pageSize: state.pageSize,
+              total: page.data?.total ?? 0,
+              size: "middle",
+              pageSizeOptions: PAGE_SIZES,
+              showSizeChanger: true,
+              onChange: (nextPage, nextPageSize) =>
+                update({
+                  current: nextPageSize !== state.pageSize ? 1 : nextPage,
+                  pageSize: nextPageSize
+                }),
+              showTotal: (total) => `Tổng ${formatNumber(total)} bài viết`
+            }}
           />
-        )}
-        <Select<PublishedFilter>
-          aria-label="Lọc theo trạng thái công khai"
-          className="w-44"
-          value={state.published}
-          options={PUBLISHED_OPTIONS}
-          onChange={(value) => update({ published: value, current: 1 })}
-        />
-      </div>
-      <AutoHeightTable<NewsListItem>
-        rowKey="id"
-        dataSource={page.isError ? [] : (page.data?.data ?? [])}
-        columns={columns}
-        bordered
-        size="small"
-        loading={page.isFetching}
-        locale={{ emptyText }}
-        scroll={{ x: 1180 }}
-        pagination={{
-          current: state.current,
-          pageSize: state.pageSize,
-          total: page.data?.total ?? 0,
-          size: "middle",
-          pageSizeOptions: PAGE_SIZES,
-          showSizeChanger: true,
-          onChange: (nextPage, nextPageSize) =>
-            update({
-              current: nextPageSize !== state.pageSize ? 1 : nextPage,
-              pageSize: nextPageSize
-            }),
-          showTotal: (total) => `Tổng ${formatNumber(total)} bài viết`
-        }}
-      />
+        </>
+      )}
     </div>
   );
 };

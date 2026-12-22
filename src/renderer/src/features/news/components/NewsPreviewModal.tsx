@@ -7,6 +7,8 @@ interface NewsPreviewModalProps {
   title: string;
   html: string;
   onClose: () => void;
+  /** Trang dựng sẵn (vd trang Giá vé); không truyền = trang chi tiết bài viết của website. */
+  previewDocument?: string;
 }
 
 /**
@@ -31,10 +33,16 @@ const useBoxSize = () => {
  * Xem trước bài như trang chi tiết trên website, trong iframe không chạy script. Trang được dựng ở khổ desktop của
  * website (màn hình 1920px, vùng nội dung 1440px canh giữa) rồi thu nhỏ cho vừa modal, để chữ, ảnh theo % và chỗ xuống dòng giống hệt website.
  */
-const NewsPreviewModal = ({ open, title, html, onClose }: NewsPreviewModalProps) => {
+const NewsPreviewModal = ({
+  open,
+  title,
+  html,
+  onClose,
+  previewDocument
+}: NewsPreviewModalProps) => {
   const document = useMemo(
-    () => (open ? toPreviewDocument(title || "(Chưa có tiêu đề)", html) : ""),
-    [html, open, title]
+    () => (open ? (previewDocument ?? toPreviewDocument(title || "(Chưa có tiêu đề)", html)) : ""),
+    [html, open, previewDocument, title]
   );
   const { ref, size } = useBoxSize();
   const scale = size.width > 0 ? Math.min(1, size.width / WEBSITE_PREVIEW_VIEWPORT_WIDTH) : 1;
