@@ -3,6 +3,7 @@ import type {
   CustomerHistoryKind,
   CustomerListQuery,
   CustomerPageQuery,
+  DeletedCustomerQuery,
   U22RequestQuery
 } from "@shared/types";
 
@@ -18,6 +19,8 @@ export const customerKeys = {
   u22Requests: (query: U22RequestQuery) => ["customers", "u22-requests", query] as const,
   detail: (id: number) => ["customers", "detail", id] as const,
   deleteCheck: (id: number) => ["customers", "delete-check", id] as const,
+  deleted: (query: DeletedCustomerQuery) => ["customers", "deleted", query] as const,
+  restoreCheck: (id: number) => ["customers", "restore-check", id] as const,
   loyalty: (id: number, syncMark: string) => ["customers", "loyalty", id, syncMark] as const,
   history: (kind: CustomerHistoryKind, id: number, query: CustomerPageQuery, syncMark = "") =>
     ["customers", kind, id, query, syncMark] as const

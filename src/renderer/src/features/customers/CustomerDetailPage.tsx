@@ -1,3 +1,4 @@
+import { MoreOutlined } from "@ant-design/icons";
 import AppBreadcrumb from "@renderer/components/AppBreadcrumb";
 import FullHeightTabs from "@renderer/components/FullHeightTabs";
 import PageHeader from "@renderer/components/PageHeader";
@@ -11,11 +12,21 @@ import { useAntdApp } from "@renderer/hooks/useAntdApp";
 import { usePermission } from "@renderer/permissions/usePermission";
 import type { MemberCustomer } from "@shared/types";
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Result, Spin, type TabsProps } from "antd";
-import { ArrowLeft, IdCard, Lock, LockOpen, RefreshCcw, SquarePen } from "lucide-react";
+import { Alert, Button, Dropdown, Result, Spin, type MenuProps, type TabsProps } from "antd";
+import {
+  ArrowLeft,
+  IdCard,
+  KeyRound,
+  Lock,
+  LockOpen,
+  RefreshCcw,
+  SquarePen,
+  Trash2
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import AccountLockModal from "./components/AccountLockModal";
+import CustomerDeleteModal from "./components/CustomerDeleteModal";
 import CustomerFormModal from "./components/CustomerFormModal";
 import {
   orderColumns,
@@ -26,6 +37,7 @@ import {
 } from "./components/customerHistoryColumns";
 import CustomerHistoryTab from "./components/CustomerHistoryTab";
 import CustomerLocksTab from "./components/CustomerLocksTab";
+import CustomerPasswordModal from "./components/CustomerPasswordModal";
 import CustomerProfileTab from "./components/CustomerProfileTab";
 import CustomerSyncHeader from "./components/CustomerSyncHeader";
 import {
@@ -51,6 +63,8 @@ const parseCustomerId = (value: string | undefined) => {
   return Number.isInteger(id) && id > 0 ? id : null;
 };
 
+type AccountAction = "password" | "delete";
+
 /** Chi tiết khách hàng. Tab đang mở nằm trong `?tab=` để làm mới và quay lại giữ đúng chỗ. */
 const CustomerDetailPage = () => {
   const navigate = useNavigate();
@@ -69,6 +83,7 @@ const CustomerDetailPage = () => {
   const [editing, setEditing] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [changingLock, setChangingLock] = useState(false);
+  const [accountAction, setAccountAction] = useState<AccountAction | null>(null);
   const [openOrderId, setOpenOrderId] = useState<number | null>(null);
   const customer = detail.data;
 
@@ -77,6 +92,7 @@ const CustomerDetailPage = () => {
     setEditing(false);
     setReviewing(false);
     setChangingLock(false);
+    setAccountAction(null);
     navigate(customerDetailPath(id), { state: { returnTo, keyword } });
   };
   const refresh = () => queryClient.invalidateQueries({ queryKey: customerKeys.all });
@@ -89,6 +105,30 @@ const CustomerDetailPage = () => {
       message.error(getCustomerErrorMessage(error, failed));
     }
   };
+
+  const accountMenu: NonNullable<MenuProps["items"]> = [
+    ...(permissions.canResetPassword
+      ? [
+          {
+            key: "password",
+            icon: <KeyRound size={16} strokeWidth={1.75} />,
+            label: "Đặt lại mật khẩu"
+          }
+        ]
+      : []),
+    // Luôn ở cuối, tách riêng: thao tác không hoàn tác được từ màn hình này
+    ...(permissions.canDelete
+      ? [
+          ...(permissions.canResetPassword ? [{ type: "divider" as const }] : []),
+          {
+            key: "delete",
+            icon: <Trash2 size={16} strokeWidth={1.75} />,
+            label: "Xóa khách hàng",
+            danger: true
+          }
+        ]
+      : [])
+  ];
 
   const getTabs = (current: MemberCustomer): NonNullable<TabsProps["items"]> => [
     {
@@ -295,6 +335,19 @@ const CustomerDetailPage = () => {
                 Duyệt U22
               </Button>
             )}
+            {accountMenu.length > 0 && (
+              <Dropdown
+                arrow
+                trigger={["click"]}
+                placement="bottomRight"
+                menu={{
+                  items: accountMenu,
+                  onClick: ({ key }) => setAccountAction(key as AccountAction)
+                }}
+              >
+                <Button aria-label="Thao tác khác" icon={<MoreOutlined />} />
+              </Dropdown>
+            )}
           </div>
         </div>
         {openLock && (
@@ -324,6 +377,16 @@ const CustomerDetailPage = () => {
         )}
         {changingLock && (
           <AccountLockModal customer={customer} onClose={() => setChangingLock(false)} />
+        )}
+        {accountAction === "password" && (
+          <CustomerPasswordModal customer={customer} onClose={() => setAccountAction(null)} />
+        )}
+        {accountAction === "delete" && (
+          <CustomerDeleteModal
+            customer={customer}
+            onDeleted={backToList}
+            onClose={() => setAccountAction(null)}
+          />
         )}
         {reviewing && customer.u22Request && (
           <U22ReviewModal
