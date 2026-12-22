@@ -1,15 +1,14 @@
 {
   "enabled": true,
-  "latestVersion": "1.0.128",
-  "minSupportedVersion": "1.0.128",
+  "latestVersion": "1.0.129",
+  "minSupportedVersion": "1.0.129",
   "mode": "force",
   "messages": [
-    "Thanh toán qua máy VNPay SmartPOS ngay tại quầy; một máy có thể dùng chung cho nhiều quầy.",
-    "Giá vé quản lý theo ngày hiệu lực, sẵn sàng bảng giá năm 2027 và cấu hình phụ thu vé.",
-    "Vé U22 bán theo quyền U22 đã được duyệt, mỗi đơn một ghế thường hoặc VIP; đổi ghế trong cùng suất vẫn giữ giá U22.",
-    "Nhập thông tin xuất hóa đơn điện tử ngay khi thanh toán tại quầy.",
-    "Báo cáo doanh thu có thêm phụ thu và file phân chia doanh thu cho chủ phim theo quy định năm 2027.",
-    "Màn hình bán vé, cửa sổ giảm giá, cài đặt chi nhánh, quầy, máy in và đổi mật khẩu được làm mới, hiển thị tốt hơn trên màn hình nhỏ."
+    "Xóa tài khoản khách hàng và đặt lại mật khẩu cho khách ngay tại quầy; xem lại và khôi phục khách hàng đã xóa.",
+    "Màn hình khách hiện thông tin hóa đơn để khách kiểm tra trước khi thanh toán.",
+    "Phân quyền cho ứng dụng NCC Check-in (Lịch chiếu, Check-in) trong Phân nhóm quyền người dùng.",
+    "Sửa lỗi treo khi tạo hoặc xóa suất chiếu.",
+    "Màn hình bán vé gọn hơn, không còn nhãn môi trường che nút thao tác."
   ],
-  "releaseNotesUrl": "https://github.com/hungnc051220/ncc-electron/releases/tag/v1.0.128"
+  "releaseNotesUrl": "https://github.com/hungnc051220/ncc-electron/releases/tag/v1.0.129"
 }
