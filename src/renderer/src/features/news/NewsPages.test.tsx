@@ -581,6 +581,32 @@ describe("Tab Giá vé", { timeout: 60_000 }, () => {
     await waitFor(() => expect(router.state.location.search).toBe("?tab=ticket-price"), slow);
   });
 
+  it("edits the version read when the editor opens, not the one cached by the tab", async () => {
+    // Tab đã tải bản cũ; người khác lưu xong trước khi mở trang sửa.
+    queryClient.setQueryData(["news", "ticket-price"], {
+      ...TICKET_PRICE,
+      title: "Bản cũ trong cache",
+      revision: "D".repeat(64)
+    });
+    useTicketPrice();
+    server.use(http.put(TICKET_URL, () => HttpResponse.json(TICKET_PRICE)));
+    renderAt("/news/ticket-price/edit");
+
+    const title = await screen.findByLabelText("Tiêu đề", undefined, editorLoad);
+    expect(title).toHaveValue("Giá vé");
+    fireEvent.change(title, { target: { value: "Giá vé mới" } });
+    fireEvent.click(screen.getByText("Lưu thông tin").closest("button")!);
+
+    await waitFor(
+      () =>
+        expect(requests.find((request) => request.method === "PUT")?.body).toEqual({
+          revision: "C".repeat(64),
+          title: "Giá vé mới"
+        }),
+      slow
+    );
+  });
+
   it("open then save without changes sends nothing", async () => {
     useTicketPrice();
     renderAt("/news/ticket-price/edit");

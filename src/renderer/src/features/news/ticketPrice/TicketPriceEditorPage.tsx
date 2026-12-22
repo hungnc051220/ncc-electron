@@ -318,9 +318,12 @@ const TicketPriceEditorPage = () => {
   const [snapshot, setSnapshot] = useState<{ content: TicketPriceContent; version: number } | null>(
     null
   );
+  // Tab Giá vé dùng cùng query: chờ lần đọc mới khi mở trang sửa (không chụp bản đang cache của tab), để sửa trên
+  // bản và revision mới nhất.
+  const fresh = detail.isFetchedAfterMount && !detail.isFetching;
   useEffect(() => {
-    if (detail.data && !snapshot) setSnapshot({ content: detail.data, version: 1 });
-  }, [detail.data, snapshot]);
+    if (detail.data && fresh && !snapshot) setSnapshot({ content: detail.data, version: 1 });
+  }, [detail.data, fresh, snapshot]);
 
   const reload = async () => {
     const result = await detail.refetch();
