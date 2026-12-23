@@ -51,6 +51,7 @@ let screeningOrdersMock: Array<{
   }>;
 }> = [];
 const mocks = vi.hoisted(() => ({
+  getPlanScreeningDetail: vi.fn(),
   createOrderMutate: vi.fn(),
   createQrMutateAsync: vi.fn(),
   cancelOrderMutate: vi.fn(),
@@ -331,6 +332,14 @@ vi.mock("../../invoices/components/InvoiceRequestDialog", () => ({
     </div>
   )
 }));
+
+vi.mock("@renderer/api/planScreenings.api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@renderer/api/planScreenings.api")>();
+  return {
+    ...actual,
+    planScreeningsApi: { ...actual.planScreeningsApi, getDetail: mocks.getPlanScreeningDetail }
+  };
+});
 
 vi.mock("@renderer/api/orders.api", () => ({
   ordersApi: {
@@ -3576,5 +3585,126 @@ describe("Actions festival screening (không ưu đãi)", () => {
     fireEvent.click(screen.getByRole("button", { name: /in vé/i }));
 
     await waitFor(() => expect(mocks.messageError).toHaveBeenCalledWith(expectedMessage));
+  });
+});
+
+describe("Actions POS ticket price check (expectedTicketAmount)", () => {
+  const twoSeats = [
+    createSeat({ seat: "1", code: "A1", price: 100000 }),
+    createSeat({ seat: "2", code: "A2", price: 120000 })
+  ];
+  const repricedDetail = {
+    ...createPlanScreening(),
+    listSeats: [
+      [
+        createSeat({ seat: "1", code: "A1", price: 110000 }),
+        createSeat({ seat: "2", code: "A2", price: 130000 })
+      ]
+    ]
+  };
+  const priceChangedError = () =>
+    createApiError(409, {
+      statusCode: 409,
+      code: "PRICE_CHANGED",
+      message: "Giá vé của suất chiếu đã thay đổi so với giá đang hiển thị.",
+      expectedTicketAmount: 220000,
+      currentTicketAmount: 240000
+    });
+
+  beforeEach(() => {
+    useSettingPosStore.setState({ posName: "POS Machine 1", posShortName: "M11" });
+    mocks.createOrderMutate.mockReset();
+    mocks.getPlanScreeningDetail.mockReset();
+    mocks.messageError.mockReset();
+    mocks.modalWarning.mockReset();
+  });
+
+  const renderSale = (setSelectedSeats = vi.fn()) => {
+    renderWithProviders(
+      <Actions
+        data={createPlanScreening()}
+        planScreenId={1}
+        selectedSeats={twoSeats}
+        setSelectedSeats={setSelectedSeats}
+        cancelMode={false}
+        setCancelMode={vi.fn()}
+      />
+    );
+    return setSelectedSeats;
+  };
+
+  it("sends the seat prices the cashier sees with a cash sale", async () => {
+    mocks.createOrderMutate.mockImplementation((_body: OrderDto, options: CreateOrderOptions) =>
+      options.onSuccess({ id: 401, orderTotal: 220000, orderDiscount: 0 })
+    );
+    renderSale();
+
+    fireEvent.click(screen.getByRole("button", { name: /in vé/i }));
+
+    await waitFor(() => expect(mocks.createOrderMutate).toHaveBeenCalledTimes(1));
+    expect(submittedOrders()[0]).toMatchObject({
+      paymentMethodSystemName: "POS",
+      expectedTicketAmount: 220000
+    });
+  });
+
+  it("sends the seat prices with a seat reservation", async () => {
+    mocks.createOrderMutate.mockImplementation((_body: OrderDto, options: CreateOrderOptions) =>
+      options.onSuccess({ id: 402 })
+    );
+    renderSale();
+
+    fireEvent.click(screen.getByRole("button", { name: /giữ chỗ/i }));
+
+    await waitFor(() => expect(mocks.createOrderMutate).toHaveBeenCalledTimes(1));
+    expect(submittedOrders()[0]).toMatchObject({
+      action: "RESERVE_SEAT",
+      expectedTicketAmount: 220000
+    });
+  });
+
+  it("409 PRICE_CHANGED: no order, reloads the seat map, keeps the seats with the new prices, tells old → new", async () => {
+    mocks.createOrderMutate.mockImplementation((_body: OrderDto, options: CreateOrderOptions) =>
+      options.onError(priceChangedError())
+    );
+    mocks.getPlanScreeningDetail.mockResolvedValue(repricedDetail);
+    const setSelectedSeats = renderSale();
+
+    fireEvent.click(screen.getByRole("button", { name: /in vé/i }));
+
+    await waitFor(() => expect(mocks.modalWarning).toHaveBeenCalledTimes(1));
+    expect(mocks.getPlanScreeningDetail).toHaveBeenCalledWith(1);
+    const [updater] = setSelectedSeats.mock.calls.at(-1) as [(current: ListSeat[]) => ListSeat[]];
+    expect(updater(twoSeats).map((seat) => [seat.code, seat.price])).toEqual([
+      ["A1", 110000],
+      ["A2", 130000]
+    ]);
+    const { title, content } = mocks.modalWarning.mock.calls[0][0] as {
+      title: string;
+      content: string;
+    };
+    expect(title).toBe("Giá vé đã thay đổi");
+    expect(content.replace(/\s/g, "")).toContain(
+      `từ${formatMoney(220000)}thành${formatMoney(240000)}`.replace(/\s/g, "")
+    );
+    expect(content).toContain("Chưa tạo đơn");
+    expect(mocks.messageError).not.toHaveBeenCalled();
+    expect(mocks.createOrderMutate).toHaveBeenCalledTimes(1);
+  });
+
+  it("409 PRICE_CHANGED and the seat map cannot be reloaded: asks to reload the screen, sells nothing", async () => {
+    mocks.createOrderMutate.mockImplementation((_body: OrderDto, options: CreateOrderOptions) =>
+      options.onError(priceChangedError())
+    );
+    mocks.getPlanScreeningDetail.mockRejectedValue(new Error("offline"));
+    const setSelectedSeats = renderSale();
+
+    fireEvent.click(screen.getByRole("button", { name: /in vé/i }));
+
+    await waitFor(() => expect(mocks.modalWarning).toHaveBeenCalledTimes(1));
+    const { content } = mocks.modalWarning.mock.calls[0][0] as { content: string };
+    expect(content).toContain("vui lòng tải lại màn hình");
+    expect(setSelectedSeats).not.toHaveBeenCalled();
+    expect(mocks.createOrderMutate).toHaveBeenCalledTimes(1);
   });
 });

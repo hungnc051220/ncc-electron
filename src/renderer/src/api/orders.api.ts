@@ -131,6 +131,12 @@ export interface OrderDto {
    */
   expectedU22Price?: number;
   /**
+   * Tổng giá ghế trước giảm thu ngân đang thấy (sơ đồ ghế). Backend so với giá hiện tại của suất: lệch
+   * (suất vừa được định giá lại) → 409 `PRICE_CHANGED` kèm `expectedTicketAmount`, `currentTicketAmount`,
+   * không tạo đơn. Không gửi với đơn voucher giấy (đã có báo giá riêng).
+   */
+  expectedTicketAmount?: number;
+  /**
    * Voucher giấy (một nguồn thanh toán, không phải giảm giá): gửi kèm 3 field xác nhận báo giá bên
    * dưới; `paymentMethodSystemName` phải thuộc `allowedPaymentMethods` của báo giá.
    */
