@@ -562,7 +562,7 @@ describe("Tab Giá vé", { timeout: 60_000 }, () => {
     );
     const router = renderAt("/news/ticket-price/edit");
     const title = await screen.findByLabelText("Tiêu đề", undefined, editorLoad);
-    await screen.findByText(/Trang Giá vé trên website chỉ giữ căn lề/, undefined, editorLoad);
+    await screen.findByText(/Trang Giá vé trên website giữ căn lề/, undefined, editorLoad);
     expect(screen.queryByText("Ảnh đại diện")).not.toBeInTheDocument();
     expect(screen.queryByText("Nhóm bài viết")).not.toBeInTheDocument();
 
