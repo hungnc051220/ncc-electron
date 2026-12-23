@@ -20,7 +20,7 @@ Quy tắc lưu phía POS:
 - `409 NEWS_CHANGED` (người khác vừa lưu, hoặc website-admin cũ): hỏi Tải lại / Ở lại.
 - Rời trang khi chưa lưu: hỏi xác nhận. Lưu xong quay về tab Giá vé.
 - Quyền dùng key `news`: xem (`access`/`list`/`view`), Chỉnh sửa cần `update`. Thiếu quyền: ẩn nút, trang sửa báo 403; Backend kiểm tra lại.
-- Trang Giá vé của website chỉ giữ căn lề của chữ; màu chữ, cỡ chữ, giãn dòng, thụt lề, độ rộng cột không hiện (trang có nền tối). Trình soạn ghi chú điều này ngay trên ô Nội dung; Xem trước hiện đúng như website.
+- Trang Giá vé của website chỉ giữ căn lề của chữ và kích thước, căn lề, chữ bao quanh của ảnh (từ 23/12/2026; `toTicketPriceHtml` giữ `width`/`display`/`margin`/`float` trên ảnh); màu chữ, cỡ chữ, giãn dòng, thụt lề, độ rộng cột không hiện (trang có nền tối). Trình soạn ghi chú điều này ngay trên ô Nội dung; Xem trước hiện đúng như website.
 
 ## Kiểm thử
 

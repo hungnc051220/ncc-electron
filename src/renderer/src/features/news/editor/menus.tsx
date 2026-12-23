@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ColorButton, ToolButton } from "./controls";
+import { floatingMenuOptions } from "./floatingArea";
 import type { ImageAlign, NewsImageAttrs } from "./extensions/newsImage";
 import { cssZoomOf } from "./zoom";
 
@@ -32,14 +33,6 @@ interface MenuProps {
   editor: Editor;
   scrollTarget: HTMLElement | null;
 }
-
-const floatingOptions = (scrollTarget: HTMLElement | null) => ({
-  placement: "top" as const,
-  offset: 8,
-  flip: true,
-  shift: { padding: 8 },
-  scrollTarget: scrollTarget ?? window
-});
 
 /** Menu nổi khi bôi đen chữ: định dạng nhanh. */
 export const TextBubbleMenu = ({
@@ -63,7 +56,7 @@ export const TextBubbleMenu = ({
     <BubbleMenu
       editor={editor}
       pluginKey="newsTextBubble"
-      options={floatingOptions(scrollTarget)}
+      options={floatingMenuOptions(editor, scrollTarget)}
       shouldShow={({ editor: current, state: editorState }) => {
         const { selection } = editorState;
         return (
@@ -228,7 +221,7 @@ export const ImageBubbleMenu = ({ editor, scrollTarget, onReplace }: ImageMenuPr
     <BubbleMenu
       editor={editor}
       pluginKey="newsImageBubble"
-      options={floatingOptions(scrollTarget)}
+      options={floatingMenuOptions(editor, scrollTarget)}
       shouldShow={({ editor: current }) => current.isEditable && current.isActive("newsImage")}
     >
       {attrs && (
