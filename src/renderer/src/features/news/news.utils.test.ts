@@ -241,4 +241,15 @@ describe("toPreviewDocument", () => {
     expect(actual).toContain('<h2 class="page-title">Tin &lt;mới&gt;</h2>');
     expect(actual).not.toContain("ql-editor");
   });
+
+  it("adjusts colors for the dark website like every content page (black text shows white)", () => {
+    const actual = toPreviewDocument(
+      "Hỏi đáp",
+      '<p><span style="color: #000000; font-size: 13pt">A</span><span style="color: #ff6600">B</span></p>'
+    );
+
+    expect(actual).toContain(
+      '<div class="news-content"><p><span style="font-size: 13pt">A</span><span style="color: #ff6600">B</span></p></div>'
+    );
+  });
 });
