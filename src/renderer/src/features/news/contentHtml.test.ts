@@ -107,6 +107,18 @@ describe("toContentHtml", () => {
     ).toBe('<span style="cursor: url(data:image/png;base64,AAA), auto">x</span>');
   });
 
+  it("style có &quot; (Word, trình duyệt): giữ nguyên font-family, chỉ bỏ màu", () => {
+    expect(
+      toContentHtml(
+        '<span style="font-family: &quot;Times New Roman&quot;, serif; color: rgb(0, 0, 0);">x</span>' +
+          '<span style="font-family: &#39;Arial&#39;; color: #000">y</span>'
+      )
+    ).toBe(
+      '<span style="font-family: &quot;Times New Roman&quot;, serif">x</span>' +
+        "<span style=\"font-family: 'Arial'\">y</span>"
+    );
+  });
+
   it("style nháy đơn chứa nháy kép vẫn ra HTML hợp lệ; null/rỗng ra chuỗi rỗng", () => {
     expect(
       toContentHtml(`<span style='font-family: "Times New Roman"; color: #000'>x</span>`)
