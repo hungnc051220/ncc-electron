@@ -287,6 +287,87 @@ const rewriteStyle = (name: string, attributes: string, declarations: string[]) 
   return `<${name}${replaced}>`;
 };
 
+/** Thẻ khối mở ra thì trình duyệt tự đóng `<p>` đang mở (HTML không cho khối nằm trong `<p>`). */
+const CLOSES_PARAGRAPH = new Set([
+  "address",
+  "article",
+  "aside",
+  "blockquote",
+  "details",
+  "div",
+  "dl",
+  "fieldset",
+  "figcaption",
+  "figure",
+  "footer",
+  "form",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "header",
+  "hr",
+  "main",
+  "menu",
+  "nav",
+  "ol",
+  "p",
+  "pre",
+  "section",
+  "table",
+  "ul"
+]);
+
+/**
+ * Thẻ tự đóng thẻ cùng nhóm đang mở khi chưa có thẻ đóng (`<li>a<li>b`, `<td>1<td>2`): mở thẻ khóa thì đóng thẻ gần
+ * nhất trong nhóm, trừ khi đã có thẻ chặn (danh sách/bảng lồng) mở sau nó.
+ */
+const IMPLIED_END: Record<string, { closes: string[]; boundary: string[] }> = {
+  li: { closes: ["li"], boundary: ["ul", "ol", "menu"] },
+  dt: { closes: ["dt", "dd"], boundary: ["dl"] },
+  dd: { closes: ["dt", "dd"], boundary: ["dl"] },
+  td: { closes: ["td", "th"], boundary: ["table", "tr"] },
+  th: { closes: ["td", "th"], boundary: ["table", "tr"] },
+  tr: {
+    closes: ["tr", "td", "th"],
+    boundary: ["table", "thead", "tbody", "tfoot"]
+  },
+  thead: {
+    closes: ["thead", "tbody", "tfoot", "tr", "td", "th"],
+    boundary: ["table"]
+  },
+  tbody: {
+    closes: ["thead", "tbody", "tfoot", "tr", "td", "th"],
+    boundary: ["table"]
+  },
+  tfoot: {
+    closes: ["thead", "tbody", "tfoot", "tr", "td", "th"],
+    boundary: ["table"]
+  }
+};
+
+/** Không đóng `<p>` nằm ngoài các thẻ này (p của ô bảng khác, của mục danh sách khác…). */
+const PARAGRAPH_SCOPE = new Set(["table", "td", "th", "li", "dd", "dt", "button", "caption"]);
+
+/** Cắt ngăn xếp về vị trí của thẻ mà trình duyệt tự đóng trước khi mở thẻ `name`. */
+const closeImplied = (stack: Context[], name: string) => {
+  const names = stack.map((context) => context.name);
+  if (CLOSES_PARAGRAPH.has(name)) {
+    const at = names.lastIndexOf("p");
+    if (at > 0 && !names.slice(at + 1).some((item) => PARAGRAPH_SCOPE.has(item))) stack.length = at;
+  }
+  const rule = IMPLIED_END[name];
+  if (!rule) return;
+  const current = stack.map((context) => context.name);
+  const boundary = Math.max(...rule.boundary.map((item) => current.lastIndexOf(item)));
+  const open = current
+    .map((item, index) => (rule.closes.includes(item) && index > boundary ? index : -1))
+    .filter((index) => index > 0);
+  if (open.length) stack.length = Math.min(...open);
+};
+
 /** Chỉnh màu chữ cho dễ đọc trên nền tối theo nền thật phía sau; thẻ không cần đổi giữ nguyên từng ký tự. */
 export const toContentHtml = (html: string | null | undefined): string => {
   const stack: Context[] = [{ name: "", background: PAGE_BACKGROUND, text: PAGE_TEXT }];
@@ -300,6 +381,7 @@ export const toContentHtml = (html: string | null | undefined): string => {
         if (at > 0) stack.length = at;
         return tag;
       }
+      closeImplied(stack, name);
       const attributes = rawAttributes ?? "";
       const style = STYLE_ATTRIBUTE.exec(attributes);
       const declarations = style

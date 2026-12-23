@@ -127,6 +127,40 @@ describe("toContentHtml", () => {
     ).toBe('<!--[if gte mso]><span style="background:yellow"><![endif]--><span>x</span>');
   });
 
+  it("mô phỏng trình duyệt tự đóng thẻ: <p> trước bảng, <li>/<td>/<tr> không có thẻ đóng", () => {
+    expect(
+      toContentHtml(
+        '<p style="background:#fff">a<table><tbody><tr><td><span style="color:#000">x</span></td></tr></tbody></table>'
+      )
+    ).toBe(
+      '<p style="background:#fff; color: rgb(16, 20, 27)">a<table><tbody><tr><td><span>x</span></td></tr></tbody></table>'
+    );
+    expect(
+      toContentHtml('<ul><li style="background:yellow">a<li><span style="color:#000">b</span></ul>')
+    ).toBe('<ul><li style="background:yellow; color: rgb(16, 20, 27)">a<li><span>b</span></ul>');
+    expect(
+      toContentHtml(
+        '<table><tr><td bgcolor="#ffffff">a<td><span style="color:#000">b</span></table>'
+      )
+    ).toBe(
+      '<table><tr><td style="color: rgb(16, 20, 27)" bgcolor="#ffffff">a<td><span>b</span></table>'
+    );
+    expect(
+      toContentHtml(
+        '<table><tbody><tr style="background:#fff"><td>a<tr><td><span style="color:#000">b</span></table>'
+      )
+    ).toBe(
+      '<table><tbody><tr style="background:#fff; color: rgb(16, 20, 27)"><td>a<tr><td><span>b</span></table>'
+    );
+  });
+
+  it("bảng/danh sách lồng nhau không bị đóng nhầm: chữ đen trong ô nền trắng giữ nguyên", () => {
+    const html =
+      '<table><tr><td style="background:#fff; color: #000"><table><tr><td><span style="color:#000">x</span></td></tr></table></td></tr></table>' +
+      '<ul><li style="background:#fff; color:#000"><ul><li><span style="color:#000">y</span></li></ul></li></ul>';
+    expect(toContentHtml(html)).toBe(html);
+  });
+
   it("style nháy đơn chứa nháy kép vẫn ra HTML hợp lệ; null/rỗng ra chuỗi rỗng", () => {
     expect(
       toContentHtml(`<span style='font-family: "Times New Roman"; color: #000'>x</span>`)
