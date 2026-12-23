@@ -47,6 +47,37 @@ describe("toTicketPriceHtml (giống website /ticket-price)", () => {
         '<h2><strong>Phụ thu</strong></h2><p class="ql-align-center">x</p>'
     );
   });
+
+  it("giữ độ rộng và căn lề của ảnh, bỏ phần còn lại (ảnh 25% căn trái)", () => {
+    expect(
+      toTicketPriceHtml(
+        '<img src="https://res.anvui.vn/a.png" alt="" style="display:block;margin-left:0px;margin-right:auto;width:25%;height:auto;border:2px solid red" />'
+      )
+    ).toBe(
+      '<img src="https://res.anvui.vn/a.png" alt="" style="display: block; margin-left: 0px; margin-right: auto; width: 25%; height: auto" />'
+    );
+  });
+
+  it("giữ bố cục khung ảnh có chú thích và chữ bao quanh; chú thích chỉ giữ text-align", () => {
+    const html =
+      '<span data-ncc-figure="" style="float: left; margin: 4px 16px 8px 0; width: 320px; max-width: 100%">' +
+      '<img src="a.png" width="320" style="display: block; width: 100%; height: auto">' +
+      '<span data-ncc-caption="" style="display: block; font-style: italic; text-align: center">Bảng giá</span></span>';
+    expect(toTicketPriceHtml(html)).toBe(
+      '<span data-ncc-figure="" style="float: left; margin: 4px 16px 8px 0; width: 320px; max-width: 100%">' +
+        '<img src="a.png" width="320" style="display: block; width: 100%; height: auto">' +
+        '<span data-ncc-caption="" style="text-align: center">Bảng giá</span></span>'
+    );
+  });
+
+  it("chỉ ảnh mới giữ bố cục; giá trị bố cục lạ trên ảnh bị bỏ", () => {
+    expect(toTicketPriceHtml('<p style="width: 25%; float: left">x</p>')).toBe("<p>x</p>");
+    expect(
+      toTicketPriceHtml(
+        '<img src="a.png" style="width: calc(100% - 1px); margin: expression(alert(1)); float: inherit; position: fixed">'
+      )
+    ).toBe('<img src="a.png">');
+  });
 });
 
 describe("toTicketPricePreviewDocument", () => {
