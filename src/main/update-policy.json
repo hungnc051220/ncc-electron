@@ -1,14 +1,12 @@
 {
   "enabled": true,
-  "latestVersion": "1.0.129",
-  "minSupportedVersion": "1.0.129",
+  "latestVersion": "1.0.130",
+  "minSupportedVersion": "1.0.130",
   "mode": "force",
   "messages": [
-    "Xóa tài khoản khách hàng và đặt lại mật khẩu cho khách ngay tại quầy; xem lại và khôi phục khách hàng đã xóa.",
-    "Màn hình khách hiện thông tin hóa đơn để khách kiểm tra trước khi thanh toán.",
-    "Phân quyền cho ứng dụng NCC Check-in (Lịch chiếu, Check-in) trong Phân nhóm quyền người dùng.",
-    "Sửa lỗi treo khi tạo hoặc xóa suất chiếu.",
-    "Màn hình bán vé gọn hơn, không còn nhãn môi trường che nút thao tác."
+    "Thêm thẻ Giá vé trong Danh sách bài viết để sửa nội dung trang Giá vé trên Website và ứng dụng.",
+    "Báo cáo doanh thu có thêm tiền thu qua máy VNPay SmartPOS, xuất được Excel danh sách đơn theo hình thức thanh toán.",
+    "Không bán theo giá cũ khi giá suất chiếu vừa được đổi: phần mềm báo giá mới để thu ngân kiểm tra lại."
   ],
-  "releaseNotesUrl": "https://github.com/hungnc051220/ncc-electron/releases/tag/v1.0.129"
+  "releaseNotesUrl": "https://github.com/hungnc051220/ncc-electron/releases/tag/v1.0.130"
 }
