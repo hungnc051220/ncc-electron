@@ -84,6 +84,13 @@ import QrCodeDialog from "./QrCodeDialog";
 import VipCardDialog from "./VipCardDialog";
 import { useUpdateOrder } from "@renderer/hooks/orders/useUpdateOrder";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
+import { planScreeningsApi } from "@renderer/api/planScreenings.api";
+import {
+  getPosPriceChangedMessage,
+  getTicketAmount,
+  isPosPriceChangedError,
+  withFreshSeatPrices
+} from "./posTicketPrice";
 import {
   buildCancelOrderTarget,
   CancelOrderSelection,
@@ -551,6 +558,29 @@ const Actions = ({
   }, [cancellationReasons]);
 
   const createOrder = useCreateOrder();
+
+  /**
+   * 409 `PRICE_CHANGED`: suất vừa được định giá lại khi sơ đồ ghế đang mở, backend chưa tạo đơn. Tải lại sơ đồ
+   * ghế, gắn giá mới cho các ghế đang chọn (giữ nguyên lựa chọn) để thu ngân xem lại số tiền rồi thanh toán lại.
+   */
+  const handlePosPriceChanged = async (error: unknown) => {
+    const title = "Giá vé đã thay đổi";
+    try {
+      const detail = await queryClient.fetchQuery({
+        queryKey: planScreeningsKeys.getDetail(planScreenId),
+        queryFn: () => planScreeningsApi.getDetail(planScreenId),
+        staleTime: 0
+      });
+      setSelectedSeats((current) => withFreshSeatPrices(current, detail));
+      modal.warning({ title, content: getPosPriceChangedMessage(error) });
+    } catch {
+      modal.warning({
+        title,
+        content:
+          "Giá vé của suất chiếu vừa thay đổi. Chưa tạo đơn. Không tải lại được giá mới, vui lòng tải lại màn hình trước khi bán."
+      });
+    }
+  };
   const createQr = useCreateQrOrder();
   const cancelOrder = useCancelOrder();
   const updateOrder = useUpdateOrder();
@@ -1109,6 +1139,7 @@ const Actions = ({
       posName,
       posShortName,
       isInvitation: false,
+      expectedTicketAmount: getTicketAmount(selectedSeats),
       customerId: params?.customerId,
       memberCardCode: params?.memberCardCode,
       voucherCode: params?.voucherCode,
@@ -1151,6 +1182,10 @@ const Actions = ({
       }
       if (isU22PriceError(error)) {
         message.error(getU22PriceErrorMessage(error));
+        return null;
+      }
+      if (isPosPriceChangedError(error)) {
+        await handlePosPriceChanged(error);
         return null;
       }
       // Backend từ chối trước khi tạo đơn (không đơn, không ghế nào bị giữ): không phải mất kết nối.
@@ -1296,6 +1331,7 @@ const Actions = ({
       posName,
       posShortName,
       isInvitation: false,
+      expectedTicketAmount: getTicketAmount(selectedSeats),
       customerId: params?.customerId,
       memberCardCode: params?.memberCardCode,
       voucherCode: params?.voucherCode,
@@ -1442,6 +1478,11 @@ const Actions = ({
           return;
         }
 
+        if (isPosPriceChangedError(error)) {
+          void handlePosPriceChanged(error);
+          return;
+        }
+
         message.error(getApiErrorMessage(error, "Tạo đơn thất bại"));
       }
     });
@@ -1494,6 +1535,7 @@ const Actions = ({
       posShortName,
       isInvitation: false,
       action: "RESERVE_SEAT",
+      expectedTicketAmount: getTicketAmount(selectedSeats),
       discountGroups: discountGroupsPayload,
       ...buildSeatFieldsByFloor(selectedSeats)
     };
@@ -1512,6 +1554,10 @@ const Actions = ({
         if (isFestivalPromotionError(error)) {
           clearPromotionSelections();
           message.error(getFestivalPromotionErrorMessage(error));
+          return;
+        }
+        if (isPosPriceChangedError(error)) {
+          void handlePosPriceChanged(error);
           return;
         }
         message.error(getApiErrorMessage(error, "Giữ chỗ thất bại"));
