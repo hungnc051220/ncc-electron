@@ -473,12 +473,13 @@ describe("ExportRevenueExcelButton — Phụ thu", () => {
     const detail = workbook.getWorksheet("Chi tiết")!;
 
     const headers = (detail.getRow(headerRowOf(detail, "Phim")).values as unknown[]).slice(1);
-    expect(headers.slice(-8)).toEqual([
+    expect(headers.slice(-9)).toEqual([
       "KM",
       "Giảm giá",
       "Phụ thu",
       "VNPayQR",
       "VietQR",
+      "SmartPOS",
       "Số lượng Voucher",
       "Tiền thừa Voucher",
       "Thực nộp"

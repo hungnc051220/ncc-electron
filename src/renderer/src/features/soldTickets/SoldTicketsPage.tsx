@@ -1,20 +1,28 @@
+import Icon, { MoreOutlined } from "@ant-design/icons";
 import AppBreadcrumb from "@renderer/components/AppBreadcrumb";
 import AutoHeightTable from "@renderer/components/AutoHeightTable";
 import PageHeader from "@renderer/components/PageHeader";
 import RefreshButton from "@renderer/components/RefreshButton";
 import { usePaymentMethodRevenueReport } from "@renderer/hooks/reports/usePaymentMethodRevenueReport";
 import { formatMoney, formatNumber } from "@renderer/lib/utils";
+import { usePermission } from "@renderer/permissions/usePermission";
 import type { PaymentMethodRevenueReportItem } from "@shared/types";
 import type { TableProps } from "antd";
-import { Table } from "antd";
+import { Dropdown, Table } from "antd";
 import dayjs from "dayjs";
+import { DownloadIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import ExportExcelButton from "./components/ExportExcel";
 import Filter from "./components/Filter";
+import { useExportPaymentMethodOrders } from "./components/useExportPaymentMethodOrders";
 
 export type FilterValues = {
   dateRange?: [string, string];
 };
+
+/** Một dòng = một cổng thanh toán của một loại vé (cùng tên có thể có cả Online và Offline). */
+export const getPaymentMethodRowKey = (item: PaymentMethodRevenueReportItem) =>
+  `${item.sourceName ?? ""}-${item.isOnline ? "online" : "offline"}`;
 
 export const getDefaultFilterValues = (): FilterValues => ({
   dateRange: [dayjs().startOf("day").format(), dayjs().endOf("day").format()]
@@ -40,6 +48,9 @@ const SoldTicketsPage = () => {
   );
 
   const { data, isFetching, refetch } = usePaymentMethodRevenueReport(dto);
+  const { can } = usePermission();
+  const canExport = can("sold_tickets", "export");
+  const exportOrders = useExportPaymentMethodOrders();
   const tableData = useMemo(() => data?.data || [], [data?.data]);
 
   const summary = useMemo(
@@ -113,7 +124,37 @@ const SoldTicketsPage = () => {
       align: "right",
       width: 200,
       render: (value) => formatMoney(value || 0)
-    }
+    },
+    ...(canExport
+      ? [
+          {
+            title: "",
+            key: "operation",
+            width: 50,
+            render: (_: unknown, record: PaymentMethodRevenueReportItem) => (
+              <Dropdown
+                menu={{
+                  items: [
+                    {
+                      key: "export-orders",
+                      icon: <Icon component={DownloadIcon} />,
+                      label: "Xuất Excel danh sách đơn"
+                    }
+                  ],
+                  onClick: () =>
+                    void exportOrders({ item: record, fromDate: dto.fromDate, toDate: dto.toDate })
+                }}
+                arrow
+                trigger={["click"]}
+              >
+                <MoreOutlined aria-label={`Thao tác ${record.sourceName ?? ""}`} />
+              </Dropdown>
+            ),
+            align: "center" as const,
+            fixed: "right" as const
+          }
+        ]
+      : [])
   ];
 
   return (
@@ -134,7 +175,7 @@ const SoldTicketsPage = () => {
       />
 
       <AutoHeightTable
-        rowKey="sourceName"
+        rowKey={getPaymentMethodRowKey}
         dataSource={tableData}
         columns={columns}
         bordered
@@ -161,6 +202,7 @@ const SoldTicketsPage = () => {
                     <Table.Summary.Cell index={6} align="right" className="font-bold">
                       {formatNumber(summary.totalPrice)}
                     </Table.Summary.Cell>
+                    {canExport && <Table.Summary.Cell index={7} />}
                   </Table.Summary.Row>
                 </Table.Summary>
               )

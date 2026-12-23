@@ -11,6 +11,7 @@ import {
   getPaperVoucherReportAmounts,
   getSurchargeReportAmounts,
   renderSurcharge,
+  SMART_POS_COLUMN_TITLE,
   getTotalRevenue,
   getTotalRevenueAfterDiscount,
   getTotalTicketAndContract
@@ -31,6 +32,7 @@ export type SummaryRow = {
   totalSale: number;
   saleVnPayQr: number;
   saleVietQr: number;
+  saleSmartPos: number;
   actualSale: number;
   discountOffline: number;
   discountOnline: number;
@@ -82,6 +84,7 @@ const TabSummary = ({
     let totalSale = 0;
     let saleVnPayQr = 0;
     let saleVietQr = 0;
+    let saleSmartPos = 0;
     let actualSale = 0;
     let discountOffline = 0;
     let discountOnline = 0;
@@ -104,6 +107,7 @@ const TabSummary = ({
       totalSale += r.totalSale;
       saleVnPayQr += r.saleVnPayQr;
       saleVietQr += r.saleVietQr;
+      saleSmartPos += r.saleSmartPos;
       actualSale += r.actualSale;
       discountOffline += r.discountOffline;
       discountOnline += r.discountOnline;
@@ -133,6 +137,7 @@ const TabSummary = ({
       totalSale,
       saleVnPayQr,
       saleVietQr,
+      saleSmartPos,
       actualSale,
       discountOffline,
       discountOnline,
@@ -167,6 +172,7 @@ const TabSummary = ({
       totalSale: offSum.totalSale,
       saleVnPayQr: offSum.saleVnPayQr,
       saleVietQr: offSum.saleVietQr,
+      saleSmartPos: offSum.saleSmartPos,
       actualSale: offSum.actualSale,
       discountOffline: offSum.discountOffline,
       discountOnline: offSum.discountOnline,
@@ -194,6 +200,7 @@ const TabSummary = ({
       totalSale: onSum.totalSale,
       saleVnPayQr: onSum.saleVnPayQr,
       saleVietQr: onSum.saleVietQr,
+      saleSmartPos: onSum.saleSmartPos,
       actualSale: onSum.actualSale,
       discountOffline: onSum.discountOffline,
       discountOnline: onSum.discountOnline,
@@ -312,6 +319,14 @@ const TabSummary = ({
                   align: "right" as const,
                   render: (value: number) => formatMoney(value)
                 },
+                {
+                  title: SMART_POS_COLUMN_TITLE,
+                  key: "saleSmartPos",
+                  dataIndex: "saleSmartPos",
+                  width: 150,
+                  align: "right" as const,
+                  render: (value: number) => formatMoney(value)
+                },
                 ...paperVoucherColumns,
                 {
                   title: "Thực nộp",
@@ -377,6 +392,7 @@ const TabSummary = ({
                     actualSale,
                     saleVietQr: value?.saleVietQr || 0,
                     saleVnPayQr: value?.saleVnPayQr || 0,
+                    saleSmartPos: value?.saleSmartPos || 0,
                     paperVoucherApplied: paperVoucher.paperVoucherApplied
                   });
                   const totalQuantity = value?.totalQuantity || 0;
@@ -387,9 +403,10 @@ const TabSummary = ({
                   // Ô "Phụ thu" ngay sau "Giảm giá": các ô sau dịch thêm 1.
                   const surchargeCellCount = hasSurchargeColumn ? 1 : 0;
                   const afterDiscountIndex = 10 + surchargeCellCount;
-                  // Hai ô voucher giấy: trước "Thực nộp" (lọc theo nhân viên), sau "Tổng doanh thu sau KM".
+                  // Hai ô voucher giấy: trước "Thực nộp" (lọc theo nhân viên: sau VNPayQR, VietQR, SmartPOS), sau
+                  // "Tổng doanh thu sau KM".
                   const paperVoucherCellIndex =
-                    afterDiscountIndex + (columnMode === "user" ? 2 : 1);
+                    afterDiscountIndex + (columnMode === "user" ? 3 : 1);
                   const paperVoucherCellCount = hasPaperVoucherColumns ? 2 : 0;
                   const paperVoucherCells = hasPaperVoucherColumns && (
                     <>
@@ -454,6 +471,9 @@ const TabSummary = ({
                               </Table.Summary.Cell>
                               <Table.Summary.Cell index={afterDiscountIndex + 1} align="right">
                                 <strong>{formatMoney(value?.saleVietQr || 0)}</strong>
+                              </Table.Summary.Cell>
+                              <Table.Summary.Cell index={afterDiscountIndex + 2} align="right">
+                                <strong>{formatMoney(value?.saleSmartPos || 0)}</strong>
                               </Table.Summary.Cell>
                               {paperVoucherCells}
                               <Table.Summary.Cell

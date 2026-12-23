@@ -88,6 +88,14 @@ const TabRevenueByFilm = ({ fromDate, toDate }: TabRevenueByFilmProps) => {
       render: (_, { offSaleVietQr }) => formatMoney(offSaleVietQr || 0)
     },
     {
+      title: "Doanh thu SmartPOS",
+      dataIndex: "offSaleSmartPos",
+      key: "offSaleSmartPos",
+      sorter: (a, b) => compareNumber(a.offSaleSmartPos, b.offSaleSmartPos),
+      align: "right",
+      render: (_, { offSaleSmartPos }) => formatMoney(offSaleSmartPos || 0)
+    },
+    {
       title: "Doanh thu Online",
       dataIndex: "onSaleTotal",
       key: "onSaleTotal",
@@ -163,15 +171,20 @@ const TabRevenueByFilm = ({ fromDate, toDate }: TabRevenueByFilmProps) => {
                 </Table.Summary.Cell>
                 <Table.Summary.Cell index={6} align="right">
                   <Text className="font-bold">
-                    {formatMoney(formatData?.totalByFilm?.onSaleTotal || 0)}
+                    {formatMoney(formatData?.totalByFilm?.offSaleSmartPos || 0)}
                   </Text>
                 </Table.Summary.Cell>
                 <Table.Summary.Cell index={7} align="right">
                   <Text className="font-bold">
-                    {formatMoney(formatData?.totalByFilm?.actualOffSale || 0)}
+                    {formatMoney(formatData?.totalByFilm?.onSaleTotal || 0)}
                   </Text>
                 </Table.Summary.Cell>
                 <Table.Summary.Cell index={8} align="right">
+                  <Text className="font-bold">
+                    {formatMoney(formatData?.totalByFilm?.actualOffSale || 0)}
+                  </Text>
+                </Table.Summary.Cell>
+                <Table.Summary.Cell index={9} align="right">
                   <Text className="font-bold">
                     {formatMoney(formatData?.totalByFilm?.totalSale || 0)}
                   </Text>
