@@ -9,7 +9,8 @@
  * GIỮ ĐỒNG BỘ với `lib/content-html.ts` của repo ncc-cinema-website — hai nơi phải ra cùng một HTML (test dùng chung
  * đầu vào và kết quả: `contentHtml.test.ts` ↔ `lib/content-html.test.ts`).
  */
-const TAG = /<(\/?)([a-zA-Z][\w-]*)(\s[^>]*)?>/g;
+/** Comment HTML (kể cả `<!--[if gte mso]>…` của Word) giữ nguyên, không coi thẻ bên trong là thẻ thật. */
+const TAG = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][\w-]*)(\s[^>]*)?>/g;
 const STYLE_ATTRIBUTE = /\sstyle\s*=\s*("([^"]*)"|'([^']*)')/i;
 const BGCOLOR_ATTRIBUTE = /\sbgcolor\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))/i;
 const VOID_TAGS = new Set([
@@ -291,7 +292,8 @@ export const toContentHtml = (html: string | null | undefined): string => {
   const stack: Context[] = [{ name: "", background: PAGE_BACKGROUND, text: PAGE_TEXT }];
   return (html ?? "").replace(
     TAG,
-    (tag, closing: string, rawName: string, rawAttributes?: string) => {
+    (tag, closing: string, rawName?: string, rawAttributes?: string) => {
+      if (!rawName) return tag;
       const name = rawName.toLowerCase();
       if (closing) {
         const at = stack.map((context) => context.name).lastIndexOf(name);

@@ -119,6 +119,14 @@ describe("toContentHtml", () => {
     );
   });
 
+  it("comment HTML (Word) giữ nguyên và không làm sai nền của các thẻ phía sau", () => {
+    expect(
+      toContentHtml(
+        '<!--[if gte mso]><span style="background:yellow"><![endif]--><span style="color:#000">x</span>'
+      )
+    ).toBe('<!--[if gte mso]><span style="background:yellow"><![endif]--><span>x</span>');
+  });
+
   it("style nháy đơn chứa nháy kép vẫn ra HTML hợp lệ; null/rỗng ra chuỗi rỗng", () => {
     expect(
       toContentHtml(`<span style='font-family: "Times New Roman"; color: #000'>x</span>`)
