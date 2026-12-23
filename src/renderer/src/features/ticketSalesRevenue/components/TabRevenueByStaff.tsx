@@ -104,6 +104,14 @@ const TabRevenueByStaff = ({ fromDate, toDate }: TabRevenueByStaffProps) => {
       render: (_, { offSaleVietQr }) => formatMoney(offSaleVietQr || 0)
     },
     {
+      title: "Doanh thu SmartPOS",
+      dataIndex: "offSaleSmartPos",
+      key: "offSaleSmartPos",
+      sorter: (a, b) => compareNumber(a.offSaleSmartPos, b.offSaleSmartPos),
+      align: "right",
+      render: (_, { offSaleSmartPos }) => formatMoney(offSaleSmartPos || 0)
+    },
+    {
       title: "Doanh thu Offline",
       dataIndex: "totalSale",
       key: "totalSale",
@@ -167,6 +175,11 @@ const TabRevenueByStaff = ({ fromDate, toDate }: TabRevenueByStaffProps) => {
                   </Text>
                 </Table.Summary.Cell>
                 <Table.Summary.Cell index={8} align="right">
+                  <Text className="font-bold">
+                    {formatMoney(formatData?.totalByEmployee?.offSaleSmartPos || 0)}
+                  </Text>
+                </Table.Summary.Cell>
+                <Table.Summary.Cell index={9} align="right">
                   <Text className="font-bold">
                     {formatMoney(formatData?.totalByEmployee?.totalSale || 0)}
                   </Text>

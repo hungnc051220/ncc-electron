@@ -41,6 +41,8 @@ export type Row = {
   totalSale: number;
   saleVnPayQr: number;
   saleVietQr: number;
+  /** Cột "SmartPOS": tiền thanh toán trên máy VNPay SmartPOS (thẻ hoặc QR). */
+  saleSmartPos: number;
   actualSale: number;
   filmRowSpan?: number;
   dateRowSpan?: number;
@@ -221,12 +223,23 @@ export const getRevenueColumnMode = (filterValues: ValuesProps): RevenueColumnMo
 };
 
 /**
- * "Thực nộp" = tiền mặt vật lý: doanh thu trừ tiền QR thực nhận và phần đơn trả bằng voucher giấy.
- * Thiếu `paperVoucherApplied` (backend cũ) thì giữ công thức cũ.
+ * "Thực nộp" = tiền mặt vật lý: doanh thu trừ tiền QR thực nhận, tiền thanh toán trên máy SmartPOS và phần đơn trả
+ * bằng voucher giấy. Thiếu `saleSmartPos` / `paperVoucherApplied` (backend cũ) thì coi như 0.
  */
 export const getActualRemittance = (
-  row: Pick<Row, "actualSale" | "saleVietQr" | "saleVnPayQr"> & { paperVoucherApplied?: number }
-) => row.actualSale - row.saleVietQr - row.saleVnPayQr - (row.paperVoucherApplied ?? 0);
+  row: Pick<Row, "actualSale" | "saleVietQr" | "saleVnPayQr"> & {
+    saleSmartPos?: number;
+    paperVoucherApplied?: number;
+  }
+) =>
+  row.actualSale -
+  row.saleVietQr -
+  row.saleVnPayQr -
+  (row.saleSmartPos ?? 0) -
+  (row.paperVoucherApplied ?? 0);
+
+/** Tiêu đề cột thanh toán trên máy VNPay SmartPOS (lọc theo nhân viên), cạnh VNPayQR / VietQR. */
+export const SMART_POS_COLUMN_TITLE = "SmartPOS";
 
 export const getTotalRevenue = (row: Pick<Row, "actualSale" | "discountTotal">) =>
   row.actualSale + row.discountTotal;
@@ -273,6 +286,7 @@ export const buildRevenueByFilmRows = (revenuesByFilm: RevenuesByFilmProps[] = [
         totalSale: p.totalSale,
         saleVnPayQr: p.saleVnPayQr,
         saleVietQr: p.saleVietQr,
+        saleSmartPos: p.saleSmartPos ?? 0,
         actualSale: p.actualSale || 0,
         discountOffline: crmDiscount.discountOffline ?? p.discountOffline ?? 0,
         discountOnline: crmDiscount.discountOnline ?? p.discountOnline ?? 0,
@@ -307,6 +321,7 @@ export const buildRevenueByFilmRows = (revenuesByFilm: RevenuesByFilmProps[] = [
       totalSale: film.totalSale,
       saleVnPayQr: film.saleVnPayQr,
       saleVietQr: film.saleVietQr,
+      saleSmartPos: film.saleSmartPos ?? 0,
       actualSale: film.actualSale || 0,
       discountOffline: children.reduce((sum, row) => sum + row.discountOffline, 0),
       discountOnline: children.reduce((sum, row) => sum + row.discountOnline, 0),
@@ -479,6 +494,14 @@ const RevenueByFilm = ({ dateType }: { dateType: number }) => {
                   title: "VietQR",
                   key: "saleVietQr",
                   dataIndex: "saleVietQr",
+                  width: 140,
+                  align: "right" as const,
+                  render: (value: number) => formatMoney(value)
+                },
+                {
+                  title: SMART_POS_COLUMN_TITLE,
+                  key: "saleSmartPos",
+                  dataIndex: "saleSmartPos",
                   width: 140,
                   align: "right" as const,
                   render: (value: number) => formatMoney(value)
