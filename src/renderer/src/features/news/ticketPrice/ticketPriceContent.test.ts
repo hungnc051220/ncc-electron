@@ -36,7 +36,7 @@ describe("formatTicketPriceDate / parseTicketPriceDate", () => {
 });
 
 describe("toTicketPriceHtml (giống website /ticket-price)", () => {
-  it("bỏ style inline trừ text-align, giữ ô gộp và lớp ql-align", () => {
+  it("bỏ style inline trừ text-align và màu, giữ ô gộp và lớp ql-align", () => {
     expect(
       toTicketPriceHtml(
         '<table style="min-width: 75px"><tbody><tr><td colspan="2" rowspan="2" style="text-align: center; border: 1px solid red">2D</td></tr></tbody></table>' +
@@ -44,7 +44,7 @@ describe("toTicketPriceHtml (giống website /ticket-price)", () => {
       )
     ).toBe(
       '<table><tbody><tr><td colspan="2" rowspan="2" style="text-align: center">2D</td></tr></tbody></table>' +
-        '<h2><strong>Phụ thu</strong></h2><p class="ql-align-center">x</p>'
+        '<h2><strong style="color: rgb(230, 0, 0)">Phụ thu</strong></h2><p class="ql-align-center">x</p>'
     );
   });
 
@@ -78,6 +78,37 @@ describe("toTicketPriceHtml (giống website /ticket-price)", () => {
       )
     ).toBe('<img src="a.png">');
   });
+
+  it("giữ highlight; chữ màu quá tối bỏ màu; trên highlight sáng thì giữ", () => {
+    expect(
+      toTicketPriceHtml(
+        '<span style="color:rgb(230, 0, 0);background-color:yellow"><strong>P, K, T13</strong></span>' +
+          '<span style="color:rgb(0, 0, 0)">từ 22 tuổi</span><span style="color:rgb(2, 8, 23)">thẻ U22</span>' +
+          '<span style="color: #000080">navy</span><span style="color: black; background-color: #ffff00">vàng</span>'
+      )
+    ).toBe(
+      '<span style="color: rgb(230, 0, 0); background-color: yellow"><strong>P, K, T13</strong></span>' +
+        "<span>từ 22 tuổi</span><span>thẻ U22</span><span>navy</span>" +
+        '<span style="color: black; background-color: #ffff00">vàng</span>'
+    );
+  });
+
+  it("highlight sáng mà chữ không có màu riêng thì tô chữ tối; nền tối hoặc trong suốt thì không", () => {
+    expect(toTicketPriceHtml('<span style="background-color: #ffff00">vàng</span>')).toBe(
+      '<span style="background-color: #ffff00; color: rgb(16, 20, 27)">vàng</span>'
+    );
+    const html =
+      '<span style="background-color: rgb(230, 0, 0)">đỏ</span><span style="background-color: rgba(255, 255, 0, 0.2)">mờ</span>';
+    expect(toTicketPriceHtml(html)).toBe(html);
+  });
+
+  it("vẫn bỏ cỡ chữ, phông, giãn dòng và giá trị màu lạ", () => {
+    expect(
+      toTicketPriceHtml(
+        '<span style="font-size: 20px; font-family: Arial; line-height: 2; color: url(x); background-color: expression(alert(1))">x</span>'
+      )
+    ).toBe("<span>x</span>");
+  });
 });
 
 describe("toTicketPricePreviewDocument", () => {
@@ -91,7 +122,7 @@ describe("toTicketPricePreviewDocument", () => {
     expect(html).toContain('<h1 class="page-title">Giá vé &lt;2027&gt;</h1>');
     expect(html).toContain("<p>(Áp dụng từ ngày 01/01/2027)</p>");
     expect(html).toContain(
-      '<div class="ticket-price-content"><p style="text-align: center">A</p></div>'
+      '<div class="ticket-price-content"><p style="color: red; text-align: center">A</p></div>'
     );
     expect(html).toContain(".ticket-price-content td{border:1px solid");
   });
