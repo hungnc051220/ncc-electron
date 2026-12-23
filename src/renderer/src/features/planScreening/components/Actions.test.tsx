@@ -304,31 +304,17 @@ vi.mock("./VipCardDialog", () => ({
     ) : null
 }));
 
-vi.mock("../../invoices/components/InvoiceRequestDialog", () => ({
+vi.mock("../../invoices/components/InvoiceDialog", () => ({
   default: ({
-    initialRequest,
-    onConfirm,
-    onCancel
+    orderId,
+    onOpenChange
   }: {
-    initialRequest?: { partyA?: string } | null;
-    onConfirm: (request: object) => void;
-    onCancel: () => void;
+    orderId?: number;
+    onOpenChange: (open: boolean) => void;
   }) => (
     <div data-testid="invoice-dialog">
-      <span data-testid="invoice-draft">{initialRequest?.partyA ?? "trống"}</span>
-      <button
-        onClick={() =>
-          onConfirm({
-            issueMode: "now",
-            invoiceType: "personal",
-            partyA: "Nguyễn Văn A",
-            email: "a@abc.vn"
-          })
-        }
-      >
-        Lưu thông tin hóa đơn
-      </button>
-      <button onClick={onCancel}>Không lấy hóa đơn</button>
+      <span data-testid="invoice-order-id">{orderId}</span>
+      <button onClick={() => onOpenChange(false)}>Đóng form hóa đơn</button>
     </div>
   )
 }));
@@ -831,93 +817,71 @@ describe("Actions", () => {
     });
   });
 
-  describe("Lấy hóa đơn", () => {
-    const invoiceRequest = {
-      issueMode: "now",
-      invoiceType: "personal",
-      partyA: "Nguyễn Văn A",
-      email: "a@abc.vn"
-    };
-
-    const renderSale = () => {
-      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-      const Sale = ({ seats }: { seats: ListSeat[] }) => (
-        <QueryClientProvider client={queryClient}>
-          <MemoryRouter>
-            <Actions
-              data={createPlanScreening()}
-              planScreenId={33}
-              selectedSeats={seats}
-              setSelectedSeats={vi.fn()}
-              cancelMode={false}
-              setCancelMode={vi.fn()}
-            />
-          </MemoryRouter>
-        </QueryClientProvider>
+  describe("Xuất hóa đơn (xuất sau)", () => {
+    const renderSale = () =>
+      renderWithProviders(
+        <Actions
+          data={createPlanScreening()}
+          planScreenId={33}
+          selectedSeats={[createSeat()]}
+          setSelectedSeats={vi.fn()}
+          cancelMode={false}
+          setCancelMode={vi.fn()}
+        />
       );
-      const view = render(<Sale seats={[createSeat()]} />);
-      return { selectSeats: (seats: ListSeat[]) => view.rerender(<Sale seats={seats} />) };
-    };
 
     const invoiceCheckbox = () => screen.getByLabelText("Xuất hóa đơn");
     const submitted = () => mocks.createOrderMutate.mock.calls.map(([body]) => body as OrderDto);
 
-    it.each([
-      ["cash", undefined],
-      ["VietQR", "Quét VietQR"]
-    ])("asks for the buyer before payment and sends it with the %s order", (_, method) => {
+    it("opens no form before payment and never sends an immediate invoice request", () => {
       renderSale();
 
       fireEvent.click(invoiceCheckbox());
-      expect(screen.getByTestId("invoice-dialog")).toBeInTheDocument();
-      expect(invoiceCheckbox()).not.toBeChecked();
-
-      fireEvent.click(screen.getByText("Lưu thông tin hóa đơn"));
-      expect(screen.queryByTestId("invoice-dialog")).not.toBeInTheDocument();
       expect(invoiceCheckbox()).toBeChecked();
+      expect(screen.queryByTestId("invoice-dialog")).not.toBeInTheDocument();
 
-      if (method) fireEvent.click(screen.getByLabelText(method));
+      fireEvent.click(screen.getByLabelText("Quét VietQR"));
       fireEvent.click(screen.getByRole("button", { name: /in vé/i }));
 
       expect(submitted()).toHaveLength(1);
-      expect(submitted()[0]).toMatchObject({ hasManualInvoice: true, invoiceRequest });
+      expect(submitted()[0].hasManualInvoice).toBe(true);
+      expect(submitted()[0]).not.toHaveProperty("invoiceRequest");
     });
 
-    it("sells with the ordinary walk-in invoice when the form is cancelled", () => {
+    it("cash sale: flags the order and opens the buyer form for that order after payment", async () => {
+      mocks.createOrderMutate.mockImplementation(
+        (
+          _body: unknown,
+          options: { onSuccess: (order: Record<string, unknown>) => Promise<void> }
+        ) => void options.onSuccess({ id: 501, orderTotal: 100000, orderDiscount: 0 })
+      );
       renderSale();
 
       fireEvent.click(invoiceCheckbox());
-      fireEvent.click(screen.getByText("Không lấy hóa đơn"));
       fireEvent.click(screen.getByRole("button", { name: /in vé/i }));
 
-      expect(invoiceCheckbox()).not.toBeChecked();
-      expect(submitted()[0].hasManualInvoice).toBe(false);
-      expect(submitted()[0].invoiceRequest).toBeUndefined();
+      expect(submitted()[0].hasManualInvoice).toBe(true);
+      expect(await screen.findByTestId("invoice-dialog")).toBeInTheDocument();
+      expect(screen.getByTestId("invoice-order-id")).toHaveTextContent("501");
+
+      fireEvent.click(screen.getByText("Đóng form hóa đơn"));
+      expect(screen.queryByTestId("invoice-dialog")).not.toBeInTheDocument();
     });
 
-    it("keeps what was typed when unticked and ticked again in the same sale", () => {
+    it("without the box ticked: no manual invoice flag and no form after payment", async () => {
+      mocks.createOrderMutate.mockImplementation(
+        (
+          _body: unknown,
+          options: { onSuccess: (order: Record<string, unknown>) => Promise<void> }
+        ) => void options.onSuccess({ id: 502, orderTotal: 100000, orderDiscount: 0 })
+      );
       renderSale();
 
-      fireEvent.click(invoiceCheckbox());
-      fireEvent.click(screen.getByText("Lưu thông tin hóa đơn"));
-      fireEvent.click(invoiceCheckbox());
-      expect(invoiceCheckbox()).not.toBeChecked();
-      fireEvent.click(invoiceCheckbox());
+      fireEvent.click(screen.getByRole("button", { name: /in vé/i }));
 
-      expect(screen.getByTestId("invoice-draft")).toHaveTextContent("Nguyễn Văn A");
-    });
-
-    it("never carries one customer's details over to the next sale", () => {
-      const { selectSeats } = renderSale();
-
-      fireEvent.click(invoiceCheckbox());
-      fireEvent.click(screen.getByText("Lưu thông tin hóa đơn"));
-      selectSeats([]);
-      selectSeats([createSeat({ seat: "2", code: "A2" })]);
-
-      expect(invoiceCheckbox()).not.toBeChecked();
-      fireEvent.click(invoiceCheckbox());
-      expect(screen.getByTestId("invoice-draft")).toHaveTextContent("trống");
+      await waitFor(() => expect(submitted()).toHaveLength(1));
+      expect(submitted()[0].hasManualInvoice).toBe(false);
+      expect(screen.queryByTestId("invoice-dialog")).not.toBeInTheDocument();
     });
   });
 
