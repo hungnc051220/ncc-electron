@@ -23,6 +23,8 @@ export interface RevenueByEmployeeProps {
   totalQuantity: number | null;
   offSaleVietQr: number | null;
   offSaleVnPayQr: number | null;
+  /** Doanh thu offline thanh toán trên máy VNPay SmartPOS (thẻ hoặc QR); backend cũ không trả. */
+  offSaleSmartPos?: number | null;
   actualOffSale: number | null;
   totalSale: number | null;
 }
@@ -35,6 +37,8 @@ export interface RevenueByFilmProps {
   totalQuantity: number | null;
   offSaleVietQr: number | null;
   offSaleVnPayQr: number | null;
+  /** Doanh thu offline thanh toán trên máy VNPay SmartPOS (thẻ hoặc QR); backend cũ không trả. */
+  offSaleSmartPos?: number | null;
   actualOffSale: number | null;
   totalSale: number | null;
   onSaleTotal: number | null;
@@ -46,6 +50,7 @@ export interface TotalRevenueProps {
   totalQuantity: number;
   offSaleVietQr: number;
   offSaleVnPayQr: number;
+  offSaleSmartPos?: number;
   actualOffSale: number;
   totalSale: number;
   totalPlanCount: number;
@@ -156,6 +161,8 @@ export interface RevenuesByFilmProps extends PaperVoucherReportAmounts, Surcharg
   totalQuantity: number;
   saleVietQr: number;
   saleVnPayQr: number;
+  /** Tiền thanh toán trên máy VNPay SmartPOS (thẻ hoặc QR), không gồm giấy mời/hợp đồng; backend cũ không trả. */
+  saleSmartPos?: number;
 }
 
 export interface PlanScreen extends PaperVoucherReportAmounts, SurchargeReportAmounts {
@@ -169,6 +176,8 @@ export interface PlanScreen extends PaperVoucherReportAmounts, SurchargeReportAm
   totalQuantity: number;
   totalSale: number;
   saleVnPayQr: number;
+  /** Tiền thanh toán trên máy VNPay SmartPOS (thẻ hoặc QR), không gồm giấy mời/hợp đồng; backend cũ không trả. */
+  saleSmartPos?: number;
   saleVietQr: number;
   actualSale: number;
   prices: PriceProps[];
@@ -191,6 +200,8 @@ export interface TotalRevenueProps extends PaperVoucherReportAmounts, SurchargeR
   totalQuantity: number;
   totalSale: number;
   saleVnPayQr: number;
+  /** Tiền thanh toán trên máy VNPay SmartPOS (thẻ hoặc QR), không gồm giấy mời/hợp đồng; backend cũ không trả. */
+  saleSmartPos?: number;
   saleVietQr: number;
   actualSale: number;
   crmDiscount: TotalRevenueDiscountProps;
@@ -208,6 +219,8 @@ export interface TotalRevenueOnlineProps extends PaperVoucherReportAmounts, Surc
   totalQuantity: number;
   totalSale: number;
   saleVnPayQr: number;
+  /** Tiền thanh toán trên máy VNPay SmartPOS (thẻ hoặc QR), không gồm giấy mời/hợp đồng; backend cũ không trả. */
+  saleSmartPos?: number;
   saleVietQr: number;
   actualSale: number;
   crmDiscount?: TotalRevenueDiscountProps;
@@ -573,6 +586,8 @@ export interface ReportRevenueSharingDetailResponse {
 
 export interface PaymentMethodRevenueReportItem {
   paymentMethodSystemName?: string | null;
+  /** Mọi phương thức thanh toán gộp vào dòng (vd. Payments.VNPay + QrPayMent = "Vnpay"); backend cũ không trả. */
+  paymentMethodSystemNames?: string[] | null;
   sourceName?: string | null;
   isOnline?: boolean | null;
   terminalId?: number | null;
@@ -588,6 +603,37 @@ export interface PaymentMethodRevenueReportItem {
 
 export interface PaymentMethodRevenueReportResponse {
   data: PaymentMethodRevenueReportItem[];
+}
+
+/** Một đơn của một dòng "Danh sách vé bán" (file Excel danh sách đơn của cổng thanh toán). */
+export interface PaymentMethodRevenueOrderItem {
+  orderId: number;
+  barCode: string | null;
+  /** Giờ Việt Nam, không múi giờ (yyyy-MM-ddTHH:mm:ss). */
+  createdAt: string;
+  paymentMethodSystemName: string;
+  customerName: string | null;
+  customerPhone: string | null;
+  customerEmail: string | null;
+  filmName: string | null;
+  roomName: string | null;
+  /** Giờ chiếu như đã lưu (yyyy-MM-ddTHH:mm:ss). */
+  showTime: string | null;
+  seats: string | null;
+  totalChair: number;
+  totalPrice: number;
+  transactionId: string | null;
+  billNumber: string | null;
+  paymentId: string | null;
+  terminalName: string | null;
+  invoiceNo: string | null;
+  staffUserName: string | null;
+}
+
+export interface PaymentMethodRevenueOrdersResponse {
+  sourceName: string;
+  isOnline: boolean;
+  data: PaymentMethodRevenueOrderItem[];
 }
 
 export interface DiscountOfflineUsageReportResponse {

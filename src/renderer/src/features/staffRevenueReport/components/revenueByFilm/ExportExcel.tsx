@@ -10,6 +10,7 @@ import dayjs from "dayjs";
 import {
   PAPER_VOUCHER_COLUMN_TITLES,
   RevenueColumnMode,
+  SMART_POS_COLUMN_TITLE,
   SURCHARGE_COLUMN_TITLE,
   getActualRemittance,
   getSurchargeNote,
@@ -57,6 +58,7 @@ type Row = ReportAmounts & {
   totalSale: number;
   saleVnPayQr: number;
   saleVietQr: number;
+  saleSmartPos: number;
   actualSale: number;
   discountOffline: number;
   discountOnline: number;
@@ -74,6 +76,7 @@ type FilmGroup = ReportAmounts & {
   totalSale: number;
   saleVnPayQr: number;
   saleVietQr: number;
+  saleSmartPos: number;
   actualSale: number;
   discountOffline: number;
   discountOnline: number;
@@ -117,6 +120,7 @@ type RevenueAmounts = Pick<
   Row,
   | "actualSale"
   | "saleVietQr"
+  | "saleSmartPos"
   | "saleVnPayQr"
   | "discountTotal"
   | "internalDiscountTotal"
@@ -155,6 +159,7 @@ const getTrailingColumns = (columnMode: RevenueColumnMode): TrailingColumn[] => 
       ? [
           { title: "VNPayQR", getValue: (row) => row.saleVnPayQr },
           { title: "VietQR", getValue: (row) => row.saleVietQr },
+          { title: SMART_POS_COLUMN_TITLE, getValue: (row) => row.saleSmartPos },
           ...paperVoucherColumns,
           { title: "Thực nộp", getValue: getActualRemittance }
         ]
@@ -194,6 +199,7 @@ const sumRows = (rows: Row[]) => {
   let totalSale = 0;
   let saleVnPayQr = 0;
   let saleVietQr = 0;
+  let saleSmartPos = 0;
   let actualSale = 0;
   let discountOffline = 0;
   let discountOnline = 0;
@@ -223,6 +229,7 @@ const sumRows = (rows: Row[]) => {
     totalSale += r.totalSale;
     saleVnPayQr += r.saleVnPayQr;
     saleVietQr += r.saleVietQr;
+    saleSmartPos += r.saleSmartPos;
     actualSale += r.actualSale;
     discountOffline += r.discountOffline;
     discountOnline += r.discountOnline;
@@ -245,6 +252,7 @@ const sumRows = (rows: Row[]) => {
     totalSale,
     saleVnPayQr,
     saleVietQr,
+    saleSmartPos,
     actualSale,
     discountOffline,
     discountOnline,
@@ -351,6 +359,7 @@ const buildFilmGroups = (rows: Row[]): FilmGroup[] => {
         totalSale: 0,
         saleVnPayQr: 0,
         saleVietQr: 0,
+        saleSmartPos: 0,
         actualSale: 0,
         discountOffline: 0,
         discountOnline: 0,
@@ -383,6 +392,7 @@ const buildFilmGroups = (rows: Row[]): FilmGroup[] => {
     target.totalSale += row.totalSale;
     target.saleVnPayQr += row.saleVnPayQr;
     target.saleVietQr += row.saleVietQr;
+    target.saleSmartPos += row.saleSmartPos;
     target.actualSale += row.actualSale;
     target.discountOffline += row.discountOffline;
     target.discountOnline += row.discountOnline;
@@ -924,6 +934,7 @@ const NO_NCC_AMOUNTS = {
   totalSale: 0,
   saleVnPayQr: 0,
   saleVietQr: 0,
+  saleSmartPos: 0,
   discountOffline: 0,
   discountOnline: 0,
   discountPartner: 0,

@@ -206,10 +206,11 @@ describe("RevenueByFilm", () => {
       "SốlượngVoucher",
       "TiềnthừaVoucher"
     ]);
-    // Hai cột voucher cạnh nhau trong nhóm thanh toán, trước cột tổng kết "Thực nộp".
-    expect(headers.slice(-5)).toEqual([
+    // Hai cột voucher cạnh nhau trong nhóm thanh toán (sau VNPayQR, VietQR, SmartPOS), trước cột tổng kết "Thực nộp".
+    expect(headers.slice(-6)).toEqual([
       "VNPayQR",
       "VietQR",
+      "SmartPOS",
       "SốlượngVoucher",
       "TiềnthừaVoucher",
       "Thựcnộp"
@@ -219,11 +220,12 @@ describe("RevenueByFilm", () => {
     // Tổng doanh thu giữ 300.000đ; Thực nộp = 300.000 − 50.000 QR − 160.000 voucher = 90.000đ.
     // "Phụ thu" trước nhóm thanh toán; backend cũ không trả phụ thu: "—" (chưa xác định), không phải 0.
     expect(filmRow).toContain(money(300000));
-    expect(filmRow.slice(-7)).toEqual([
+    expect(filmRow.slice(-8)).toEqual([
       money(0),
       "—",
       money(0),
       money(50000),
+      money(0),
       "2",
       money(0),
       money(90000)
@@ -233,16 +235,17 @@ describe("RevenueByFilm", () => {
     const summaryHeaders = cellTexts(
       screen.getAllByText("Thực nộp")[1].closest("tr") as HTMLElement
     );
-    expect(summaryHeaders.slice(-5)).toEqual([
+    expect(summaryHeaders.slice(-6)).toEqual([
       "VNPayQR",
       "VietQR",
+      "SmartPOS",
       "SốlượngVoucher",
       "TiềnthừaVoucher",
       "Thựcnộp"
     ]);
     const totalRow = cellTexts(screen.getByText("Tổng cộng").closest("tr") as HTMLElement);
     expect(totalRow).toContain(money(300000));
-    expect(totalRow.slice(-4)).toEqual([money(50000), "2", money(5000), money(90000)]);
+    expect(totalRow.slice(-5)).toEqual([money(50000), money(0), "2", money(5000), money(90000)]);
   });
 
   it("keeps the two voucher columns after Tổng doanh thu sau KM when not filtered by staff", () => {
@@ -265,7 +268,7 @@ describe("RevenueByFilm", () => {
 
 // Báo cáo chi tiết vé theo phim dùng chung TabSummary nhưng không hiển thị hai cột voucher giấy.
 describe("TabSummary without the voucher columns (regression)", () => {
-  it("keeps VNPayQR, VietQR, Thực nộp last and the total row aligned with them", () => {
+  it("keeps VNPayQR, VietQR, SmartPOS, Thực nộp last and the total row aligned with them", () => {
     const rows = buildRevenueByFilmRows([film]).flatMap((row) => row.children ?? []);
     render(
       <TabSummary
@@ -281,9 +284,9 @@ describe("TabSummary without the voucher columns (regression)", () => {
     const headers = cellTexts(screen.getAllByText("Thực nộp")[0].closest("tr") as HTMLElement);
     expect(headers.filter((header) => /voucher/i.test(header))).toEqual([]);
     expect(headers).not.toContain("Phụthu");
-    expect(headers.slice(-3)).toEqual(["VNPayQR", "VietQR", "Thựcnộp"]);
+    expect(headers.slice(-4)).toEqual(["VNPayQR", "VietQR", "SmartPOS", "Thựcnộp"]);
     const totalRow = cellTexts(screen.getByText("Tổng cộng").closest("tr") as HTMLElement);
-    expect(totalRow.slice(-3)).toEqual([money(0), money(50000), money(90000)]);
+    expect(totalRow.slice(-4)).toEqual([money(0), money(50000), money(0), money(90000)]);
   });
 });
 
@@ -301,6 +304,7 @@ const detailRow = (overrides: Partial<Row> = {}): Row => ({
   totalSale: 100000,
   saleVnPayQr: 0,
   saleVietQr: 0,
+  saleSmartPos: 0,
   actualSale: 100000,
   discountOffline: 0,
   discountOnline: 0,
@@ -385,21 +389,22 @@ describe("ExportRevenueExcelButton", () => {
       "Phụ thu",
       "VNPayQR",
       "VietQR",
+      "SmartPOS",
       "Số lượng Voucher",
       "Tiền thừa Voucher",
       "Thực nộp"
     ];
     const detailHeaders = rowValues(detail, findHeaderRow(detail));
-    expect(detailHeaders.slice(-8)).toEqual(paymentHeaders);
+    expect(detailHeaders.slice(-9)).toEqual(paymentHeaders);
     expect(detailHeaders.filter((header) => /voucher/i.test(String(header)))).toHaveLength(2);
     // Offline: doanh thu 200.000đ, phụ thu 0, QR 20.000đ, 2 voucher, dư 5.000đ, thực nộp 20.000đ.
-    expect(findRow(detail, "Offline").slice(-9)).toEqual([
-      200000, 0, 0, 0, 0, 20000, 2, 5000, 20000
+    expect(findRow(detail, "Offline").slice(-10)).toEqual([
+      200000, 0, 0, 0, 0, 20000, 0, 2, 5000, 20000
     ]);
     expect(findRow(detail, "Phim A").slice(-3)).toEqual([2, 5000, 20000]);
 
-    expect(rowValues(summary, 1).slice(-8)).toEqual(paymentHeaders);
-    expect(findRow(summary, "Tổng cộng").slice(-4)).toEqual([20000, 2, 5000, 20000]);
+    expect(rowValues(summary, 1).slice(-9)).toEqual(paymentHeaders);
+    expect(findRow(summary, "Tổng cộng").slice(-5)).toEqual([20000, 0, 2, 5000, 20000]);
   });
 
   it("appends the voucher columns after Tổng doanh thu sau KM when not filtered by staff", async () => {
