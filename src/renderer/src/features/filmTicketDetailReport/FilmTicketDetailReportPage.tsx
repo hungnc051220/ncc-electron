@@ -7,7 +7,8 @@ import {
   buildRevenueByFilmRows,
   getActualRemittance,
   getRevenueColumnMode,
-  getTotalTicketAndContract
+  getTotalTicketAndContract,
+  SMART_POS_COLUMN_TITLE
 } from "@renderer/features/staffRevenueReport/components/revenueByFilm";
 import type {
   Row,
@@ -192,6 +193,14 @@ const FilmTicketDetailReportPage = () => {
                     title: "VietQR",
                     key: "saleVietQr",
                     dataIndex: "saleVietQr",
+                    width: 140,
+                    align: "right" as const,
+                    render: (value: number) => formatMoney(value)
+                  },
+                  {
+                    title: SMART_POS_COLUMN_TITLE,
+                    key: "saleSmartPos",
+                    dataIndex: "saleSmartPos",
                     width: 140,
                     align: "right" as const,
                     render: (value: number) => formatMoney(value)

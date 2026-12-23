@@ -14,6 +14,7 @@ import type {
 } from "@shared/types";
 import axios from "axios";
 import dayjs from "dayjs";
+import { toContentHtml } from "./contentHtml";
 import { NEWS_CONTENT_CSS } from "./newsContentCss";
 import { WEBSITE_FONT_FACE_CSS, WEBSITE_FONT_FAMILY } from "./websiteFont";
 import { WEBSITE_PREFLIGHT_CSS } from "./websitePreflight";
@@ -349,10 +350,11 @@ export const WEBSITE_PREVIEW_VIEWPORT_WIDTH = 1920;
 
 /**
  * Trang xem trước giống trang chi tiết bài trên website (dùng trong iframe `sandbox=""`, không chạy script).
- * Lưu ý: trang Giới thiệu/Chính sách/U22 của website bỏ toàn bộ style inline khi hiển thị.
+ * Mọi trang nội dung của website (kể cả Giới thiệu, Chính sách, U22, Hỏi đáp, Giá vé) hiển thị cùng một kiểu:
+ * `toContentHtml` (chỉnh màu cho nền tối) + `.news-content`.
  */
 export const toPreviewDocument = (title: string, html: string) =>
-  `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"><style>${WEBSITE_FONT_FACE_CSS}${WEBSITE_PREFLIGHT_CSS}${WEBSITE_PREVIEW_CSS}${NEWS_CONTENT_CSS}</style></head><body><div class="page"><h2 class="page-title">${escapeHtml(title)}</h2><div class="news-content">${html}</div></div></body></html>`;
+  `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"><style>${WEBSITE_FONT_FACE_CSS}${WEBSITE_PREFLIGHT_CSS}${WEBSITE_PREVIEW_CSS}${NEWS_CONTENT_CSS}</style></head><body><div class="page"><h2 class="page-title">${escapeHtml(title)}</h2><div class="news-content">${toContentHtml(html)}</div></div></body></html>`;
 
 export const escapeHtml = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

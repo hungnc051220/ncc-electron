@@ -164,3 +164,30 @@ export interface PublishNewsDto {
 export interface NewsImageUploadResponse {
   url: string;
 }
+
+/* ---------- Tab "Giá vé" (NestJS V3 `api/pos/news/ticket-price`, Topic.Id = 12) ---------- */
+
+/** Nguồn của ngày áp dụng: đã lưu từ POS, hoặc giá trị cũ 01/06/2023 (chưa lưu lần nào). */
+export type TicketPriceDateSource = "stored" | "legacyDefault";
+
+/** Nội dung trang Giá vé của website (`/ticket-price`). Chỉ để hiển thị, không ảnh hưởng giá bán. */
+export interface TicketPriceContent {
+  title: string;
+  /** Ngày `YYYY-MM-DD` (không giờ, không múi giờ). */
+  effectiveDate: string;
+  effectiveDateSource: TicketPriceDateSource;
+  /** HTML như đang lưu. */
+  body: string;
+  bodyLength: number;
+  /** Gửi lại khi lưu (409 `NEWS_CHANGED` nếu người khác vừa lưu). */
+  revision: string;
+  websitePath: string;
+}
+
+/** Chỉ gửi trường đã đổi; `body` chỉ gửi khi nội dung thực sự được sửa. Không có id: luôn là Topic 12. */
+export interface UpdateTicketPriceContentDto {
+  revision: string;
+  title?: string;
+  effectiveDate?: string;
+  body?: string;
+}

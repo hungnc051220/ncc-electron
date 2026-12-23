@@ -36,3 +36,16 @@ export const usePublishNews = () => {
 /** Tải ảnh lên (không ghi gì vào bài cho tới khi bấm Lưu). */
 export const useUploadNewsImage = () =>
   useMutation({ mutationFn: (file: File) => newsApi.uploadImage(file) });
+
+/** Lưu nội dung Giá vé: xong (hoặc 409 vì người khác vừa lưu) thì đọc lại. */
+export const useUpdateTicketPriceContent = () => {
+  const queryClient = useQueryClient();
+  const reload = () => queryClient.invalidateQueries({ queryKey: newsKeys.ticketPrice() });
+  return useMutation({
+    mutationFn: newsApi.updateTicketPriceContent,
+    onSuccess: reload,
+    onError: (error: unknown) => {
+      if (shouldReload(error)) void reload();
+    }
+  });
+};

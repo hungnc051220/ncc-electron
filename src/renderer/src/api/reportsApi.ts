@@ -6,6 +6,7 @@ import {
   MonthlyReportPlanProps,
   MonthlyReportRoomProps,
   MonthlyReportTicketProps,
+  PaymentMethodRevenueOrdersResponse,
   PaymentMethodRevenueReportResponse,
   ReportMonthlyRevenueTicketByStaffProps,
   ReportRevenueFilmByStaffProps,
@@ -59,6 +60,16 @@ export interface PaymentMethodRevenueReportDto {
   storeId: number;
   fromDate: string;
   toDate: string;
+}
+
+/** Một dòng "Danh sách vé bán" (nhãn cổng thanh toán + kênh) để lấy danh sách đơn của dòng đó. */
+export interface PaymentMethodRevenueOrdersDto {
+  fromDate: string;
+  toDate: string;
+  sourceName: string;
+  isOnline: boolean;
+  /** Chỉ để thu hẹp truy vấn; đơn luôn được chọn theo nhãn cổng thanh toán. */
+  paymentMethodSystemNames?: string[];
 }
 
 export interface DiscountOfflineUsageReportDto {
@@ -147,6 +158,12 @@ export const reportsApi = {
     dto: PaymentMethodRevenueReportDto
   ): Promise<PaymentMethodRevenueReportResponse> => {
     const res = await api.post("/api/reports/payment-method-revenue", dto);
+    return res.data;
+  },
+  getPaymentMethodRevenueOrders: async (
+    dto: PaymentMethodRevenueOrdersDto
+  ): Promise<PaymentMethodRevenueOrdersResponse> => {
+    const res = await api.post("/api/reports/payment-method-revenue/orders", dto);
     return res.data;
   },
   getDiscountOfflineUsageReport: async (

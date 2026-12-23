@@ -8,7 +8,8 @@ import type {
   NewsDetail,
   NewsListItem,
   NewsOptions,
-  PermissionAction
+  PermissionAction,
+  TicketPriceContent
 } from "@shared/types";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -19,6 +20,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import NewsEditorPage from "./NewsEditorPage";
 import NewsListPage from "./NewsListPage";
 import { NEWS_PERMISSION_KEY } from "./news.utils";
+import TicketPriceEditorPage from "./ticketPrice/TicketPriceEditorPage";
 
 vi.mock("@renderer/socket/socket", () => ({
   connectSocket: vi.fn(),
@@ -150,6 +152,7 @@ const renderAt = (path: string, actions: PermissionAction[] = ALL) => {
     [
       { path: "/news", element: <NewsListPage /> },
       { path: "/news/new", element: <NewsEditorPage /> },
+      { path: "/news/ticket-price/edit", element: <TicketPriceEditorPage /> },
       {
         path: "/news/:id/edit",
         element: (
@@ -233,12 +236,12 @@ afterEach(() => {
 });
 
 describe("NewsListPage", { timeout: 60_000 }, () => {
-  it("shows the 8 tabs once each and the article columns", async () => {
+  it("shows the 8 article tabs once each, then Giá vé, and the article columns", async () => {
     renderAt("/news");
 
     expect(await screen.findByText("Tin rạp tháng 12")).toBeInTheDocument();
     const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
-    expect(tabs).toEqual(OPTIONS.tabs.map((tab) => tab.label));
+    expect(tabs).toEqual([...OPTIONS.tabs.map((tab) => tab.label), "Giá vé"]);
     expect(screen.getByText("Tin nổi bật")).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Mã" })).toBeInTheDocument();
     expect(screen.getByText("9618")).toBeInTheDocument();
@@ -487,5 +490,174 @@ describe("NewsListPage title", { timeout: 60_000 }, () => {
     fireEvent.click(await screen.findByText("Tin rạp tháng 12"));
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/news/9618/edit"));
+  });
+});
+
+const TICKET_PRICE: TicketPriceContent = {
+  title: "Giá vé",
+  effectiveDate: "2023-06-01",
+  effectiveDateSource: "legacyDefault",
+  // Nội dung cũ soạn bằng Quill (bảng gộp ô + lớp ql-align): trình soạn mở ở chế độ HTML hoặc trực quan.
+  body: '<p class="ql-align-center"><strong>GIÁ VÉ 2D</strong></p><table><tbody><tr><td colspan="2">Ngày thường</td></tr><tr><td>Trước 12h</td><td>60.000</td></tr></tbody></table>',
+  bodyLength: 160,
+  revision: "C".repeat(64),
+  websitePath: "/ticket-price"
+};
+
+describe("Tab Giá vé", { timeout: 60_000 }, () => {
+  const TICKET_URL = `${BASE}/ticket-price`;
+  const useTicketPrice = (content: TicketPriceContent = TICKET_PRICE) =>
+    server.use(http.get(TICKET_URL, () => HttpResponse.json(content)));
+
+  it("shows one fixed row (no create, search, filters or paging) and never lists News", async () => {
+    useTicketPrice();
+    renderAt("/news?tab=ticket-price");
+
+    expect(await screen.findByText("Giá vé", { selector: "button" })).toBeInTheDocument();
+    expect(screen.getByText("01/06/2023")).toBeInTheDocument();
+    expect(screen.getByText("/ticket-price")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Nội dung chỉ dùng để công bố thông tin, không ảnh hưởng đến giá vé thực tế khi bán vé."
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText("Xem trước").closest("button")).toBeInTheDocument();
+    expect(screen.getByText("Chỉnh sửa").closest("button")).toBeInTheDocument();
+    expect(screen.queryByText("Thêm bài viết")).not.toBeInTheDocument();
+    expect(
+      screen.queryByPlaceholderText("Tìm theo tiêu đề hoặc mã bài viết")
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tổng \d+ bài viết/)).not.toBeInTheDocument();
+    expect(
+      requests.some(
+        (request) => request.method === "GET" && request.url.pathname === "/api/pos/news"
+      )
+    ).toBe(false);
+  });
+
+  it("previews like the website page: title, date and the content with tables", async () => {
+    useTicketPrice();
+    renderAt("/news?tab=ticket-price");
+    fireEvent.click((await screen.findByText("Xem trước")).closest("button")!);
+
+    const frame = await screen.findByTitle("Xem trước bài viết");
+    const html = frame.getAttribute("srcdoc") ?? "";
+    expect(html).toContain("(Áp dụng từ ngày 01/06/2023)");
+    expect(html).toContain('<td colspan="2">Ngày thường</td>');
+    expect(html).toContain('<div class="news-content">');
+  });
+
+  it("hides Chỉnh sửa without the update permission", async () => {
+    useTicketPrice();
+    renderAt("/news?tab=ticket-price", ["access", "list", "view"]);
+
+    expect(await screen.findByText("01/06/2023")).toBeInTheDocument();
+    expect(screen.queryByText("Chỉnh sửa")).not.toBeInTheDocument();
+  });
+
+  it("saves only the changed fields: title and date, without resending the stored HTML", async () => {
+    useTicketPrice();
+    server.use(
+      http.put(TICKET_URL, () => HttpResponse.json({ ...TICKET_PRICE, title: "Giá vé 2027" }))
+    );
+    const router = renderAt("/news/ticket-price/edit");
+    const title = await screen.findByLabelText("Tiêu đề", undefined, editorLoad);
+    await screen.findByTestId("news-rich-editor", undefined, editorLoad);
+    expect(screen.queryByText("Ảnh đại diện")).not.toBeInTheDocument();
+    expect(screen.queryByText("Nhóm bài viết")).not.toBeInTheDocument();
+
+    fireEvent.change(title, { target: { value: "Giá vé 2027" } });
+    fireEvent.click(screen.getByText("Lưu thông tin").closest("button")!);
+
+    await waitFor(
+      () =>
+        expect(requests.find((request) => request.method === "PUT")?.body).toEqual({
+          revision: "C".repeat(64),
+          title: "Giá vé 2027"
+        }),
+      slow
+    );
+    // Mở thẳng trang sửa: lưu xong quay về tab Giá vé.
+    await waitFor(() => expect(router.state.location.search).toBe("?tab=ticket-price"), slow);
+  });
+
+  it("edits the version read when the editor opens, not the one cached by the tab", async () => {
+    // Tab đã tải bản cũ; người khác lưu xong trước khi mở trang sửa.
+    queryClient.setQueryData(["news", "ticket-price"], {
+      ...TICKET_PRICE,
+      title: "Bản cũ trong cache",
+      revision: "D".repeat(64)
+    });
+    useTicketPrice();
+    server.use(http.put(TICKET_URL, () => HttpResponse.json(TICKET_PRICE)));
+    renderAt("/news/ticket-price/edit");
+
+    const title = await screen.findByLabelText("Tiêu đề", undefined, editorLoad);
+    expect(title).toHaveValue("Giá vé");
+    fireEvent.change(title, { target: { value: "Giá vé mới" } });
+    fireEvent.click(screen.getByText("Lưu thông tin").closest("button")!);
+
+    await waitFor(
+      () =>
+        expect(requests.find((request) => request.method === "PUT")?.body).toEqual({
+          revision: "C".repeat(64),
+          title: "Giá vé mới"
+        }),
+      slow
+    );
+  });
+
+  it("open then save without changes sends nothing", async () => {
+    useTicketPrice();
+    renderAt("/news/ticket-price/edit");
+    await screen.findByLabelText("Tiêu đề", undefined, editorLoad);
+
+    fireEvent.click(screen.getByText("Lưu thông tin").closest("button")!);
+
+    expect(await screen.findByText("Không có thay đổi để lưu.")).toBeInTheDocument();
+    expect(requests.some((request) => request.method === "PUT")).toBe(false);
+  });
+
+  it("asks to reload when another staff member saved first (409 NEWS_CHANGED)", async () => {
+    useTicketPrice();
+    server.use(
+      http.put(TICKET_URL, () =>
+        HttpResponse.json(
+          {
+            statusCode: 409,
+            code: "NEWS_CHANGED",
+            message: "Nội dung Giá vé vừa được người khác thay đổi."
+          },
+          { status: 409 }
+        )
+      )
+    );
+    renderAt("/news/ticket-price/edit");
+    fireEvent.change(await screen.findByLabelText("Tiêu đề", undefined, editorLoad), {
+      target: { value: "Giá vé (A)" }
+    });
+    fireEvent.click(screen.getByText("Lưu thông tin").closest("button")!);
+
+    const modal = await findModal("Nội dung Giá vé vừa được người khác thay đổi");
+    clickButton(modal, "Tải lại");
+    await waitFor(
+      () =>
+        expect(
+          requests.filter(
+            (request) =>
+              request.method === "GET" && request.url.pathname === "/api/pos/news/ticket-price"
+          )
+        ).toHaveLength(2),
+      slow
+    );
+  });
+
+  it("refuses to open the editor without the update permission", async () => {
+    renderAt("/news/ticket-price/edit", ["access", "list", "view"]);
+
+    expect(await screen.findByText("Bạn chưa có quyền sửa nội dung Giá vé")).toBeInTheDocument();
+    expect(requests.some((request) => request.url.pathname === "/api/pos/news/ticket-price")).toBe(
+      false
+    );
   });
 });

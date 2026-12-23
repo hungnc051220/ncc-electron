@@ -407,7 +407,10 @@ const NewsRichEditor = ({
       className={`news-editor flex min-h-0 flex-col${fullscreen ? " is-fullscreen" : ""}`}
       data-testid="news-rich-editor"
     >
-      <div className="sticky top-0 z-20 overflow-hidden rounded-t-lg border border-b-0 border-(--ant-color-border)">
+      <div
+        data-news-toolbar=""
+        className="sticky top-0 z-20 overflow-hidden rounded-t-lg border border-b-0 border-(--ant-color-border)"
+      >
         <EditorToolbar
           editor={editor}
           disabled={readOnly}
