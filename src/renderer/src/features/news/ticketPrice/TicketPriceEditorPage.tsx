@@ -24,7 +24,6 @@ import {
   parseTicketPriceDate,
   TICKET_PRICE_DISPLAY_DATE_FORMAT,
   TICKET_PRICE_NOTICE,
-  TICKET_PRICE_STYLE_HINT,
   toTicketPricePreviewDocument,
   toUpdateTicketPriceDto,
   type TicketPriceFormValues
@@ -277,9 +276,6 @@ const TicketPriceEditorForm = ({
             <div>
               <div className="mb-1.5 text-sm">
                 <span className="mr-1 text-(--ant-color-error)">*</span>Nội dung
-              </div>
-              <div className="mb-2 text-xs text-(--ant-color-text-tertiary)">
-                {TICKET_PRICE_STYLE_HINT}
               </div>
               <NewsContentEditor
                 initialHtml={initial.body}

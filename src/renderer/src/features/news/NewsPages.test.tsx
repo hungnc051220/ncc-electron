@@ -544,7 +544,7 @@ describe("Tab Giá vé", { timeout: 60_000 }, () => {
     const html = frame.getAttribute("srcdoc") ?? "";
     expect(html).toContain("(Áp dụng từ ngày 01/06/2023)");
     expect(html).toContain('<td colspan="2">Ngày thường</td>');
-    expect(html).toContain("ticket-price-content");
+    expect(html).toContain('<div class="news-content">');
   });
 
   it("hides Chỉnh sửa without the update permission", async () => {
@@ -562,7 +562,7 @@ describe("Tab Giá vé", { timeout: 60_000 }, () => {
     );
     const router = renderAt("/news/ticket-price/edit");
     const title = await screen.findByLabelText("Tiêu đề", undefined, editorLoad);
-    await screen.findByText(/Trang Giá vé trên website giữ căn lề/, undefined, editorLoad);
+    await screen.findByTestId("news-rich-editor", undefined, editorLoad);
     expect(screen.queryByText("Ảnh đại diện")).not.toBeInTheDocument();
     expect(screen.queryByText("Nhóm bài viết")).not.toBeInTheDocument();
 
