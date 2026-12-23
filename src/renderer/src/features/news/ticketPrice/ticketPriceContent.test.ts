@@ -5,7 +5,6 @@ import {
   formatTicketPriceDate,
   hasTicketPriceChanges,
   parseTicketPriceDate,
-  toTicketPriceHtml,
   toTicketPricePreviewDocument,
   toUpdateTicketPriceDto
 } from "./ticketPriceContent";
@@ -35,20 +34,6 @@ describe("formatTicketPriceDate / parseTicketPriceDate", () => {
   });
 });
 
-describe("toTicketPriceHtml (giống website /ticket-price)", () => {
-  it("bỏ style inline trừ text-align, giữ ô gộp và lớp ql-align", () => {
-    expect(
-      toTicketPriceHtml(
-        '<table style="min-width: 75px"><tbody><tr><td colspan="2" rowspan="2" style="text-align: center; border: 1px solid red">2D</td></tr></tbody></table>' +
-          '<h2><strong style="color: rgb(230, 0, 0);">Phụ thu</strong></h2><p class="ql-align-center">x</p>'
-      )
-    ).toBe(
-      '<table><tbody><tr><td colspan="2" rowspan="2" style="text-align: center">2D</td></tr></tbody></table>' +
-        '<h2><strong>Phụ thu</strong></h2><p class="ql-align-center">x</p>'
-    );
-  });
-});
-
 describe("toTicketPricePreviewDocument", () => {
   it("dựng trang như website: tiêu đề, ngày áp dụng, nội dung trong .ticket-price-content", () => {
     const html = toTicketPricePreviewDocument(
@@ -60,9 +45,9 @@ describe("toTicketPricePreviewDocument", () => {
     expect(html).toContain('<h1 class="page-title">Giá vé &lt;2027&gt;</h1>');
     expect(html).toContain("<p>(Áp dụng từ ngày 01/01/2027)</p>");
     expect(html).toContain(
-      '<div class="ticket-price-content"><p style="text-align: center">A</p></div>'
+      '<div class="news-content"><p style="color:red;text-align:center">A</p></div>'
     );
-    expect(html).toContain(".ticket-price-content td{border:1px solid");
+    expect(html).toContain(".news-content td{border:1px solid");
   });
 });
 
