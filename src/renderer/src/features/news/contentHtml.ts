@@ -2,29 +2,59 @@
  * HTML nội dung trong trang Xem trước (bài viết của mọi tab và tab Giá vé), giống hệt website: mọi trang nội dung của
  * website hiển thị qua `toContentHtml` + lớp `.news-content` (`NEWS_CONTENT_CSS`).
  *
- * Giữ nguyên style inline, chỉ chỉnh màu cho dễ đọc trên nền tối của website (#10141b):
- * - chữ có tương phản < 2 với nền phía sau (đen, xanh đen… soạn trên nền trắng) bỏ màu → hiện chữ trắng;
- * - nền sáng (highlight vàng…) mà chữ không có màu riêng thì tô chữ tối để đọc được.
- * Màu không tính được (`var(--…)`, tên màu lạ) giữ nguyên.
+ * Giữ nguyên style inline, chỉ chỉnh màu chữ cho dễ đọc trên nền tối của website (#10141b) theo nền thật phía sau
+ * (duyệt cây thẻ: `background-color`, `background`, `bgcolor`, `<mark>`): chữ quá tối hiện trắng; chữ trên nền sáng
+ * không đọc được thì tô chữ tối; nền/màu không tính được thì không đụng. Chi tiết: chú thích ở `lib/content-html.ts`.
  *
  * GIỮ ĐỒNG BỘ với `lib/content-html.ts` của repo ncc-cinema-website — hai nơi phải ra cùng một HTML (test dùng chung
  * đầu vào và kết quả: `contentHtml.test.ts` ↔ `lib/content-html.test.ts`).
  */
-const TAG = /<([a-zA-Z][\w-]*)(\s[^>]*)?>/g;
+const TAG = /<(\/?)([a-zA-Z][\w-]*)(\s[^>]*)?>/g;
 const STYLE_ATTRIBUTE = /\sstyle\s*=\s*("([^"]*)"|'([^']*)')/i;
+const BGCOLOR_ATTRIBUTE = /\sbgcolor\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))/i;
+const VOID_TAGS = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "source",
+  "track",
+  "wbr"
+]);
 
 type Rgb = [number, number, number];
+/** Màu tính được, hoặc `"unknown"` (ảnh nền, gradient, biến CSS, tên màu lạ). */
+type Shade = Rgb | "unknown";
 
 /** Nền và chữ của các trang nội dung website (Tailwind: nền #10141b, chữ trắng). */
 const PAGE_BACKGROUND: Rgb = [16, 20, 27];
 const PAGE_TEXT: Rgb = [255, 255, 255];
 const DARK_TEXT = "rgb(16, 20, 27)";
+const LIGHT_TEXT = "rgb(255, 255, 255)";
+/** `<mark>` không có style: trình duyệt tô nền vàng, chữ đen. */
+const MARK_BACKGROUND: Rgb = [255, 255, 0];
+const MARK_TEXT: Rgb = [0, 0, 0];
 /** Tỷ lệ tương phản tối thiểu để còn đọc được (WCAG; 1 = không phân biệt, 21 = đen/trắng). */
 const MIN_CONTRAST = 2;
 
 const HEX_COLOR = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/;
 const RGB_COLOR =
   /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})\s*(?:[,/]\s*(\d*\.?\d+%?)\s*)?\)$/;
+/** Từ khóa = "theo thẻ cha": không phải màu riêng. */
+const INHERITED_COLOR = new Set([
+  "inherit",
+  "currentcolor",
+  "unset",
+  "initial",
+  "revert",
+  "revert-layer"
+]);
 
 const NAMED_RGB: Record<string, Rgb> = {
   black: [0, 0, 0],
@@ -49,18 +79,21 @@ interface Color {
   alpha: number;
 }
 
+const normalize = (value: string) =>
+  value
+    .replace(/!important\s*$/i, "")
+    .trim()
+    .toLowerCase();
+
 const parseAlpha = (value: string | undefined) => {
   if (!value) return 1;
   const alpha = value.endsWith("%") ? parseFloat(value) / 100 : parseFloat(value);
   return Math.min(1, Math.max(0, alpha));
 };
 
-/** Màu CSS → RGB + độ đục; `null` nếu không tính được (`inherit`, `var(--…)`, tên màu lạ). */
+/** Màu CSS → RGB + độ đục; `null` nếu không tính được. */
 const parseColor = (raw: string): Color | null => {
-  const value = raw
-    .replace(/!important\s*$/i, "")
-    .trim()
-    .toLowerCase();
+  const value = normalize(raw);
   if (value === "transparent") return { rgb: [0, 0, 0], alpha: 0 };
   if (Object.prototype.hasOwnProperty.call(NAMED_RGB, value))
     return { rgb: NAMED_RGB[value], alpha: 1 };
@@ -77,11 +110,14 @@ const parseColor = (raw: string): Color | null => {
   return { rgb, alpha: parseAlpha(match[4]) };
 };
 
-/** Màu bán trong suốt phủ lên nền phía sau. */
-const over = (color: Color, behind: Rgb): Rgb =>
-  color.rgb.map((channel, index) =>
+/** Màu bán trong suốt phủ lên nền phía sau (nền không tính được thì kết quả cũng không tính được, trừ màu đặc). */
+const over = (color: Color, behind: Shade): Shade => {
+  if (color.alpha >= 1) return color.rgb;
+  if (behind === "unknown") return "unknown";
+  return color.rgb.map((channel, index) =>
     Math.round(channel * color.alpha + behind[index] * (1 - color.alpha))
   ) as Rgb;
+};
 
 const luminance = (rgb: Rgb) => {
   const [r, g, b] = rgb.map((channel) => {
@@ -96,47 +132,176 @@ const contrast = (first: Rgb, second: Rgb) => {
   return (light + 0.05) / (dark + 0.05);
 };
 
+const readable = (text: Shade, behind: Shade) =>
+  text !== "unknown" && behind !== "unknown" && contrast(text, behind) >= MIN_CONTRAST;
+
+/** Tách theo `separator` ở mức ngoài cùng (không cắt trong ngoặc hay trong nháy: `url("data:…;base64,…")`). */
+const splitTopLevel = (value: string, separator: RegExp): string[] => {
+  const parts: string[] = [];
+  let depth = 0;
+  let quote = "";
+  let current = "";
+  for (const char of value) {
+    if (quote) {
+      if (char === quote) quote = "";
+    } else if (char === '"' || char === "'") quote = char;
+    else if (char === "(") depth++;
+    else if (char === ")") depth = Math.max(0, depth - 1);
+    else if (depth === 0 && separator.test(char)) {
+      parts.push(current);
+      current = "";
+      continue;
+    }
+    current += char;
+  }
+  parts.push(current);
+  return parts;
+};
+
 const propertyOf = (declaration: string) =>
   declaration.slice(0, declaration.indexOf(":")).trim().toLowerCase();
 
 const valueOf = (declaration: string) => declaration.slice(declaration.indexOf(":") + 1);
 
-const lastValue = (declarations: string[], property: string) =>
-  declarations
-    .filter((item) => propertyOf(item) === property)
-    .map(valueOf)
-    .pop();
-
-/** Các khai báo của một thuộc tính style sau khi chỉnh màu; `null` nếu không cần đổi gì. */
-const readableDeclarations = (style: string): string[] | null => {
-  const declarations = style
-    .split(";")
-    .map((item) => item.trim())
-    .filter((item) => item.includes(":"));
-  const background = lastValue(declarations, "background-color");
-  const backgroundColor = background ? parseColor(background) : null;
-  const behindText = backgroundColor ? over(backgroundColor, PAGE_BACKGROUND) : PAGE_BACKGROUND;
-  const text = lastValue(declarations, "color");
-  const textColor = text ? parseColor(text) : null;
-  const unreadableText =
-    !!textColor && contrast(over(textColor, behindText), behindText) < MIN_CONTRAST;
-  const kept = unreadableText
-    ? declarations.filter((item) => propertyOf(item) !== "color")
-    : declarations;
-  const hasText = kept.some((item) => propertyOf(item) === "color");
-  const lightBackground = !!backgroundColor && contrast(PAGE_TEXT, behindText) < MIN_CONTRAST;
-  if (!hasText && lightBackground) return [...kept, `color: ${DARK_TEXT}`];
-  return unreadableText ? kept : null;
+/** Nền ghi bằng `background` viết gộp: màu trong đó, `null` = không nền, `"unknown"` = ảnh/gradient/không tính được. */
+const shorthandBackground = (value: string): Color | null | "unknown" => {
+  const normalized = normalize(value);
+  if (/url\(|gradient\(|image-set\(|var\(/.test(normalized)) return "unknown";
+  const tokens = splitTopLevel(normalized, /[\s,/]/).filter(Boolean);
+  const colors = tokens.map(parseColor).filter((color): color is Color => !!color);
+  if (colors.length) return colors[colors.length - 1];
+  const keywordsOnly = tokens.every((token) =>
+    /^(none|initial|unset|inherit|revert|repeat|no-repeat|repeat-x|repeat-y|scroll|fixed|local|center|top|bottom|left|right|auto|cover|contain|border-box|padding-box|content-box|\d+(\.\d+)?(px|%|em|rem)?)$/.test(
+      token
+    )
+  );
+  return keywordsOnly ? null : "unknown";
 };
 
-/** Chỉnh màu chữ/nền chữ cho dễ đọc trên nền tối; thẻ không cần đổi giữ nguyên từng ký tự. */
-export const toContentHtml = (html: string | null | undefined): string =>
-  (html ?? "").replace(TAG, (tag, name: string, attributes?: string) => {
-    const match = attributes ? STYLE_ATTRIBUTE.exec(attributes) : null;
-    if (!attributes || !match) return tag;
-    const declarations = readableDeclarations(match[2] ?? match[3] ?? "");
-    if (!declarations) return tag;
-    const style = declarations.join("; ").replace(/"/g, "&quot;");
-    const replaced = attributes.replace(STYLE_ATTRIBUTE, () => (style ? ` style="${style}"` : ""));
-    return `<${name}${replaced}>`;
-  });
+interface Context {
+  name: string;
+  background: Shade;
+  text: Shade;
+}
+
+interface OwnStyle {
+  /** Nền riêng của thẻ: `undefined` = không có. */
+  background: Color | "unknown" | null | undefined;
+  /** Màu chữ riêng: `undefined` = không có hoặc kế thừa. */
+  text: Color | "unknown" | undefined;
+}
+
+const ownStyleOf = (name: string, attributes: string, declarations: string[]): OwnStyle => {
+  const own: OwnStyle = { background: undefined, text: undefined };
+  if (name === "mark") {
+    own.background = { rgb: MARK_BACKGROUND, alpha: 1 };
+    own.text = { rgb: MARK_TEXT, alpha: 1 };
+  }
+  const bgcolor = BGCOLOR_ATTRIBUTE.exec(attributes);
+  if (bgcolor) {
+    own.background = parseColor(bgcolor[2] ?? bgcolor[3] ?? bgcolor[4] ?? "") ?? "unknown";
+  }
+  for (const declaration of declarations) {
+    const property = propertyOf(declaration);
+    const value = valueOf(declaration);
+    if (property === "background-color") {
+      own.background = parseColor(value) ?? "unknown";
+    } else if (property === "background") {
+      own.background = shorthandBackground(value);
+    } else if (property === "background-image" && normalize(value) !== "none") {
+      own.background = "unknown";
+    } else if (property === "color") {
+      own.text = INHERITED_COLOR.has(normalize(value))
+        ? undefined
+        : (parseColor(value) ?? "unknown");
+    }
+  }
+  return own;
+};
+
+interface Decision {
+  context: Context;
+  /** Khai báo style mới; `null` = giữ nguyên thẻ. */
+  declarations: string[] | null;
+}
+
+const decide = (
+  name: string,
+  attributes: string,
+  declarations: string[],
+  parent: Context
+): Decision => {
+  const own = ownStyleOf(name, attributes, declarations);
+  const behind: Shade =
+    own.background === undefined || own.background === null
+      ? parent.background
+      : own.background === "unknown"
+        ? "unknown"
+        : over(own.background, parent.background);
+  const ownText: Shade | undefined =
+    own.text === undefined
+      ? undefined
+      : own.text === "unknown"
+        ? "unknown"
+        : over(own.text, behind);
+  const text = ownText ?? parent.text;
+  const keep = {
+    context: { name, background: behind, text },
+    declarations: null
+  };
+  if (behind === "unknown" || text === "unknown" || readable(text, behind)) {
+    return keep;
+  }
+  const withoutOwn =
+    ownText === undefined
+      ? declarations
+      : declarations.filter((item) => propertyOf(item) !== "color");
+  if (ownText !== undefined && readable(parent.text, behind)) {
+    return {
+      context: { name, background: behind, text: parent.text },
+      declarations: withoutOwn
+    };
+  }
+  const lightBehind = contrast(PAGE_TEXT, behind) < MIN_CONTRAST;
+  const fixed: Rgb = lightBehind ? PAGE_BACKGROUND : PAGE_TEXT;
+  return {
+    context: { name, background: behind, text: fixed },
+    declarations: [...withoutOwn, `color: ${lightBehind ? DARK_TEXT : LIGHT_TEXT}`]
+  };
+};
+
+const rewriteStyle = (name: string, attributes: string, declarations: string[]) => {
+  const style = declarations.join("; ").replace(/"/g, "&quot;");
+  const styleAttribute = style ? ` style="${style}"` : "";
+  const replaced = STYLE_ATTRIBUTE.test(attributes)
+    ? attributes.replace(STYLE_ATTRIBUTE, () => styleAttribute)
+    : `${styleAttribute}${attributes}`;
+  return `<${name}${replaced}>`;
+};
+
+/** Chỉnh màu chữ cho dễ đọc trên nền tối theo nền thật phía sau; thẻ không cần đổi giữ nguyên từng ký tự. */
+export const toContentHtml = (html: string | null | undefined): string => {
+  const stack: Context[] = [{ name: "", background: PAGE_BACKGROUND, text: PAGE_TEXT }];
+  return (html ?? "").replace(
+    TAG,
+    (tag, closing: string, rawName: string, rawAttributes?: string) => {
+      const name = rawName.toLowerCase();
+      if (closing) {
+        const at = stack.map((context) => context.name).lastIndexOf(name);
+        if (at > 0) stack.length = at;
+        return tag;
+      }
+      const attributes = rawAttributes ?? "";
+      const style = STYLE_ATTRIBUTE.exec(attributes);
+      const declarations = style
+        ? splitTopLevel(style[2] ?? style[3] ?? "", /;/)
+            .map((item) => item.trim())
+            .filter((item) => item.includes(":"))
+        : [];
+      const decision = decide(name, attributes, declarations, stack[stack.length - 1]);
+      const selfClosing = VOID_TAGS.has(name) || /\/\s*$/.test(attributes);
+      if (!selfClosing) stack.push(decision.context);
+      return decision.declarations ? rewriteStyle(rawName, attributes, decision.declarations) : tag;
+    }
+  );
+};

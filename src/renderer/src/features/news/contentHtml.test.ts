@@ -54,6 +54,59 @@ describe("toContentHtml", () => {
     expect(toContentHtml(html)).toBe(html);
   });
 
+  it("highlight ghi color: inherit (Tiptap Highlight) vẫn được tô chữ tối; <mark> không style giữ nguyên", () => {
+    expect(
+      toContentHtml(
+        '<mark data-color="#fef08a" style="background-color: #fef08a; color: inherit">x</mark>'
+      )
+    ).toBe(
+      '<mark data-color="#fef08a" style="background-color: #fef08a; color: inherit; color: rgb(16, 20, 27)">x</mark>'
+    );
+    const mark = '<mark>a<span style="color: #000">b</span></mark>';
+    expect(toContentHtml(mark)).toBe(mark);
+  });
+
+  it("nền viết gộp (background) và bgcolor của ô bảng: chữ đen trên nền sáng giữ nguyên", () => {
+    const html =
+      '<span style="background: yellow; color: black">Lưu ý</span>' +
+      '<table><tbody><tr><td bgcolor="#ffffff"><span style="color:#000">90.000</span></td></tr></tbody></table>' +
+      '<p style="background:#FFF2CC"><span style="color: rgb(0, 0, 0)">Word</span></p>';
+    const actual = toContentHtml(html);
+    expect(actual).toContain('<span style="background: yellow; color: black">Lưu ý</span>');
+    expect(actual).toContain(
+      '<td style="color: rgb(16, 20, 27)" bgcolor="#ffffff"><span style="color:#000">90.000</span></td>'
+    );
+    expect(actual).toContain(
+      '<p style="background:#FFF2CC; color: rgb(16, 20, 27)"><span style="color: rgb(0, 0, 0)">Word</span></p>'
+    );
+  });
+
+  it("theo nền của thẻ cha: chữ đen trong highlight giữ nguyên, ra khỏi thẻ cha thì bỏ màu", () => {
+    expect(
+      toContentHtml(
+        '<span style="background-color: yellow"><span style="color: #000">trong</span></span><span style="color: #000">ngoài</span>'
+      )
+    ).toBe(
+      '<span style="background-color: yellow; color: rgb(16, 20, 27)"><span style="color: #000">trong</span></span><span>ngoài</span>'
+    );
+  });
+
+  it("nền không tính được (ảnh nền, gradient, biến CSS): không đụng tới màu chữ bên trong", () => {
+    const html =
+      '<div style="background: url(x.png) no-repeat"><span style="color:#000">a</span></div>' +
+      '<div style="background-image: linear-gradient(#fff, #eee)"><p style="color: black">b</p></div>' +
+      '<div style="background-color: var(--card)"><span style="color: #000">c</span></div>';
+    expect(toContentHtml(html)).toBe(html);
+  });
+
+  it("tách khai báo không cắt trong ngoặc (data URL có dấu chấm phẩy)", () => {
+    expect(
+      toContentHtml(
+        '<span style="color: #000; cursor: url(data:image/png;base64,AAA), auto">x</span>'
+      )
+    ).toBe('<span style="cursor: url(data:image/png;base64,AAA), auto">x</span>');
+  });
+
   it("style nháy đơn chứa nháy kép vẫn ra HTML hợp lệ; null/rỗng ra chuỗi rỗng", () => {
     expect(
       toContentHtml(`<span style='font-family: "Times New Roman"; color: #000'>x</span>`)
