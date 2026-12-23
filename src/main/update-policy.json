@@ -1,12 +1,13 @@
 {
   "enabled": true,
-  "latestVersion": "1.0.130",
-  "minSupportedVersion": "1.0.130",
+  "latestVersion": "1.0.131",
+  "minSupportedVersion": "1.0.131",
   "mode": "force",
   "messages": [
+    "Xuất hóa đơn tại quầy quay lại cách cũ: tick \"Xuất hóa đơn\", sau khi thanh toán xong nhập thông tin khách, kế toán xuất hóa đơn sau.",
     "Thêm thẻ Giá vé trong Danh sách bài viết để sửa nội dung trang Giá vé trên Website và ứng dụng.",
     "Báo cáo doanh thu có thêm tiền thu qua máy VNPay SmartPOS, xuất được Excel danh sách đơn theo hình thức thanh toán.",
     "Không bán theo giá cũ khi giá suất chiếu vừa được đổi: phần mềm báo giá mới để thu ngân kiểm tra lại."
   ],
-  "releaseNotesUrl": "https://github.com/hungnc051220/ncc-electron/releases/tag/v1.0.130"
+  "releaseNotesUrl": "https://github.com/hungnc051220/ncc-electron/releases/tag/v1.0.131"
 }
