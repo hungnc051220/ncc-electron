@@ -158,6 +158,13 @@ const splitTopLevel = (value: string, separator: RegExp): string[] => {
   return parts;
 };
 
+/**
+ * Thuộc tính `style` ghi trong nháy kép mã hóa dấu nháy thành `&quot;` (`font-family: &quot;Times New Roman&quot;`):
+ * giải mã trước khi tách khai báo để không cắt tại dấu `;` của entity; `rewriteStyle` mã hóa lại.
+ */
+const decodeQuotes = (value: string) =>
+  value.replace(/&(?:quot|#0*34|#x0*22);/gi, '"').replace(/&(?:apos|#0*39|#x0*27);/gi, "'");
+
 const propertyOf = (declaration: string) =>
   declaration.slice(0, declaration.indexOf(":")).trim().toLowerCase();
 
@@ -294,7 +301,7 @@ export const toContentHtml = (html: string | null | undefined): string => {
       const attributes = rawAttributes ?? "";
       const style = STYLE_ATTRIBUTE.exec(attributes);
       const declarations = style
-        ? splitTopLevel(style[2] ?? style[3] ?? "", /;/)
+        ? splitTopLevel(decodeQuotes(style[2] ?? style[3] ?? ""), /;/)
             .map((item) => item.trim())
             .filter((item) => item.includes(":"))
         : [];
