@@ -16,6 +16,24 @@ export const canExportOrderETicket = (
   !order.eTicketUrl &&
   !order.isInvitation;
 
+export type EInvoiceDocumentKind = "ticket" | "invoice" | "unknown" | "none";
+
+/**
+ * File Viettel của `order.eTicketUrl` là gì:
+ * - `ticket`: hóa đơn khách lẻ mẫu vé (vé kiêm hóa đơn), hiện ở "Vé điện tử".
+ * - `invoice`: hóa đơn xuất theo yêu cầu "Lấy hóa đơn" (mẫu A4, có người mua), hiện ở "Hóa đơn điện tử".
+ * - `unknown`: có link nhưng chưa tải xong chi tiết đơn (hoặc backend cũ không trả `invoiceRequestIssued`).
+ * - `none`: chưa có hóa đơn.
+ */
+export const resolveEInvoiceDocumentKind = (
+  eTicketUrl: string | null | undefined,
+  invoiceRequestIssued: boolean | undefined
+): EInvoiceDocumentKind => {
+  if (!eTicketUrl?.trim()) return "none";
+  if (invoiceRequestIssued === undefined) return "unknown";
+  return invoiceRequestIssued ? "invoice" : "ticket";
+};
+
 export const getInvitationTicketIssuerName = (order?: OrderResponseProps | null) =>
   order?.invitationTickets?.createdByStaffName?.trim() || "-";
 

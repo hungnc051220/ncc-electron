@@ -5,6 +5,7 @@ import {
   canExportOrderETicket,
   getInvitationTicketIssuerName,
   refreshOrderDetailData,
+  resolveEInvoiceDocumentKind,
   resolveOrderDetailView
 } from "./OrderDetailDialog.utils";
 
@@ -21,6 +22,27 @@ describe("canExportOrderETicket", () => {
 
   it("does not allow exporting an electronic ticket for an invitation order", () => {
     expect(canExportOrderETicket({ ...completedOrder, isInvitation: true }, true)).toBe(false);
+  });
+});
+
+describe("resolveEInvoiceDocumentKind", () => {
+  const url = "https://eticket.chieuphimquocgia.com.vn/public/viettel/179804520090860807";
+
+  it("shows a walk-in invoice (ticket form) as the e-ticket", () => {
+    expect(resolveEInvoiceDocumentKind(url, false)).toBe("ticket");
+  });
+
+  it("shows an invoice issued on request (A4 form) as the e-invoice", () => {
+    expect(resolveEInvoiceDocumentKind(url, true)).toBe("invoice");
+  });
+
+  it("does not guess before the order detail tells which one it is", () => {
+    expect(resolveEInvoiceDocumentKind(url, undefined)).toBe("unknown");
+  });
+
+  it("has nothing to show without an invoice", () => {
+    expect(resolveEInvoiceDocumentKind("", true)).toBe("none");
+    expect(resolveEInvoiceDocumentKind(null, false)).toBe("none");
   });
 });
 

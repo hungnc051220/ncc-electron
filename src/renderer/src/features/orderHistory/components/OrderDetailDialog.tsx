@@ -64,7 +64,8 @@ import { PAPER_VOUCHER_PAYMENT_LABELS } from "./OrderPaperVoucherPayment.utils";
 import {
   canExportOrderETicket,
   getInvitationTicketIssuerName,
-  refreshOrderDetailData
+  refreshOrderDetailData,
+  resolveEInvoiceDocumentKind
 } from "./OrderDetailDialog.utils";
 import { useOrderDetailView } from "./useOrderDetailView";
 
@@ -250,6 +251,12 @@ const OrderDetailDialog = ({
    * `ready` (dòng danh sách/cache cũ) chưa biết đơn có voucher hay không nên không hiện số tiền trả.
    */
   const paperVoucher = isDetailReady ? (currentDetail?.paperVoucher ?? null) : null;
+  // Link Viettel là vé (hóa đơn khách lẻ mẫu vé) hay hóa đơn A4 theo yêu cầu: chỉ API chi tiết đơn cho biết.
+  // Backend cũ không trả trường này: coi như vé, giữ cách hiển thị trước đây.
+  const eInvoiceDocumentKind = resolveEInvoiceDocumentKind(
+    currentOrder?.eTicketUrl,
+    isDetailReady ? (currentDetail?.invoiceRequestIssued ?? false) : undefined
+  );
   const u22Surcharge = currentDetail?.u22Surcharge;
   const currentOrderId = currentOrder?.id ?? 0;
   const currentPlanScreeningId =
@@ -613,8 +620,8 @@ const OrderDetailDialog = ({
     Email: <Mail />,
     "Thời gian mua": <Clock3 />,
     "Kênh thanh toán": <CreditCard />,
-    "Mã vé điện tử": <ReceiptText />,
-    "Đường dẫn vé điện tử": <Link2 />,
+    "Hóa đơn điện tử": <ReceiptText />,
+    "Vé điện tử": <Link2 />,
     "Trạng thái gửi vé": <Send />,
     "Tên phim": <Film />,
     "Ngày chiếu": <CalendarDays />,
@@ -1007,6 +1014,63 @@ const OrderDetailDialog = ({
     />
   );
 
+  const renderEInvoiceLink = (url: string, text: string) => (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      className="text-primary underline underline-offset-2 hover:opacity-80"
+    >
+      {text}
+    </a>
+  );
+
+  /** Hóa đơn A4 theo yêu cầu: link mở file. Hóa đơn khách lẻ: chính là vé điện tử bên dưới. */
+  const renderInvoiceKind = () => {
+    if (eInvoiceDocumentKind === "invoice" && currentOrder?.eTicketUrl) {
+      return renderEInvoiceLink(currentOrder.eTicketUrl, "Xem hóa đơn");
+    }
+    if (eInvoiceDocumentKind === "ticket") {
+      return <Tag className="mr-0 rounded-full text-[11px]">Vé kiêm hóa đơn</Tag>;
+    }
+    return null;
+  };
+
+  const renderInvoiceNumber = () => {
+    const invNo = currentOrder?.invNo?.trim();
+    if (!invNo) return undefined;
+    return (
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <span>{invNo}</span>
+        {renderInvoiceKind()}
+      </span>
+    );
+  };
+
+  /** File vé Viettel chỉ có với hóa đơn khách lẻ (mẫu vé); đơn lấy hóa đơn A4 không có file vé riêng. */
+  const renderETicket = () => {
+    const url = currentOrder?.eTicketUrl;
+    if (eInvoiceDocumentKind === "invoice") {
+      return (
+        <span className="text-slate-500 dark:text-slate-400">
+          Đơn lấy hóa đơn: không có file vé riêng, thông tin vé xem trong đơn này
+        </span>
+      );
+    }
+    if (eInvoiceDocumentKind !== "ticket" || !url) return undefined;
+    return renderEllipsisPopover(
+      url,
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        className="block max-w-full truncate text-primary underline underline-offset-2 hover:opacity-80"
+      >
+        {url}
+      </a>
+    );
+  };
+
   const renderCopyInvoiceButton = (invoiceNo: string, label: string) =>
     renderCopyButton(invoiceNo, label, `Đã sao chép mã ${invoiceNo}`, "Không thể sao chép mã HĐĐT");
 
@@ -1330,7 +1394,7 @@ const OrderDetailDialog = ({
                     formatPaymentMethod(currentOrder?.paymentMethodSystemName)
                   )}
                   {renderInfoItem(
-                    "Mã vé điện tử",
+                    "Hóa đơn điện tử",
                     currentOrder?.invNo && isEInvoiceCancelled
                       ? renderEllipsisPopover(
                           <div className="min-w-72 space-y-2">
@@ -1365,33 +1429,18 @@ const OrderDetailDialog = ({
                               </span>
                             </div>
                           </div>,
-                          <span className="inline-flex items-center gap-2">
+                          <span className="inline-flex flex-wrap items-center gap-2">
                             <span>{currentOrder.invNo}</span>
                             {renderCopyInvoiceButton(currentOrder.invNo, "Sao chép mã HĐĐT gốc")}
                             <Tag color="error" className="mr-0 rounded-full text-[11px]">
                               Đã hủy
                             </Tag>
+                            {renderInvoiceKind()}
                           </span>
                         )
-                      : currentOrder?.invNo
+                      : renderInvoiceNumber()
                   )}
-                  {renderInfoItem(
-                    "Đường dẫn vé điện tử",
-                    currentOrder?.eTicketUrl
-                      ? renderEllipsisPopover(
-                          currentOrder.eTicketUrl,
-                          <a
-                            href={currentOrder.eTicketUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="block max-w-full truncate text-primary underline underline-offset-2 hover:opacity-80"
-                          >
-                            {currentOrder.eTicketUrl}
-                          </a>
-                        )
-                      : undefined,
-                    "sm:col-span-2"
-                  )}
+                  {renderInfoItem("Vé điện tử", renderETicket(), "sm:col-span-2")}
                   {renderInfoItem(
                     "Trạng thái gửi vé",
                     <div className="flex flex-nowrap gap-1">
