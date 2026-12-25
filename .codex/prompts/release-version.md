@@ -58,6 +58,7 @@ Nếu version chưa tăng hoặc tag `v<version>` có khả năng đã tồn t�
 
 ## Quy Tắc An Toàn
 
+- Tuân thủ `docs/agents/gitflow.md`: chỉ phát hành từ nhánh tạo từ `main` đã nghiệm thu trên DEV, không merge `develop` vào `main`, và chỉ merge `main` khi chủ dự án cho phép.
 - Không push khi `typecheck`, `lint` hoặc `build` fail.
 - Không xử lý hoặc push `update-policy.json` nếu GitHub Actions build/release chưa thành công hoặc artifact/release chưa hợp lệ.
 - `messages` trong `update-policy.json` là changelog cho người dùng cuối, không phải log kỹ thuật, log build hoặc thông báo CI/CD.
