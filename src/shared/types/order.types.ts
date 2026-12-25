@@ -204,6 +204,11 @@ export interface OrderDetailProps {
   paperVoucher?: OrderPaperVoucherDetail | null;
   /** Vé U22 (API chi tiết đơn): giá U22 cuối = giá U22 theo ngày + phụ thu 3D + phụ thu phim dài. */
   u22Surcharge?: OrderU22SurchargeDetail | null;
+  /**
+   * Chỉ có ở API chi tiết đơn. `true`: `order.eTicketUrl` là hóa đơn xuất theo yêu cầu "Lấy hóa đơn" (mẫu A4,
+   * có người mua). `false`: hóa đơn khách lẻ dạng vé (vé kiêm hóa đơn) hoặc chưa có hóa đơn. Backend cũ không trả.
+   */
+  invoiceRequestIssued?: boolean;
 }
 
 export interface OrderU22SurchargeDetail {
