@@ -32,7 +32,7 @@ Inspect repo trước, không tự bịa script, remote, secret, bucket hoặc r
 ## Checklist Release
 
 - Đọc workflow release thực tế trong `.github/workflows/release.yml`.
-- Kiểm tra release branch, tag/version và release channel dự kiến.
+- Kiểm tra release branch, tag/version và release channel dự kiến. Nhánh phải tạo từ `main`, không từ `develop` (`docs/agents/gitflow.md`).
 - Mặc định coi GitHub Releases là release target chính nếu repo không thể hiện server/bucket khác.
 - Build bằng script thật trong `package.json`, ví dụ `npm run build:win`, `npm run build:unpack`, `npm run build:linux:wsl` khi user yêu cầu đúng target.
 - Sau build, kiểm tra artifact thật trong `dist` theo target:
