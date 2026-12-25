@@ -71,6 +71,24 @@ Khi user nói ngắn như “Tôi đã tăng version trong package.json, hãy re
 
 Trong one-shot release, `src/main/update-policy.json` là bước hậu release: chỉ cập nhật/push sau khi GitHub Actions build/release thành công và artifact/release hợp lệ. Trường `messages` trong file này là thông tin cập nhật/changelog hiển thị cho người dùng cuối, phải viết tiếng Việt tự nhiên, dễ hiểu, mô tả lợi ích hoặc hành vi mới; không dùng log kỹ thuật như build, artifact, pipeline, workflow, Electron, IPC, refactor, patch, commit hoặc release job.
 
+## Gitflow bắt buộc (toàn bộ dự án NCC)
+
+Áp dụng mặc định cho mọi task, không cần nhắc lại. Trước khi tạo nhánh, tạo PR hoặc chuẩn bị Go-live, đọc quy tắc và checklist đầy đủ tại [docs/agents/gitflow.md](docs/agents/gitflow.md).
+
+```text
+main → feature
+feature → PR develop → Deploy DEV → Test/UAT PASS
+feature → PR main → Deploy Production
+```
+
+- Mọi nhánh feature/bugfix/hotfix tạo từ `origin/main` mới nhất. Không tạo từ `develop`.
+- Không merge toàn bộ `develop` vào `main`. Không merge ngược toàn bộ `develop` vào feature dự kiến Go-live.
+- Không đưa tính năng chưa nghiệm thu lên `main`. Không tự xóa nhánh feature đã vào `develop` nhưng chưa Go-live.
+- Không merge `main`, deploy Production, chạy migration Production hoặc phát hành ứng dụng khi chưa được chủ dự án cho phép.
+- Không force-push, reset hoặc ghi đè công việc của developer khác.
+- PR vào `develop` bị conflict: xử lý trên nhánh tích hợp DEV riêng, giữ nhánh feature sạch.
+- Yêu cầu nào mâu thuẫn với quy tắc này: cảnh báo và hỏi lại trước khi thực hiện.
+
 ## Repository Và Luồng Phát Hành
 
 Quy ước chính thức từ 17/11/2026:
@@ -80,7 +98,7 @@ Quy ước chính thức từ 17/11/2026:
 | `origin`  | `hungnc051220/ncc-electron`                   | Repository **chính**, nguồn sự thật. `main` luôn là source đã phát hành mới nhất; GitHub Actions, version, tag, `update-policy.json` và installer đều quản lý tại đây. |
 | `company` | `anvui-org/legacy-ncc-admin-desktop-electron` | Repository **phụ**: backup, lịch sử phát triển, review/chia sẻ với nhóm. Không quyết định phiên bản phát hành.                                                         |
 
-Luồng cho mọi phiên bản: develop/hotfix → test → nhánh trên `origin` → `origin/main` → GitHub Release (workflow tự chạy khi push `main` với version chưa có tag) → backup sang `company`.
+Luồng cho mọi phiên bản: nhánh tạo từ `origin/main` → PR vào `develop`, test/UAT trên bản DEV → PR từ chính nhánh đó vào `origin/main` (khi chủ dự án cho phép) → GitHub Release (workflow tự chạy khi push `main` với version chưa có tag) → backup sang `company`.
 
 - Không phát hành khi `origin/main` còn thiếu source của phiên bản đó; không đổi version chỉ để kích hoạt CI. Đưa source vào `main` bằng merge (bảo toàn lịch sử), không copy file, không force-push/reset `main`.
 - Backup sang `company` bằng nhánh riêng (ví dụ `backup/personal-main`). Không ghi đè, reset, force-push hoặc xóa nhánh/PR của nhóm; không tự merge code chưa được duyệt vào nhánh phát triển của công ty; không chạy workflow deploy/release của công ty.
@@ -89,7 +107,7 @@ Luồng cho mọi phiên bản: develop/hotfix → test → nhánh trên `origin
 **Số phiên bản trên `develop`:** `package.json` của `develop` luôn là **phiên bản Production kế tiếp** (bản Production mới nhất tăng 1 ở số cuối). Nhờ vậy bản DEV `v<version>-dev.N` theo semver luôn mới hơn bản Production đang phát hành và cũ hơn chính bản sẽ phát hành từ nó.
 
 - Ngay sau mỗi lần phát hành Production (`origin/main` lên `X.Y.Z`, có tag `vX.Y.Z`), mở PR vào `develop` nâng `version` lên `X.Y.(Z+1)` nếu `develop` đang thấp hơn. PR chỉ đổi trường `version`.
-- Phát hành từ `develop` thì nhánh release giữ đúng số đang có, không cần commit nâng số riêng trên `main`. Nếu khi phát hành phải đổi số (ví dụ nhảy minor), đổi trên nhánh release rồi đưa số kế tiếp về `develop` như trên.
+- Không phát hành từ `develop`. Nhánh sẽ lên `main` tạo từ `main` nên đang mang số đã phát hành: nâng `version` lên số Production kế tiếp ngay trên nhánh đó khi chuẩn bị PR vào `main`, rồi đưa số kế tiếp về `develop` như trên.
 - Không bao giờ hạ số phiên bản trên `develop`: máy cài bản DEV không cập nhật xuống bản có số thấp hơn.
 - Lý do: 22/12/2026 `develop` vẫn ở `1.0.124` (bản DEV `1.0.124-dev.27`) trong khi Production đã `1.0.128`, vì các lần nâng 1.0.125 → 1.0.128 chỉ làm trên nhánh release và `main`.
 
