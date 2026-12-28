@@ -1,6 +1,6 @@
 # Màn "Lập kế hoạch chiếu phim" (Bàn xếp lịch)
 
-Trạng thái ngày 29/12/2026: chủ dự án đã chọn **phương án B "Bàn xếp lịch"** và yêu cầu triển khai. Mã nằm trên nhánh `feat/plan-cinema-scheduler` (tách từ `main` 1.0.131). Chỉ sửa POS Electron, không sửa backend hay database.
+Trạng thái ngày 29/12/2026: chủ dự án đã chọn **phương án B "Bàn xếp lịch"** và yêu cầu triển khai. Mã nằm trên nhánh `feat/plan-cinema-scheduler` (tách từ `main` 1.0.131). Chỉ sửa POS Electron, không sửa backend hay database. PR vào `develop`: [#52](https://github.com/hungnc051220/ncc-electron/pull/52), đi từ nhánh tích hợp `integration/develop/plan-cinema-scheduler`; giữ nhánh gốc để mở PR vào `main` sau UAT.
 
 Còn phải làm: UAT với nhân viên rạp trên bản DEV và backend thật (xem [Chưa kiểm tra](#chưa-kiểm-tra)), sau đó mới phát hành theo Gitflow.
 
