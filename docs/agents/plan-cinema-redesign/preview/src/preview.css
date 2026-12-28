@@ -1,0 +1,17 @@
+/* Tailwind chỉ quét thư mục của Vite root, nên phải chỉ thêm mã renderer thật. */
+@import "../../../../../src/renderer/src/assets/css/main.css";
+@source "../../../../../src/renderer/src";
+
+@font-face {
+  font-family: "Inter";
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  src: url("@renderer/assets/fonts/Inter-VariableFont_opsz,wght.ttf");
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
