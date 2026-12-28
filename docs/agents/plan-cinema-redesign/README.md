@@ -1,8 +1,10 @@
 # Màn "Lập kế hoạch chiếu phim" (Bàn xếp lịch)
 
-Trạng thái ngày 29/12/2026: chủ dự án đã chọn **phương án B "Bàn xếp lịch"** và yêu cầu triển khai. Mã nằm trên nhánh `feat/plan-cinema-scheduler` (tách từ `main` 1.0.131). Chỉ sửa POS Electron, không sửa backend hay database. PR vào `develop`: [#52](https://github.com/hungnc051220/ncc-electron/pull/52), đi từ nhánh tích hợp `integration/develop/plan-cinema-scheduler`; giữ nhánh gốc để mở PR vào `main` sau UAT.
+Trạng thái ngày 29/12/2026: chủ dự án đã chọn **phương án B "Bàn xếp lịch"** và yêu cầu triển khai. Mã nằm trên nhánh `feat/plan-cinema-scheduler` (tách từ `main` 1.0.131). PR vào `develop`: [#52](https://github.com/hungnc051220/ncc-electron/pull/52), đi từ nhánh tích hợp `integration/develop/plan-cinema-scheduler`; giữ nhánh gốc để mở PR vào `main` sau UAT.
 
-Còn phải làm: UAT với nhân viên rạp trên bản DEV và backend thật (xem [Chưa kiểm tra](#chưa-kiểm-tra)), sau đó mới phát hành theo Gitflow.
+Ngày 29/12/2026 chủ dự án yêu cầu sửa thêm backend để chặn hẳn trùng phòng: PR [#278](https://github.com/anvui-org/legacy-ncc-online-api-nestjs/pull/278) vào `develop` của `legacy-ncc-online-api-nestjs`, nhánh gốc `fix/main/plan-screening-overlap`. Không đổi database. Hai PR độc lập, lên bên nào trước cũng được.
+
+Còn phải làm: merge hai PR, DevOps deploy backend DEV, UAT với nhân viên rạp (xem [Chưa kiểm tra](#chưa-kiểm-tra)), sau đó mới phát hành theo Gitflow.
 
 ## Màn mới có gì
 
@@ -31,14 +33,16 @@ Thêm hàng loạt: một phim × nhiều ngày × nhiều phòng × nhiều gi�
 ## Quy tắc chống trùng
 
 - Trước mỗi lần thêm hoặc dời, màn hình đọc lại lịch phòng rồi mới lưu; không đọc được thì không lưu. Các lượt thêm, dời chạy lần lượt.
-- Kế hoạch lưu trữ hoặc đã xóa không giữ phòng, giống backend. Kế hoạch **bị từ chối vẫn giữ phòng** (backend thì bỏ qua) vì nó đang ở Đang cập nhật. Muốn dùng lại chỗ đó thì xóa suất hoặc xóa kế hoạch bị từ chối.
-- Hai người lưu cùng một lúc vẫn có thể trùng khi **dời** suất: `PATCH` của backend không kiểm tra trùng giờ. Muốn chặn hẳn phải sửa backend.
+- Backend kiểm lại khi lưu, với khóa theo phòng và ngày. Hai người thêm hoặc dời vào cùng một chỗ cùng lúc thì chỉ một người lưu được; người kia thấy "Trùng giờ với … của …" và suất ở nguyên vị trí cũ.
+- Màn hình và backend dùng chung quy tắc: hai suất cùng phòng cách nhau ít nhất 5 phút; kế hoạch lưu trữ hoặc đã xóa không giữ phòng; kế hoạch **bị từ chối vẫn giữ phòng** vì nó đang ở Đang cập nhật. Muốn dùng lại chỗ đó thì xóa suất hoặc xóa kế hoạch bị từ chối.
+- Suất cũ có `deleted = true` bị bỏ qua, giống backend. API hiện xóa hẳn suất nên cờ này chỉ còn ở dữ liệu cũ.
+- Khi backend chưa có PR #278: thêm suất chỉ được backend kiểm một phần, dời suất thì không, nên hai người dời cùng lúc vẫn có thể trùng.
 
-## Đối chiếu backend (`ncc-online-be-nestjs`, `origin/main`, chỉ đọc mã)
+## Đối chiếu backend (`ncc-online-be-nestjs`)
 
 - `GET /plan-cinema`, `GET /plan-screenings` lọc được `ne, in, like, between, or`; không giới hạn trên của `pageSize`. Danh sách suất không trả `versionCode` và tên kế hoạch nên màn hình tra thêm.
-- `POST /plan-screenings` chặn trùng với kế hoạch chưa xóa, `status` khác 4 và 2; không kiểm khoảng nghỉ 5 phút.
-- `PATCH /plan-screenings/:id` không kiểm trùng; từ chối suất đã có giao dịch (`PLAN_SCREENING_HAS_TRANSACTIONS`). Đổi lịch hoặc giá phải gửi `priceMode`; giá bảng phải kèm `pricingVersion`. Không gửi `u22Enabled` thì backend giữ thiết lập cũ, riêng ngày bị chặn thì tự tắt.
+- `POST` và `PATCH /plan-screenings` (khi đổi ngày, giờ, phòng, phim) trả 400 `PLAN_SCREENING_TIME_CONFLICT` kèm `details.conflicts`, hoặc 409 `PLAN_SCREENING_SLOT_BUSY` khi chờ người khác lưu quá 10 giây. Chi tiết: `docs/agents/plan-screening-room-slot.md` của backend.
+- `PATCH /plan-screenings/:id` từ chối suất đã có giao dịch (`PLAN_SCREENING_HAS_TRANSACTIONS`). Đổi lịch hoặc giá phải gửi `priceMode`; giá bảng phải kèm `pricingVersion`. Không gửi `u22Enabled` thì backend giữ thiết lập cũ, riêng ngày bị chặn thì tự tắt.
 - Dời suất: giá bảng tra lại theo vị trí mới, giá nhập tay và Đồng giá giữ nguyên. Suất cũ chưa ghi nguồn giá: khớp giá bảng thì coi là giá bảng, lệch thì coi là nhập tay để không âm thầm đổi giá.
 - Xóa kế hoạch còn suất và xóa phim còn suất đều bị từ chối. Màn hình tách sẵn phim còn suất trước khi gửi.
 - Thêm nhiều suất là nhiều `POST`, 6 request mỗi lượt, không có transaction: suất lỗi được báo riêng, suất đã thêm vẫn giữ.
@@ -70,6 +74,7 @@ Chạy app Electron thật với cùng backend giả (không đụng DEV): `node
 
 ## Đã kiểm tra (29/12/2026)
 
+- **App Electron thật, backend thật (nhánh của PR #278) và SQL Server cục bộ, dữ liệu tự tạo:** 12/12 bước đạt: đăng nhập, kéo dời, hoàn tác, sửa giờ, thêm hàng loạt, danh sách suất, bảng tuần, gửi duyệt, và hai lần người khác chen vào đúng chỗ ngay trước khi POS lưu (dời, thêm). Sau mỗi thao tác ghi đều đọc lại database.
 - **Màn thật trong Chrome, backend giả:** 85/85 bước đạt, gồm thêm, dời, hoàn tác, xóa, bảng tuần, phím tắt, giá đổi giữa chừng, lỗi tải, vai trò chỉ xem.
 - **App Electron thật, backend giả:** `e2e/electron/plan-screening-mutation.spec.ts` 9/9 đạt, popup đóng sau 0,3–1,6 giây.
 - **Vitest:** mọi test của màn này đạt (12 file trong `features/planCinema`, thêm `planCinema.api.test.ts` và `planScreeningMutations.test.tsx`).
@@ -84,7 +89,8 @@ Test hỏng ở chỗ khác, nhánh này không sửa các file đó:
 
 ## Chưa kiểm tra
 
-- Backend DEV hoặc Production thật: các phép ghi mới chạm backend thật là `PATCH` đổi giờ, phòng, ngày, phim của suất. Hành vi mới đối chiếu bằng cách đọc mã và backend giả.
+- Backend DEV hoặc Production và dữ liệu thật của rạp. Bản kiểm với backend thật ở trên chạy cục bộ, vài phim, sáu phòng, suất ngày 30/12/2026 (giá cũ).
+- Suất từ 01/01/2027 (bảng giá theo ngày hiệu lực, phụ thu) trên backend thật.
 - `e2e/electron/holiday-pricing-v32.spec.ts` đã sửa theo giao diện mới nhưng chưa chạy, vì cần backend nối database DEV và dữ liệu QA.
 - Máy POS thật và thao tác của nhân viên rạp.
 - Suất bắt đầu sau 00:00: chưa xử lý riêng, vẫn tính theo ngày chiếu như màn cũ.

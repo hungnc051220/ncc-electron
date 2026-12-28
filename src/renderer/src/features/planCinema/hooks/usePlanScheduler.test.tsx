@@ -51,6 +51,16 @@ const httpError = (status: number, data: Record<string, unknown>) =>
     data: { statusCode: status, ...data }
   } as never);
 
+/** Suất đang giữ chỗ, đúng dạng `details.conflicts` của `PLAN_SCREENING_TIME_CONFLICT`. */
+const SERVER_CONFLICT = {
+  planScreenId: 77,
+  planCinemaId: 2,
+  planCinemaName: "Tuần phim",
+  filmName: "Phim B",
+  startTime: "14:00",
+  endTime: "15:40"
+};
+
 describe("thêm suất", () => {
   it("gửi giá bảng, phiên bản giá, U22 và giờ chiếu kèm múi giờ", async () => {
     const { create } = renderScheduler(fakeWorkspace());
@@ -112,6 +122,27 @@ describe("thêm suất", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Hoàn tác" }));
     expect(await screen.findByText("Đã hoàn tác")).toBeInTheDocument();
     expect(api.delete.mock.calls).toEqual([[[101]], [[102]]]);
+  });
+
+  it("một suất lệch giá, một suất bị người khác xếp trước: báo cả hai lỗi", async () => {
+    const details = { requested: null, current: HOLIDAY_PRICING };
+    api.create
+      .mockRejectedValueOnce(httpError(409, { code: "PRICING_STALE", details }))
+      .mockRejectedValueOnce(
+        httpError(400, {
+          code: "PLAN_SCREENING_TIME_CONFLICT",
+          message: "Đã có lịch chiếu tồn tại: câu dài của backend",
+          details: { gapMinutes: 5, conflicts: [SERVER_CONFLICT] }
+        })
+      );
+    const { create } = renderScheduler(fakeWorkspace());
+    expect(await create([slot(9), slot(14), slot(18)])).toBe(1);
+    expect(await screen.findByText(/Giá vé vừa thay đổi, 1 suất chưa/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "1 suất chưa thêm được: Trùng giờ với Phim B (14:00–15:40) của Tuần phim"
+      )
+    ).toBeInTheDocument();
   });
 
   it("409 giá vừa đổi: trả chi tiết cho form, không tự lưu lại", async () => {
@@ -211,17 +242,33 @@ describe("dời suất", () => {
     expect(await move(item, { start: 9 * 60 + 10 })).toBe(true);
   });
 
-  it("backend từ chối (đã có giao dịch): báo đúng câu của backend", async () => {
-    api.update.mockRejectedValue(
-      httpError(409, {
-        code: "PLAN_SCREENING_HAS_TRANSACTIONS",
-        message: "Suất chiếu đã có giao dịch"
-      })
-    );
+  it.each([
+    ["đã có giao dịch", 409, "PLAN_SCREENING_HAS_TRANSACTIONS", null, "Câu của backend"],
+    [
+      "người khác vừa xếp suất vào chỗ đó",
+      400,
+      "PLAN_SCREENING_TIME_CONFLICT",
+      { gapMinutes: 5, conflicts: [SERVER_CONFLICT] },
+      "Trùng giờ với Phim B (14:00–15:40) của Tuần phim"
+    ],
+    ["backend cũ, trùng giờ không có mã", 400, undefined, null, "Câu của backend"]
+  ])("backend từ chối (%s): báo lý do và vị trí cũ", async (_, status, code, details, text) => {
+    api.update.mockRejectedValue(httpError(status, { code, details, message: "Câu của backend" }));
     const item = screening(1, "09:00");
     const { move } = renderScheduler(fakeWorkspace({ screenings: [item] }));
     expect(await move(item, { start: 900 })).toBe(false);
-    expect(await screen.findByText("Suất chiếu đã có giao dịch")).toBeInTheDocument();
+    expect(
+      await screen.findByText(`Không dời được, suất giữ nguyên vị trí cũ. ${text}`)
+    ).toBeInTheDocument();
+  });
+
+  it("mất mạng khi dời: không khẳng định suất còn ở vị trí cũ", async () => {
+    api.update.mockRejectedValue(new AxiosError("Network Error", "ERR_NETWORK"));
+    const item = screening(1, "09:00");
+    const { move } = renderScheduler(fakeWorkspace({ screenings: [item] }));
+    expect(await move(item, { start: 900 })).toBe(false);
+    expect(await screen.findByText("Network Error")).toBeInTheDocument();
+    expect(screen.queryByText(/vị trí cũ/)).not.toBeInTheDocument();
   });
 });
 

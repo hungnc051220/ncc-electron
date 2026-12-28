@@ -5,7 +5,12 @@ import { ticketPricesApi } from "@renderer/api/ticketPrices.api";
 import { invalidatePlanScreeningsQueries } from "@renderer/hooks/planScreenings/invalidatePlanScreeningsQueries";
 import { ticketPricesKeys } from "@renderer/hooks/ticketPrices/keys";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
-import { getSafeApiErrorMessage } from "@renderer/lib/apiError";
+import {
+  getApiErrorCode,
+  getApiErrorDetails,
+  getApiErrorStatus,
+  getSafeApiErrorMessage
+} from "@renderer/lib/apiError";
 import { formatNumber } from "@renderer/lib/utils";
 import type { PlanPricingProps, PricingStaleDetails } from "@shared/types";
 import { useQueryClient } from "@tanstack/react-query";
@@ -65,8 +70,26 @@ const settleInChunks = async <T, R>(items: T[], run: (item: T) => Promise<R>, si
   return { done, errors };
 };
 
+/**
+ * Người khác vừa xếp suất vào chỗ đó sau khi màn hình đọc lịch phòng (400 `PLAN_SCREENING_TIME_CONFLICT`). Viết gọn theo
+ * suất đang giữ chỗ; backend cũ không có mã này thì dùng nguyên câu của backend.
+ */
+const timeConflictText = (error: unknown) => {
+  if (getApiErrorCode(error) !== "PLAN_SCREENING_TIME_CONFLICT") return null;
+  const details = getApiErrorDetails(error) as { conflicts?: ServerConflict[] } | null | undefined;
+  const first = details?.conflicts?.[0];
+  if (!first) return null;
+  return `Trùng giờ với ${first.filmName} (${first.startTime}–${first.endTime}) của ${first.planCinemaName}`;
+};
+type ServerConflict = Record<"filmName" | "startTime" | "endTime" | "planCinemaName", string>;
+
 const errorText = (error: unknown, fallback: string) =>
-  getU22PolicyInvalidMessage(error) ?? getSafeApiErrorMessage(error, fallback);
+  getU22PolicyInvalidMessage(error) ??
+  timeConflictText(error) ??
+  getSafeApiErrorMessage(error, fallback);
+
+/** Backend từ chối (4xx) nên chắc chắn chưa lưu gì; mất mạng hoặc 5xx thì không chắc. */
+const isRejectedByServer = (error: unknown) => (getApiErrorStatus(error) ?? 500) < 500;
 
 export const usePlanScheduler = (ws: PlanWorkspace) => {
   const { message, modal } = useAntdApp();
@@ -248,15 +271,19 @@ export const usePlanScheduler = (ws: PlanWorkspace) => {
     if (errors.length > 0) {
       // Giá hoặc điều kiện U22 của ngày vừa đổi: tải lại để form hiện đúng trước khi người dùng thêm lại.
       refreshPricing();
-      const stale = errors.map(getPricingStaleDetails).find((details) => details !== null);
-      if (stale && onStale) onStale(stale);
-      else if (stale) {
+      const staleDetails = errors.map(getPricingStaleDetails);
+      const stale = staleDetails.filter((details) => details !== null);
+      const others = errors.filter((_, index) => staleDetails[index] === null);
+      if (stale.length > 0 && onStale) onStale(stale[0]);
+      else if (stale.length > 0) {
         message.warning(
-          `Giá vé vừa thay đổi, ${errors.length} suất chưa được lưu. Kiểm tra giá rồi thêm lại.`
+          `Giá vé vừa thay đổi, ${stale.length} suất chưa được lưu. Kiểm tra giá rồi thêm lại.`
         );
-      } else {
-        const text = errorText(errors[0], "Thêm ca chiếu vào kế hoạch thất bại");
-        message.error(valid.length > 1 ? `${errors.length} suất chưa thêm được: ${text}` : text);
+      }
+      // Lỗi khác báo riêng, vd. người khác vừa xếp suất vào phòng đó.
+      if (others.length > 0) {
+        const text = errorText(others[0], "Thêm ca chiếu vào kế hoạch thất bại");
+        message.error(valid.length > 1 ? `${others.length} suất chưa thêm được: ${text}` : text);
       }
     }
     return done.length;
@@ -353,7 +380,12 @@ export const usePlanScheduler = (ws: PlanWorkspace) => {
     } catch (error) {
       if (getPricingStaleDetails(error)) {
         message.warning("Giá vé vừa thay đổi, suất giữ nguyên vị trí cũ. Vui lòng dời lại.");
-      } else message.error(errorText(error, "Dời suất chiếu thất bại"));
+      } else {
+        const text = errorText(error, "Dời suất chiếu thất bại");
+        message.error(
+          isRejectedByServer(error) ? `Không dời được, suất giữ nguyên vị trí cũ. ${text}` : text
+        );
+      }
       return false;
     } finally {
       refresh();
