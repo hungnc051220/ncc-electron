@@ -18,8 +18,8 @@ export const statusGroupOf = (status: number | null | undefined): PlanStatusGrou
 export const isRejectedPlan = (status: number | null | undefined) => status === REJECTED;
 
 /**
- * Kế hoạch đã lưu trữ hoặc đã xóa không còn giữ phòng, giống backend. Kế hoạch bị từ chối vẫn giữ phòng (backend thì bỏ
- * qua) vì nó đang ở Đang cập nhật và sẽ được gửi duyệt lại.
+ * Kế hoạch đã lưu trữ hoặc đã xóa không còn giữ phòng. Kế hoạch bị từ chối vẫn giữ phòng vì nó đang ở Đang cập nhật và
+ * sẽ được gửi duyệt lại. Cùng quy tắc với backend (`PlanScreeningSlotGuard`).
  */
 export const isPlanHoldingRooms = (plan: { status: number | null; deleted?: boolean }) =>
   plan.status !== ARCHIVED && !plan.deleted;

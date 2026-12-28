@@ -111,20 +111,41 @@ const listPrice = (item: Pick<MockScreening, "filmId" | "projectDate" | "project
     minutesOf(item)
   );
 
-/** Quy tắc trùng giờ khi thêm suất: bỏ qua kế hoạch lưu trữ và bị từ chối, không kiểm khoảng nghỉ 5 phút. */
-const assertFreeRoom = (dto: MockScreening) => {
+const clock = (minute: number) =>
+  `${String(Math.floor(minute / 60) % 24).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+const GAP_MINUTES = 5;
+/** Quy tắc giữ phòng khi thêm và dời suất (`PlanScreeningSlotGuard`): cách ít nhất 5 phút, chỉ lưu trữ mới nhả phòng. */
+const assertFreeRoom = (dto: MockScreening, excludeId = 0) => {
   const durationOf = (filmId: number) => db.films.find((film) => film.id === filmId)!.duration;
   const start = minutesOf(dto);
   const end = start + durationOf(dto.filmId);
-  const isTaken = db.screenings.some((item) => {
-    const status = findPlan(item.planCinemaId).status;
+  const taken = db.screenings.find((item) => {
+    if (item.id === excludeId || findPlan(item.planCinemaId).status === 4) return false;
     if (item.roomId !== dto.roomId || item.projectDate !== dto.projectDate) return false;
-    if (status === 2 || status === 4) return false;
     const itemStart = minutesOf(item);
     const itemEnd = itemStart + durationOf(item.filmId);
-    return (itemStart <= end && itemEnd >= end) || (itemStart <= start && itemEnd >= start);
+    return start < itemEnd + GAP_MINUTES && itemStart < end + GAP_MINUTES;
   });
-  if (isTaken) throw new MockHttpError(400, { message: "Đã có lịch chiếu tồn tại" });
+  if (!taken) return;
+  const takenStart = minutesOf(taken);
+  const film = db.films.find((item) => item.id === taken.filmId)!;
+  throw new MockHttpError(400, {
+    code: "PLAN_SCREENING_TIME_CONFLICT",
+    message: `Đã có lịch chiếu tồn tại. Hai suất cùng phòng phải cách nhau ít nhất ${GAP_MINUTES} phút.`,
+    details: {
+      gapMinutes: GAP_MINUTES,
+      conflicts: [
+        {
+          planScreenId: taken.id,
+          planCinemaId: taken.planCinemaId,
+          planCinemaName: findPlan(taken.planCinemaId).name,
+          filmName: film.filmName,
+          startTime: clock(takenStart),
+          endTime: clock(takenStart + film.duration)
+        }
+      ]
+    }
+  });
 };
 
 type PricedDto = MockScreening & { pricingVersion?: string };
@@ -302,8 +323,8 @@ const handle = (method: string, path: string, params: URLSearchParams, body: Bod
     }
     case "POST /api/pos/plan-screenings": {
       const dto = body as unknown as PricedDto;
-      assertFreeRoom(dto);
       assertFreshPrice(dto);
+      assertFreeRoom(dto);
       const created: MockScreening = {
         id: (db.nextScreeningId += 1),
         planCinemaId: dto.planCinemaId,
@@ -335,6 +356,7 @@ const handle = (method: string, path: string, params: URLSearchParams, body: Bod
           throw new MockHttpError(400, { message: "Thiếu priceMode hoặc pricingVersion" });
         }
         assertFreshPrice({ ...found, ...rest });
+        if (hasSchedule) assertFreeRoom({ ...found, ...rest }, found.id);
       }
       delete rest.pricingVersion;
       Object.assign(

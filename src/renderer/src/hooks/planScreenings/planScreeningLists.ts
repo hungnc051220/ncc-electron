@@ -3,9 +3,14 @@ import { fetchAllPages } from "@renderer/lib/fetchAllPages";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { planScreeningsKeys } from "./keys";
 
-/** Mọi suất khớp điều kiện. Sắp thêm theo `id` để suất cùng giờ không bị lặp hoặc sót giữa hai trang. */
-export const fetchAllPlanScreenings = (query: Omit<PlanScreeningsQuery, "current" | "pageSize">) =>
-  fetchAllPages(
+/**
+ * Mọi suất khớp điều kiện. Sắp thêm theo `id` để suất cùng giờ không bị lặp hoặc sót giữa hai trang. API trả cả suất cũ
+ * đánh dấu `deleted`: bỏ qua giống backend, nếu không chúng vẫn chiếm phòng trên màn hình.
+ */
+export const fetchAllPlanScreenings = async (
+  query: Omit<PlanScreeningsQuery, "current" | "pageSize">
+) => {
+  const screenings = await fetchAllPages(
     (page) =>
       planScreeningsApi.getAll({
         ...query,
@@ -15,6 +20,8 @@ export const fetchAllPlanScreenings = (query: Omit<PlanScreeningsQuery, "current
     // Một tuần của cả rạp khoảng 400–500 suất: phần lớn lần đọc chỉ cần một request.
     { pageSize: 500, getKey: (screening) => screening.id }
   );
+  return screenings.filter((screening) => !screening.deleted);
+};
 
 /** Mọi suất của một kế hoạch. */
 export const useScreeningsOfPlan = (planCinemaId: number | undefined) =>
