@@ -22,6 +22,8 @@ export interface PlanScreeningsQuery {
   current?: number;
   pageSize?: number;
   planCinemaId?: number;
+  /** Chỉ lấy suất của các kế hoạch khác. */
+  excludePlanCinemaId?: number;
   fromDate?: string;
   toDate?: string;
   roomId?: number;
@@ -61,12 +63,24 @@ export type PlanScreeningUpdateDto =
 
 export const planScreeningsApi = {
   getAll: async (params: PlanScreeningsQuery): Promise<ApiResponse<PlanScreeningDetailProps>> => {
-    const { current, pageSize, planCinemaId, fromDate, toDate, roomId, filmId, sort } = params;
+    const {
+      current,
+      pageSize,
+      planCinemaId,
+      excludePlanCinemaId,
+      fromDate,
+      toDate,
+      roomId,
+      filmId,
+      sort
+    } = params;
 
     const filter: Record<string, unknown> = {};
 
     if (planCinemaId) {
       filter.planCinemaId = planCinemaId;
+    } else if (excludePlanCinemaId) {
+      filter.planCinemaId = { ne: excludePlanCinemaId };
     }
 
     if (roomId) {
