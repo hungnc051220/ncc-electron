@@ -124,6 +124,7 @@ Người dùng làm việc trên nhiều máy (công ty, nhà…). Mọi ngữ c
 - [Quản lý khách hàng: hạng tách khỏi quyền U22, phân quyền, đồng bộ CRM](docs/agents/customer-management.md)
 - [Giá vé đổi khi đang mở sơ đồ ghế: `expectedTicketAmount`, 409 `PRICE_CHANGED`, tải lại giá ghế đang chọn](docs/agents/pos-order-price-check.md)
 - [Quyền ứng dụng NCC Check-in (Lịch chiếu, Check-in): nhóm "Ứng dụng Check-in" trong Phân nhóm quyền người dùng, không route, không menu](docs/agents/checkin-app-permissions.md)
+- [Lập kế hoạch chiếu phim "Bàn xếp lịch": chống trùng phòng, dời suất, rà soát khi Gửi duyệt, chạy thử với backend giả](docs/agents/plan-cinema-redesign/README.md)
 - [Hotfix treo popup tạo / xóa suất chiếu (DevTools + animation antd, tải lại danh sách suất)](docs/agents/plan-screening-mutation-hang.md)
 - [Project decisions memory](.codex/memory/project-decisions.md)
 
