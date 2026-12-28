@@ -3,7 +3,7 @@
  *
  * Opt-in, chỉ chạy với backend loopback (scripts/dev/run-local.js của ncc-online-be-nestjs, mọi API ngoài bị
  * external-blocker chặn). Thao tác thật trên UI: Danh sách ngày (3 tab, Giá vé, Ưu đãi U22, Chỉnh sửa / Thiết lập /
- * Bỏ đánh dấu ngày lễ, Không áp dụng U22, Khởi tạo năm), Giờ chiếu (cột Ưu đãi U22, Thêm ca chiếu mới),
+ * Bỏ đánh dấu ngày lễ, Không áp dụng U22, Khởi tạo năm), Giờ chiếu (cột Ưu đãi U22, Thêm suất hàng loạt),
  * Đối chiếu giá suất chiếu (kể cả lỗi API + Thử lại) và POS (thông báo U22 mới, bán U22 tiền mặt, hủy vé).
  * Máy in là IPC giả. Đơn bán luôn bật "Xuất hóa đơn" nên không vào hàng đợi hóa đơn điện tử.
  *
@@ -242,18 +242,18 @@ const chooseDayAction = async (page: Page, date: string, action: string) => {
 // ---------- Giờ chiếu ----------
 const openScheduling = async (page: Page, planName: string, date: string) => {
   await goto(page, "#/plan-cinema");
-  const schedulingTab = page.getByRole("tab", { name: "Giờ chiếu, phòng chiếu" });
-  if (!(await schedulingTab.isVisible().catch(() => false))) {
-    // Collapse dạng accordion: chỉ mở panel "Kế hoạch đã duyệt" khi nó đang đóng (bấm lần nữa sẽ đóng lại).
-    const plan = page.getByText(planName, { exact: true }).filter({ visible: true });
-    if ((await plan.count()) === 0) await page.getByText("Kế hoạch đã duyệt").click();
-    await plan.first().click();
+  const day = page.getByLabel("Chọn ngày khác");
+  if (!(await page.getByRole("button", { name: planName }).first().isVisible())) {
+    await page.keyboard.press("Control+k");
+    const browser = page.locator(".ant-popover:visible").last();
+    await browser.getByPlaceholder("Tìm kế hoạch theo tên").fill(planName);
+    await browser.getByRole("tab", { name: /Đã duyệt/ }).click();
+    await browser.locator("button[aria-current]").filter({ hasText: planName }).first().click();
   }
-  await schedulingTab.click();
-  const picker = page.getByPlaceholder("Chọn ngày chiếu").first();
-  await picker.click();
-  await picker.fill(ddmmyyyy(date));
-  await picker.press("Enter");
+  await page.locator(".ant-segmented-item").filter({ hasText: "Danh sách suất" }).click();
+  await day.click();
+  await day.fill(ddmmyyyy(date));
+  await day.press("Enter");
 };
 const screeningRow = (page: Page, id: number) => page.locator(`tr[data-row-key="${id}"]`);
 
@@ -388,10 +388,7 @@ test.describe("V3.2 Electron ↔ BE local ↔ CinemaTicketDev", () => {
     await expect(dayRow(page, config.dates.NH)).toContainText("Giá ngày thường");
     // Ngày có suất + giá cấu hình đổi → thông báo có lối tắt "Đối chiếu giá suất chiếu".
     const previewed = waitApi(page, "POST", /\/api\/pos\/plan-screenings\/repricing\/preview$/);
-    await page
-      .locator(".ant-message")
-      .getByRole("button", { name: "Đối chiếu giá suất chiếu" })
-      .click();
+    await page.locator(".ant-message").getByRole("button", { name: "Đối chiếu giá" }).click();
     expect((await previewed).status()).toBe(200);
     const repricing = page.getByRole("dialog").filter({ hasText: "Đối chiếu giá suất chiếu" });
     await expect(repricing.getByText("Tổng suất chiếu")).toBeVisible();
@@ -555,51 +552,45 @@ test.describe("V3.2 Electron ↔ BE local ↔ CinemaTicketDev", () => {
     await expect(s1).toContainText("Có thể áp dụng", { timeout: 20000 });
   });
 
-  test("V32-E08 Thêm ca chiếu mới: U22 mặc định bật, Đồng giá / 3D khóa U22, lưu thật LIST + U22", async () => {
+  test("V32-E08 Thêm suất chiếu: U22 mặc định bật, Đồng giá / 3D khóa U22, lưu thật LIST + U22", async () => {
     const page = session!.page;
     await openScheduling(page, config.planName, config.dates.UI);
-    await page.getByRole("button", { name: "Thêm ca chiếu mới" }).click();
-    const dialog = page.getByRole("dialog").filter({ hasText: "Thêm ca chiếu mới" });
-    const chooseFilm = async (name: string) => {
-      const film = dialog.getByRole("combobox").first();
+    await page.getByRole("button", { name: "Thêm hàng loạt" }).click();
+    const drawer = page.getByRole("dialog").filter({ hasText: "Thêm suất hàng loạt" });
+    const chooseFilm = async (name: string, version: string) => {
+      const film = drawer.getByRole("combobox").first();
       await film.click();
       await film.fill(name.slice(0, 10));
-      await page.locator(".ant-select-item-option").filter({ hasText: name }).first().click();
+      await page
+        .locator(".ant-select-item-option")
+        .filter({ hasText: name })
+        .filter({ hasText: version })
+        .first()
+        .click();
     };
-    await chooseFilm(config.film3DName);
-    const time = dialog.getByLabel("Giờ chiếu");
-    await time.click();
-    await time.fill("19:00");
-    await time.press("Enter");
-    const date = dialog.getByLabel("Ngày chiếu");
-    await date.click();
-    await date.fill(ddmmyyyy(config.dates.UI));
-    await date.press("Enter");
-    await dialog.getByLabel("Phòng chiếu").click();
-    await page
-      .locator(".ant-select-item-option")
-      .filter({ hasText: new RegExp(`^${config.roomName}$`) })
-      .first()
-      .click();
-    const u22 = dialog.getByRole("checkbox", { name: "Áp dụng ưu đãi U22" });
+    await chooseFilm(config.film3DName, "3D");
+    await drawer.locator(`button[title="${config.roomName}"]`).click();
+    const times = drawer.locator(".ant-select-multiple input").last();
+    await times.fill("19:00");
+    await times.press("Enter");
+    const u22 = drawer.getByRole("checkbox", { name: "Áp dụng ưu đãi U22" });
     await expect(u22).toBeDisabled({ timeout: 20000 });
-    await expect(dialog.getByTestId("u22-screening-reason")).toContainText("2D");
+    await expect(
+      drawer.getByText("Phiên bản phim của suất chiếu này không áp dụng ưu đãi U22.")
+    ).toBeVisible();
     const priced = waitApi(page, "POST", /\/api\/pos\/pricing\/plan-pricing$/);
-    await chooseFilm(config.film2DName);
+    await chooseFilm(config.film2DName, "2D");
     expect((await priced).status()).toBeLessThan(300);
     await expect(u22).toBeEnabled({ timeout: 20000 });
     await expect(u22).toBeChecked();
-    await dialog.getByRole("checkbox", { name: "Đồng giá" }).check();
+    await drawer.getByText("Đồng giá", { exact: true }).click();
     await expect(u22).toBeDisabled();
     await expect(u22).not.toBeChecked();
-    await expect(dialog.getByTestId("u22-screening-reason")).toContainText("Đồng giá");
-    await dialog.getByRole("checkbox", { name: "Đồng giá" }).uncheck();
+    await expect(drawer.getByText("Suất chiếu Đồng giá không áp dụng ưu đãi U22.")).toBeVisible();
+    await drawer.getByText("Giá bảng", { exact: true }).click();
     if (!(await u22.isChecked())) await u22.check();
     const saved = waitApi(page, "POST", /^\/api\/pos\/plan-screenings$/);
-    await dialog.locator(".ant-modal-footer .ant-btn-primary").click();
-    const confirm = page.locator(".ant-modal").filter({ hasText: "Xác nhận lưu" });
-    if (await confirm.isVisible().catch(() => false))
-      await confirm.getByRole("button", { name: "Xác nhận lưu" }).click();
+    await drawer.getByRole("button", { name: "Thêm 1 suất chiếu" }).click();
     const response = await saved;
     expect(response.status()).toBe(201);
     const body = (await response.json()) as {
@@ -617,7 +608,8 @@ test.describe("V3.2 Electron ↔ BE local ↔ CinemaTicketDev", () => {
       u22Enabled: true,
       priceMode: "LIST"
     });
-    await expect(toast(page, "Đã lưu thiết lập U22 của suất: Áp dụng ưu đãi U22.")).toBeVisible();
+    await expect(toast(page, "Đã thêm 1 suất chiếu")).toBeVisible();
+    await drawer.locator(".ant-drawer-close").click();
     await expect(screeningRow(page, body.id)).toContainText("Có thể áp dụng", { timeout: 20000 });
   });
 
@@ -633,7 +625,7 @@ test.describe("V3.2 Electron ↔ BE local ↔ CinemaTicketDev", () => {
         body: JSON.stringify({ statusCode: 500, message: "QA lỗi giả lập" })
       });
     });
-    await page.getByRole("button", { name: "Đối chiếu giá suất chiếu" }).click();
+    await page.getByRole("button", { name: "Đối chiếu giá" }).click();
     const repricing = page.getByRole("dialog").filter({ hasText: "Đối chiếu giá suất chiếu" });
     await expect(repricing.getByText("Không tải được kết quả đối chiếu giá")).toBeVisible({
       timeout: 20000

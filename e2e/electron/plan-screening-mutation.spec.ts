@@ -1,6 +1,6 @@
 /**
  * Hotfix "treo khi xác nhận tạo/xóa suất chiếu": Electron thật, backend DEV (mặc định testapiv3), kế hoạch QA có trên
- * 100 suất (2 trang danh sách). Đo: thời gian từ bấm xác nhận tới khi popup đóng, request danh sách suất sau thao tác,
+ * 100 suất. Đo: thời gian từ bấm xác nhận tới khi popup đóng, request danh sách suất sau thao tác,
  * long task / CPU / bộ nhớ renderer, độ phản hồi renderer (evaluate có timeout).
  *
  * Chạy:
@@ -159,12 +159,8 @@ const apiToken = async () => {
   return ((await response.json()) as { access_token: string }).access_token;
 };
 const planId = Number(process.env.PS_E2E_PLAN_ID || 12137);
-/** Nhóm (accordion) của trạng thái kế hoạch; không có = nhóm mặc định đang mở. */
-const PLAN_GROUPS: Record<number, string> = {
-  1: "Kế hoạch chờ duyệt",
-  3: "Kế hoạch đã duyệt",
-  4: "Kế hoạch lưu trữ"
-};
+/** Nhóm trạng thái trong ô chọn kế hoạch; không có trong bảng = Đang cập nhật. */
+const PLAN_GROUPS: Record<number, string> = { 1: "Chờ duyệt", 3: "Đã duyệt", 4: "Đã duyệt" };
 const planStatus = async () => {
   const response = await fetch(`${API}/api/pos/plan-cinema/${planId}`, {
     headers: { Authorization: `Bearer ${await apiToken()}` }
@@ -177,35 +173,36 @@ const goto = (hash: string) =>
     window.location.hash = target;
   }, hash);
 
+/** Các chế độ xem của màn; "Danh sách suất" + thẻ "Tất cả" hiện mọi suất của kế hoạch trong một bảng. */
+const openView = (name: string) =>
+  page.locator(".ant-segmented-item").filter({ hasText: name }).click();
+const showAllDays = () => page.getByRole("tab", { name: /^Tất cả/ }).click();
+
 const openScheduling = async () => {
-  await expect(async () => {
-    await goto("#/plan-cinema");
-    await expect(page.getByText("Kế hoạch đang cập nhật", { exact: true })).toBeVisible({
-      timeout: 5_000
-    });
-  }).toPass({ timeout: 30_000 });
-  const tab = page.getByRole("tab", { name: "Giờ chiếu, phòng chiếu" });
-  if (!(await tab.isVisible().catch(() => false))) {
-    // Danh sách kế hoạch là accordion theo trạng thái; nhóm "đang cập nhật" mở sẵn.
-    const group = PLAN_GROUPS[await planStatus()];
-    if (group) await page.getByText(group, { exact: true }).click();
-    // Nhóm đã đóng vẫn giữ danh sách (ẩn) trong DOM; trong lúc chuyển nhóm cả hai cùng hiện: chờ còn đúng 1.
-    const plan = page.getByText(PLAN_NAME, { exact: true }).filter({ visible: true });
-    await expect(plan).toHaveCount(1, { timeout: 30_000 });
-    // Accordion còn chạy hiệu ứng mở có thể làm cú bấm rơi vào kế hoạch khác: bấm lại tới khi chọn đúng.
-    await expect(async () => {
-      await plan.first().click();
-      await expect(tab).toBeVisible({ timeout: 3_000 });
-    }).toPass({ timeout: 30_000 });
-  }
-  await tab.click();
+  await goto("#/plan-cinema");
+  await expect(page.getByRole("button", { name: "Thêm kế hoạch" })).toBeVisible({
+    timeout: 30_000
+  });
+  await page.keyboard.press("Control+k");
+  const browser = page.locator(".ant-popover:visible").last();
+  await browser.getByPlaceholder("Tìm kế hoạch theo tên").fill(PLAN_NAME);
+  const group = PLAN_GROUPS[await planStatus()] ?? "Đang cập nhật";
+  await browser.getByRole("tab", { name: new RegExp(group) }).click();
+  await browser.locator("button[aria-current]").filter({ hasText: PLAN_NAME }).first().click();
+  await expect(page.getByRole("button", { name: PLAN_NAME }).first()).toBeVisible({
+    timeout: 30_000
+  });
+  await openView("Danh sách suất");
+  await showAllDays();
   await expect(rows().first()).toBeVisible({ timeout: 30_000 });
 };
 
-/** Tab "Giờ chiếu, phòng chiếu" (tab Danh sách phim cũng có bảng với data-row-key). */
-const panel = () => page.getByRole("tabpanel", { name: "Giờ chiếu, phòng chiếu" });
-const rows = () => panel().locator(".ant-table-tbody tr[data-row-key]");
-const row = (id: number) => panel().locator(`tr[data-row-key="${id}"]`);
+const rows = () => page.locator(".ant-table-tbody tr[data-row-key]");
+const row = (id: number) => page.locator(`tr[data-row-key="${id}"]`);
+const refreshPlan = async () => {
+  await page.getByRole("button", { name: "Thao tác khác" }).click();
+  await page.getByRole("menuitem", { name: "Làm mới dữ liệu" }).click();
+};
 /** Danh sách đủ khi số dòng = total của backend (mọi trang đã tải). */
 const expectRowCount = async (expected: number) =>
   expect.poll(() => rows().count(), { timeout: 30_000 }).toBe(expected);
@@ -249,7 +246,7 @@ const modalState = () =>
         const modal = wrap.querySelector(".ant-modal");
         const mask = wrap.parentElement?.querySelector(".ant-modal-mask");
         return {
-          title: wrap.querySelector(".ant-modal-title")?.textContent?.slice(0, 40),
+          title: wrap.querySelector(".ant-modal-title, .ant-modal-confirm-title")?.textContent,
           motion: String(modal?.className ?? "").match(/ant-zoom-\w+(-\w+)?/g) ?? [],
           // `.ant-modal` luôn `pointer-events: none` (antd); phần nhận chuột là khung bên trong.
           pointerEvents: (() => {
@@ -257,7 +254,7 @@ const modalState = () =>
             return box ? getComputedStyle(box).pointerEvents : null;
           })(),
           maskOpacity: mask ? getComputedStyle(mask).opacity : null,
-          okLoading: !!wrap.querySelector(".ant-modal-footer .ant-btn-loading")
+          okLoading: !!wrap.querySelector(".ant-btn-loading")
         };
       })
   );
@@ -328,7 +325,7 @@ const measure = async (
   return result;
 };
 
-const deleteDialog = () => page.locator(".ant-modal").filter({ hasText: "Xác nhận xóa ca chiếu" });
+const deleteDialog = () => page.locator(".ant-modal-confirm").filter({ hasText: /Xóa \d+ suất/ });
 
 const deleteViaUi = async (name: string, ids: number[]) => {
   for (const id of ids) {
@@ -336,7 +333,7 @@ const deleteViaUi = async (name: string, ids: number[]) => {
     await checkbox.scrollIntoViewIfNeeded();
     await checkbox.check();
   }
-  await panel().getByRole("button", { name: "Xóa", exact: true }).click();
+  await page.getByRole("button", { name: /Xóa$/ }).click();
   await expect(deleteDialog()).toBeVisible();
   return measure(
     name,
@@ -345,20 +342,33 @@ const deleteViaUi = async (name: string, ids: number[]) => {
   );
 };
 
-const createDialog = () => page.getByRole("dialog").filter({ hasText: "Thêm ca chiếu mới" });
+/** Ngăn "Thêm suất hàng loạt". Lưu xong ngăn vẫn mở để thêm tiếp, ô giờ được xóa trắng. */
+const createDrawer = () => page.getByRole("dialog").filter({ hasText: "Thêm suất hàng loạt" });
+const saveButton = () => createDrawer().getByRole("button", { name: /^Thêm \d+ suất chiếu$/ });
+const isFormReset = () =>
+  createDrawer().getByRole("button", { name: "Nhập giờ chiếu" }).isVisible();
+const closeDrawer = async () => {
+  await createDrawer().locator(".ant-drawer-close").click();
+  await expect(createDrawer()).toBeHidden();
+};
 const ddmmyyyy = (date: string) => date.split("-").reverse().join("/");
 
-/** Điền form "Thêm ca chiếu mới" (phim + phòng của suất QA mẫu), chờ giá bảng tải xong. */
+/** Điền form thêm suất (phim + phòng của suất QA mẫu), chờ giá bảng tải xong. */
 const fillCreateForm = async (date: string, time: string) => {
   const token = await apiToken();
   const sampleId = readIds()[0];
   const sample = (await (
     await fetch(`${API}${LIST_PATH}/${sampleId}`, { headers: { Authorization: `Bearer ${token}` } })
   ).json()) as { filmInfo: { filmName: string }; roomInfo: { name: string } };
-  await panel().getByRole("button", { name: "Thêm ca chiếu mới" }).click();
-  const dialog = createDialog();
-  await expect(dialog).toBeVisible();
-  const film = dialog.getByRole("combobox").first();
+  // Ngày đang chọn trên thẻ ngày được điền sẵn vào form.
+  const day = page.getByLabel("Chọn ngày khác");
+  await day.click();
+  await day.fill(ddmmyyyy(date));
+  await day.press("Enter");
+  await page.getByRole("button", { name: "Thêm hàng loạt" }).click();
+  const drawer = createDrawer();
+  await expect(drawer).toBeVisible();
+  const film = drawer.getByRole("combobox").first();
   await film.click();
   await film.fill(sample.filmInfo.filmName.slice(0, 10));
   await page
@@ -366,28 +376,16 @@ const fillCreateForm = async (date: string, time: string) => {
     .filter({ hasText: sample.filmInfo.filmName })
     .first()
     .click();
-  const timeInput = dialog.getByLabel("Giờ chiếu");
-  await timeInput.click();
-  await timeInput.fill(time);
-  await timeInput.press("Enter");
-  const dateInput = dialog.getByLabel("Ngày chiếu");
-  await dateInput.click();
-  await dateInput.fill(ddmmyyyy(date));
-  await dateInput.press("Enter");
+  await drawer.locator(`button[title="${sample.roomInfo.name}"]`).click();
   const priced = page.waitForResponse(
     (response) => new URL(response.url()).pathname === "/api/pos/pricing/plan-pricing",
     { timeout: 30_000 }
   );
-  await dialog.getByLabel("Phòng chiếu").click();
-  await page
-    .locator(".ant-select-dropdown:visible .ant-select-item-option")
-    .filter({ hasText: new RegExp(`^${sample.roomInfo.name}$`) })
-    .first()
-    .click();
+  const times = drawer.locator(".ant-select-multiple input").last();
+  await times.fill(time);
+  await times.press("Enter");
   expect((await priced).status()).toBeLessThan(300);
-  await expect(dialog.locator(".ant-modal-footer .ant-btn-primary")).toBeEnabled({
-    timeout: 20_000
-  });
+  await expect(saveButton()).toBeEnabled({ timeout: 20_000 });
 };
 
 /** Khung giờ còn trống (ngày QA 25–29/01/2027, phòng của suất mẫu): lần chạy trước có thể đã tạo suất. */
@@ -422,24 +420,20 @@ const createViaUi = async (name: string, date: string, time: string) => {
       response.request().method() === "POST" && new URL(response.url()).pathname === LIST_PATH,
     { timeout: 30_000 }
   );
-  const result = await measure(
-    name,
-    () => createDialog().locator(".ant-modal-footer .ant-btn-primary").click(),
-    async () => !(await createDialog().isVisible())
-  );
+  const result = await measure(name, () => saveButton().click(), isFormReset);
   const response = await saved;
   expect(response.status()).toBe(201);
   const created = ((await response.json()) as { id: number }).id;
   writeIds([...readIds(), created]);
+  await closeDrawer();
+  await showAllDays();
   return { result, created };
 };
 
 /** Danh sách suất sau thao tác: route GET danh sách để làm chậm / lỗi (chỉ request phát sinh sau khi bật). */
-const routeList = async (mode: "slow" | "fail" | "failPage2") => {
+const routeList = async (mode: "slow" | "fail") => {
   const handler = async (route: Route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    if (mode === "failPage2" && new URL(route.request().url()).searchParams.get("current") !== "2")
-      return route.fallback();
     if (mode === "slow") {
       await new Promise((resolve) => setTimeout(resolve, 8_000));
       return route.fallback();
@@ -488,26 +482,29 @@ test("Kế hoạch trên 100 suất: tải đủ mọi trang, không lặp reque
   await expectRowCount(total);
   const gets = net.filter((item) => item.method === "GET" && item.path === LIST_PATH).length;
   record("initialLoad", { total, listGets: gets });
-  expect(gets).toBeLessThanOrEqual(Math.ceil(total / 100) + 2);
+  // Suất của kế hoạch (500 suất mỗi trang) và suất của kế hoạch khác trong cùng khoảng ngày; kế hoạch mở mặc định lúc
+  // vào màn cũng tải hai danh sách này.
+  expect(gets).toBeLessThanOrEqual(2 * (Math.ceil(total / 500) + 3));
 });
 
 test("Mở / đóng popup liên tục: luôn có overlay, popup bấm được", async () => {
-  const states: Awaited<ReturnType<typeof modalState>>[] = [];
-  for (let index = 0; index < 10; index += 1) {
-    await panel().getByRole("button", { name: "Thêm ca chiếu mới" }).click();
-    await expect(createDialog()).toBeVisible();
+  await row(readIds()[0]).locator('input[type="checkbox"]').check();
+  let rounds = 0;
+  for (; rounds < 10; rounds += 1) {
+    await page.getByRole("button", { name: /Xóa$/ }).click();
+    await expect(deleteDialog()).toBeVisible();
     // Hết chuyển động mở: không còn lớp ant-zoom-*, overlay hiện rõ, popup nhận chuột.
     await expect
       .poll(async () => (await modalState())[0], { timeout: 3_000 })
       .toMatchObject({ motion: [], pointerEvents: "auto", maskOpacity: "1" });
-    states.push(await modalState());
-    await createDialog().getByRole("button", { name: "Hủy" }).click();
+    await deleteDialog().getByRole("button", { name: "Hủy" }).click();
     await expect.poll(() => modalState(), { timeout: 3_000 }).toEqual([]);
   }
-  record("modalOpenClose", { rounds: states.length, devToolsOpened: await devToolsOpened() });
+  record("modalOpenClose", { rounds, devToolsOpened: await devToolsOpened() });
+  await page.getByRole("button", { name: "Bỏ chọn" }).click();
 });
 
-test("Tạo một suất: popup đóng ngay, suất mới có trong danh sách", async () => {
+test("Tạo một suất: form lưu xong ngay, suất mới có trong danh sách", async () => {
   const { total } = await backendTotal();
   const slot = await freeSlot();
   const { result, created } = await createViaUi("createOne", slot.date, slot.time);
@@ -518,24 +515,31 @@ test("Tạo một suất: popup đóng ngay, suất mới có trong danh sách",
   await expect(row(created)).toHaveCount(1);
 });
 
-test("Tạo khi tải lại danh sách chậm 8 giây: popup không chờ danh sách", async () => {
+test("Tạo khi tải lại danh sách chậm 8 giây: form không chờ danh sách", async () => {
   const { total } = await backendTotal();
   const slot = await freeSlot();
   await fillCreateForm(slot.date, slot.time);
-  const restore = await routeList("slow");
+  // Lần đọc lịch phòng ngay trước khi lưu là bước kiểm tra trùng giờ nên phải chờ; chỉ làm chậm lần tải lại sau khi lưu.
+  let restore = async () => {};
   const saved = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" && new URL(response.url()).pathname === LIST_PATH,
     { timeout: 30_000 }
   );
-  const result = await measure(
-    "createSlowRefetch",
-    () => createDialog().locator(".ant-modal-footer .ant-btn-primary").click(),
-    async () => !(await createDialog().isVisible())
-  );
+  const slowed = page
+    .waitForRequest(
+      (request) => request.method() === "POST" && new URL(request.url()).pathname === LIST_PATH
+    )
+    .then(async () => {
+      restore = await routeList("slow");
+    });
+  const result = await measure("createSlowRefetch", () => saveButton().click(), isFormReset);
   const created = ((await (await saved).json()) as { id: number }).id;
   writeIds([...readIds(), created]);
+  await slowed;
   await restore();
+  await closeDrawer();
+  await showAllDays();
   expect(result.closedMs).not.toBeNull();
   expect(result.closedMs!).toBeLessThan(CLOSE_BUDGET_MS);
   expect(result.unresponsivePings).toBe(0);
@@ -595,38 +599,29 @@ test("Xóa khi tải lại danh sách lỗi 500: popup đóng, không lặp requ
   // Không vòng lặp: số GET danh sách trong ~5 giây sau đó có giới hạn (tải lại + retry mặc định).
   expect(result.listGets).toBeLessThanOrEqual(8);
   await restore();
-  await panel()
-    .getByRole("button", { name: /Làm mới/ })
-    .first()
-    .click();
+  await refreshPlan();
   await expectRowCount(total - 1);
 });
 
-test("Trang 2 lỗi khi tải danh sách: không lặp request, báo chưa tải đủ, Làm mới tải lại đúng", async () => {
+test("Làm mới khi danh sách lỗi: giữ danh sách cũ, không lặp request, có cảnh báo, Tải lại đúng", async () => {
   const { total } = await backendTotal();
-  expect(total, "cần kế hoạch trên 100 suất (2 trang): seed thêm suất QA").toBeGreaterThan(100);
-  const restore = await routeList("failPage2");
+  const restore = await routeList("fail");
   const netStart = net.length;
-  await panel()
-    .getByRole("button", { name: /Làm mới/ })
-    .first()
-    .click();
-  const warning = panel().getByText(
-    "Chưa tải được đầy đủ danh sách ca chiếu. Bấm Làm mới để tải lại."
+  await refreshPlan();
+  const warning = page.getByText(
+    "Chưa tải được đầy đủ dữ liệu, lịch đang hiển thị có thể thiếu hoặc cũ."
   );
   await expect(warning).toBeVisible({ timeout: 20_000 });
-  await page.waitForTimeout(5_000);
-  const page2Gets = net
-    .slice(netStart)
-    .filter((item) => item.method === "GET" && item.path === LIST_PATH && item.page === "2").length;
-  record("page2Failure", { page2Gets });
-  // Lượt tải lại + 1 lần retry mặc định; trước bản sửa effect tự tải trang gọi lại liên tục.
-  expect(page2Gets).toBeLessThanOrEqual(3);
-  await restore();
-  await panel()
-    .getByRole("button", { name: /Làm mới/ })
-    .first()
-    .click();
   await expectRowCount(total);
-  await expect(warning).toHaveCount(0);
+  await page.waitForTimeout(5_000);
+  const listGets = net
+    .slice(netStart)
+    .filter((item) => item.method === "GET" && item.path === LIST_PATH).length;
+  record("refreshFailure", { listGets });
+  // Mỗi danh sách (của kế hoạch, của kế hoạch khác): lượt tải lại + 1 lần retry mặc định.
+  expect(listGets).toBeLessThanOrEqual(8);
+  await restore();
+  await page.getByRole("button", { name: "Tải lại" }).click();
+  await expect(warning).toHaveCount(0, { timeout: 20_000 });
+  await expectRowCount(total);
 });
