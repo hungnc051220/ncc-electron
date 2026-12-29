@@ -391,6 +391,11 @@ const WeekMatrix = ({
                               {clashes.has(item.id) && (
                                 <WarningFilled className="mr-1 text-(--ant-color-error)" />
                               )}
+                              {rowMode === "room" && ws.editionOf(item.filmId) && (
+                                <b className="mr-1 text-[10px] font-semibold">
+                                  {ws.editionOf(item.filmId)}
+                                </b>
+                              )}
                               <span className="text-(--ant-color-text-secondary)">
                                 {rowMode === "film" ? roomShort(item.roomName) : item.filmName}
                               </span>

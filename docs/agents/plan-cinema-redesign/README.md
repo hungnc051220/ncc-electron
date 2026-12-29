@@ -4,7 +4,7 @@ Trạng thái ngày 29/12/2026: chủ dự án đã chọn **phương án B "Bà
 
 Ngày 29/12/2026 chủ dự án yêu cầu sửa thêm backend để chặn hẳn trùng phòng: PR [#278](https://github.com/anvui-org/legacy-ncc-online-api-nestjs/pull/278) vào `develop` của `legacy-ncc-online-api-nestjs`, nhánh gốc `fix/main/plan-screening-overlap`. Không đổi database. Hai PR độc lập, lên bên nào trước cũng được.
 
-Hai PR đã merge vào `develop` ngày 29/12/2026 (POS `c08bb95`, backend `c4ff71e6`).
+Hai PR đã merge vào `develop` ngày 29/12/2026 (POS `c08bb95`, backend `c4ff71e6`). Phần chỉnh giao diện sau khi xem dữ liệu thật vào `develop` bằng PR riêng, cũng từ nhánh tích hợp `integration/develop/plan-cinema-scheduler`.
 
 Còn phải làm, theo thứ tự:
 
@@ -36,6 +36,16 @@ Thêm hàng loạt: một phim × nhiều ngày × nhiều phòng × nhiều gi�
 6. Kế hoạch bị từ chối (`status` 2) là **Đang cập nhật**; phần thông tin có thêm "Lần duyệt trước: Không chấp nhận".
 7. Bỏ Lưu trữ và Khôi phục. Kế hoạch cũ có `status` 4 hiện trong nhóm Đã duyệt, không phải sửa dữ liệu.
 8. Chặn trùng giờ với suất của kế hoạch khác, cách nhau ít nhất 5 phút, ở mọi thao tác thêm, dời, sao chép.
+
+## Chỉnh giao diện sau khi xem dữ liệu thật (29/12/2026)
+
+- **Dải ngày:** thẻ cao 48px, padding rộng hơn, thanh cuộn nằm dưới thẻ; ngày đang chọn luôn được đưa vào vùng nhìn thấy.
+- **Khay phim:** kéo vạch giữa khay và lịch để đổi bề rộng (200px đến 50% màn), bấm đúp để về 248px. Bề rộng lưu ở `store/planDesk.store.ts`, giữ khi đổi kế hoạch và mở lại app. Tên phim hiện đủ, không cắt. Dòng "Hiển thị 6/12 suất": 6 suất trong ngày đang xem, 12 suất cả kế hoạch. Ẩn/hiện khay có chuyển động 200ms (`TraySplit.tsx`), tắt khi đang kéo vạch và khi máy bật giảm chuyển động.
+- **Tên phòng:** database chỉ lưu số ("1", "12"); `roomLabel` thêm chữ "Phòng" khi hiển thị, không đổi dữ liệu.
+- **Nhiều bản của một phim** (thường, 3D, INFINITY VISION, lồng tiếng): `filmEditions` lấy nhãn trong ngoặc của tên và gắn lên ô suất, chỉ khi kế hoạch có từ hai bản. 24 phim đầu không trùng màu.
+- **Bộ chọn kế hoạch:** mở đúng nhóm trạng thái của kế hoạch đang xem.
+
+Dữ liệu DEV: 5 kế hoạch Production từ 04/12/2026 đến 07/01/2027 đã chép vào `CinemaTicketDev` với Id 12138–12142 (`CreatedUser = prod_import_20261229`), kèm 31 phim còn thiếu. 7 phim có sẵn trên DEV bị lệch đã được sửa tên và thời lượng theo Production; giờ kết thúc của các suất cũ không tính lại.
 
 ## Quy tắc chống trùng
 

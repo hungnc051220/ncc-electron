@@ -98,6 +98,7 @@ export const fakeWorkspace = (extra: Partial<PlanWorkspace> = {}): PlanWorkspace
     rules: RULES,
     isRulesLoading: false,
     colorOf: () => "#1677ff",
+    editionOf: () => undefined,
     can: { view: true, update: true, delete: true, online: true },
     isIncomplete: false,
     ...extra

@@ -85,6 +85,8 @@ export const toDateRanges = (dates: string[]): [string, string][] => {
 };
 export const slotDateTime = (slot: Pick<SlotDraft, "date" | "start">) =>
   dayjs(`${slot.date}T00:00:00`).add(slot.start, "minute").format();
+/** Tên phòng trong dữ liệu của rạp chỉ là số ("1", "12"): thêm chữ "Phòng" để không lẫn với số suất, số thứ tự. */
+export const roomLabel = (name: string) => (/^\s*\d/.test(name) ? `Phòng ${name.trim()}` : name);
 export const roomShort = (name: string) => name.replace(/^Phòng\s*/i, "P");
 
 /** Hai khoảng giờ cùng phòng vi phạm giờ nghỉ tối thiểu. */
@@ -106,7 +108,7 @@ export const toScreening = (raw: PlanScreeningDetailProps): Screening => {
     versionCode: raw.filmInfo?.versionCode ?? "",
     duration,
     roomId: raw.roomId,
-    roomName: raw.roomInfo?.name ?? `#${raw.roomId}`,
+    roomName: raw.roomInfo?.name ? roomLabel(raw.roomInfo.name) : `#${raw.roomId}`,
     date,
     start,
     end: start + duration,
@@ -234,8 +236,42 @@ const HUE_HEX: Record<(typeof FILM_HUES)[number], string> = {
   red: "#f5222d",
   yellow: "#d4b106"
 };
-export const filmColor = (index: number) =>
-  HUE_HEX[FILM_HUES[Math.max(0, index) % FILM_HUES.length]];
+/** Quá 12 phim: vòng sau pha thêm màu chữ (đậm hơn ở nền sáng, nhạt hơn ở nền tối) để không trùng màu vòng đầu. */
+export const filmColor = (index: number) => {
+  const position = Math.max(0, index);
+  const color = HUE_HEX[FILM_HUES[position % FILM_HUES.length]];
+  return Math.floor(position / FILM_HUES.length) % 2
+    ? `color-mix(in srgb, ${color} 50%, var(--app-text))`
+    : color;
+};
+
+/** Tên phim bỏ phần trong ngoặc và nhãn độ tuổi cuối tên: "AVENGERS (3D) - T13" → "AVENGERS". */
+const baseFilmName = (name: string) =>
+  name
+    .replace(/\([^()]*\)/g, " ")
+    .replace(/\s*-\s*(?:P|K|C|T\d+)\s*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+/**
+ * Nhãn phân biệt các bản của cùng một phim ("INFINITY VISION", "LỒNG TIẾNG"), lấy từ phần trong ngoặc của tên. Chỉ có
+ * khi danh sách có từ hai bản trở lên; bản 3D đã có nhãn riêng nên bỏ qua.
+ */
+export const filmEditions = (names: string[]): Map<string, string> => {
+  const unique = [...new Set(names)];
+  const counts = new Map<string, number>();
+  unique.forEach((name) =>
+    counts.set(baseFilmName(name), (counts.get(baseFilmName(name)) ?? 0) + 1)
+  );
+  return new Map(
+    unique.flatMap((name) => {
+      const edition = [...name.matchAll(/\(([^()]+)\)/g)].at(-1)?.[1].trim();
+      return edition && !/^[23]D$/i.test(edition) && counts.get(baseFilmName(name))! > 1
+        ? [[name, edition] as const]
+        : [];
+    })
+  );
+};
 
 /** Nhãn ngày lễ / ngày không áp ưu đãi, bản đầy đủ và bản ngắn. */
 export const dayBadge = (
