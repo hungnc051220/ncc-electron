@@ -32,7 +32,7 @@ export const useScheduleDrag = ({
   onCreate
 }: {
   ws: PlanWorkspace;
-  date: string;
+  date?: string;
   range: TimeRange;
   onMove: (item: Screening, target: { roomId: number; start: number }) => void;
   onCreate: (filmId: number, target: { roomId: number; start: number }) => void;
@@ -62,6 +62,7 @@ export const useScheduleDrag = ({
       );
     if (!track) return null;
     const { ws, date, range } = latest.current;
+    if (!date) return null;
     const rect = track.getBoundingClientRect();
     const ratio = (x - rect.left) / rect.width;
     const raw = range.from + ratio * (range.to - range.from) - current.grab;

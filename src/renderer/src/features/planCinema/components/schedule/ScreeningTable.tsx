@@ -1,6 +1,6 @@
 import { WarningFilled } from "@ant-design/icons";
 import AutoHeightTable from "@renderer/components/AutoHeightTable";
-import { compareNaturalText, formatNumber } from "@renderer/lib/utils";
+import { cn, compareNaturalText, formatNumber } from "@renderer/lib/utils";
 import type { TableProps } from "antd";
 import { Switch, Tooltip } from "antd";
 import type { PlanScheduler } from "../../hooks/usePlanScheduler";
@@ -9,6 +9,7 @@ import { formatDay, formatMinutes, includesText, type Screening } from "../../li
 import { pricesOf, SEAT_LABELS } from "../../lib/screeningPrice";
 import VersionTag from "../films/VersionTag";
 import ScreeningU22PolicyCell from "../tabScheduling/ScreeningU22PolicyCell";
+import type { PlanMenus } from "./usePlanMenus";
 
 /** Danh sách suất: bật tắt bán online, giá theo loại ghế, chọn nhiều, đánh dấu trùng giờ. */
 const ScreeningTable = ({
@@ -18,6 +19,7 @@ const ScreeningTable = ({
   onSelect,
   showDate,
   scheduler,
+  menus,
   onOpen
 }: {
   ws: PlanWorkspace;
@@ -26,6 +28,7 @@ const ScreeningTable = ({
   onSelect: (ids: number[]) => void;
   showDate?: boolean;
   scheduler: PlanScheduler;
+  menus: PlanMenus;
   onOpen: (item: Screening) => void;
 }) => {
   const priceColumn = (code: string) => ({
@@ -158,7 +161,13 @@ const ScreeningTable = ({
       dataSource={items}
       loading={ws.isLoading}
       pagination={false}
-      rowClassName={(item) => (item.conflictWith ? "bg-(--ant-color-error-bg)" : "")}
+      rowClassName={(item) =>
+        cn(
+          item.conflictWith && "bg-(--ant-color-error-bg)",
+          menus.menu.activeKey === `screening-${item.id}` && "context-row"
+        )
+      }
+      onRow={(item) => ({ onContextMenu: (event) => menus.screening(event, item, {}) })}
       rowSelection={
         ws.can.delete || ws.can.update
           ? {

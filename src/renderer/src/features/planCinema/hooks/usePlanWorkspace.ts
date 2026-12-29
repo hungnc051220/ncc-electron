@@ -17,6 +17,7 @@ import { useScreeningRooms } from "@renderer/hooks/screeningRooms/useScreeningRo
 import { usePricingRules } from "@renderer/hooks/ticketPrices/usePricingRules";
 import { compareNaturalText } from "@renderer/lib/utils";
 import { usePermission } from "@renderer/permissions/usePermission";
+import { usePlanDeskStore } from "@renderer/store/planDesk.store";
 import type {
   FilmProps,
   HolidayProps,
@@ -39,14 +40,13 @@ import {
   filmEditions,
   markConflicts,
   roomLabel,
-  shiftDate,
   toDateRanges,
   toScreening,
   type Screening,
   type SlotFilm
 } from "../lib/schedule";
 
-/** Kế hoạch dài hơn số ngày này chỉ liệt kê các ngày có suất và chỉ đối chiếu kế hoạch khác ở ngày đang xem. */
+/** Kế hoạch trải dài hơn số ngày này chỉ đối chiếu kế hoạch khác ở ngày đang xem. */
 const MAX_DAYS = 62;
 
 /** Tên và trạng thái của các kế hoạch khác đang có suất: để ghi tên và bỏ kế hoạch đã lưu trữ hoặc đã xóa. */
@@ -84,6 +84,7 @@ const combineFilms = (results: UseQueryResult<FilmProps>[]) =>
   results.flatMap((result) => (result.data ? [result.data] : []));
 
 const NO_FILMS: never[] = [];
+const NO_DAYS: string[] = [];
 
 export const usePlanWorkspace = (planId: number | undefined) => {
   const { can } = usePermission();
@@ -182,33 +183,21 @@ export const usePlanWorkspace = (planId: number | undefined) => {
     };
   }, [films, screenings]);
 
-  /** Các ngày của kế hoạch: ngày có suất + khoảng ngày của kế hoạch (nếu có), tối thiểu 7 ngày để lập mới. */
-  const days = useMemo(() => {
-    const used = screenings.map((item) => item.date);
-    const bounds = [plan.data?.startDate, plan.data?.endDate].flatMap((value) =>
-      value && dayjs(value).isValid() ? [dayjs(value).format("YYYY-MM-DD")] : []
-    );
-    const dates = [...used, ...bounds].sort();
-    const from = dates[0] ?? dayjs().add(1, "day").format("YYYY-MM-DD");
-    const last = dates[dates.length - 1] ?? shiftDate(from, 6);
-    if (dayjs(last).diff(dayjs(from), "day") >= MAX_DAYS && used.length > 0) {
-      return [...new Set(used)].sort();
-    }
-    const list: string[] = [];
-    for (let day = from; day <= last && list.length < MAX_DAYS; day = shiftDate(day, 1)) {
-      list.push(day);
-    }
-    return list;
-  }, [plan.data, screenings]);
+  /** Các ngày của kế hoạch: ngày có suất và ngày người dùng tự thêm. Kế hoạch mới chưa có ngày nào. */
+  const addedDays = usePlanDeskStore((state) => state.addedDays[planId ?? 0] ?? NO_DAYS);
+  const days = useMemo(
+    () => [...new Set([...addedDays, ...screenings.map((item) => item.date)])].sort(),
+    [addedDays, screenings]
+  );
 
   // Suất của kế hoạch khác trong cùng khoảng ngày, và ở những ngày đang xem nếu nằm ngoài kế hoạch: phòng đã bị giữ.
-  const firstDay = days[0];
-  const lastDay = days[days.length - 1];
+  const firstDay = days[0] ?? "";
+  const lastDay = days[days.length - 1] ?? "";
   const isLongPlan = dayjs(lastDay).diff(dayjs(firstDay), "day") >= MAX_DAYS;
   const [watchedFrom, watchedTo] = watched.split("|");
   const ranges: [string, string][] = [
-    ...(isLongPlan ? [] : [[firstDay, lastDay] as [string, string]]),
-    ...(watchedFrom && (isLongPlan || watchedFrom < firstDay || watchedTo > lastDay)
+    ...(isLongPlan || !firstDay ? [] : [[firstDay, lastDay] as [string, string]]),
+    ...(watchedFrom && (isLongPlan || !firstDay || watchedFrom < firstDay || watchedTo > lastDay)
       ? [[watchedFrom, watchedTo] as [string, string]]
       : [])
   ];
@@ -284,6 +273,10 @@ export const usePlanWorkspace = (planId: number | undefined) => {
     watchDays,
     rooms,
     days,
+    /** Giữ hoặc thêm ngày vào dải ngày, kể cả khi ngày chưa có suất. */
+    addDays: (dates: string[]) => planId && usePlanDeskStore.getState().addDays(planId, dates),
+    /** Bỏ ngày khỏi dải ngày. Ngày còn suất thì vẫn hiện, phải xóa suất trước. */
+    removeDay: (date: string) => planId && usePlanDeskStore.getState().removeDay(planId, date),
     dayInfo,
     rules: rules.data ?? null,
     isRulesLoading: rules.isLoading,

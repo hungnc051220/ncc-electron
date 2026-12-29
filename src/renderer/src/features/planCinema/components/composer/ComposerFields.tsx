@@ -3,8 +3,7 @@ import { CheckCircleFilled, WarningFilled } from "@ant-design/icons";
 import { useAntdApp } from "@renderer/hooks/useAntdApp";
 import { cn, formatNumber } from "@renderer/lib/utils";
 import type { PlanScreeningPriceMode } from "@shared/types";
-import { Alert, Button, Checkbox, InputNumber, Segmented, Select } from "antd";
-import { useState } from "react";
+import { Alert, Checkbox, InputNumber, Segmented, Select } from "antd";
 import type { Composer } from "../../hooks/useComposer";
 import type { PlanWorkspace } from "../../hooks/usePlanWorkspace";
 import {
@@ -18,7 +17,6 @@ import {
 } from "../../lib/schedule";
 import { SEAT_LABELS, SEAT_ORDER } from "../../lib/screeningPrice";
 import PlanPriceBreakdown from "../tabScheduling/PlanPriceBreakdown";
-import { getPlanPricingReason } from "../tabScheduling/planPricing";
 
 /** Ô nhập nhiều giờ: gõ "9h, 11h30 1400" rồi Enter. */
 export const TimesInput = ({
@@ -97,25 +95,15 @@ export const FilmSelect = ({
   />
 );
 
-export const PriceSection = ({
-  composer,
-  compact
-}: {
-  composer: Composer;
-  /** Dùng trong popover: chi tiết phụ thu chỉ mở khi cần để khung không cao quá màn hình. */
-  compact?: boolean;
-}) => {
-  const [showDetail, setShowDetail] = useState(false);
+export const PriceSection = ({ composer }: { composer: Composer }) => {
   const { firstPricing, priceMode } = composer;
   const codes = SEAT_ORDER.filter((code) => firstPricing?.pricings[code] !== undefined);
   const isMulti = composer.planned.length > 1;
-  const reason = isMulti ? null : getPlanPricingReason(firstPricing);
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       {composer.pricingError && <Alert type="error" showIcon title={composer.pricingError} />}
       <Segmented<PlanScreeningPriceMode>
         block
-        size="small"
         value={priceMode}
         onChange={composer.setPriceMode}
         options={[
@@ -137,60 +125,48 @@ export const PriceSection = ({
           suffix="đ"
         />
       ) : (
-        codes.length > 0 && (
+        codes.length > 0 &&
+        (priceMode === "MANUAL" ? (
           <div className="grid grid-cols-3 gap-2">
-            {codes.map((code) =>
-              priceMode === "MANUAL" ? (
-                <Field key={code} label={`${SEAT_LABELS[code] ?? code} (${code})`}>
-                  <InputNumber<number>
-                    className="w-full"
-                    min={0}
-                    step={5000}
-                    controls={false}
-                    value={composer.manualPrices[code] ?? firstPricing?.pricings[code]}
-                    onChange={(value) =>
-                      composer.setManualPrices((prices) => ({
-                        ...prices,
-                        [code]: value ?? undefined
-                      }))
-                    }
-                    formatter={(value) => (value ? Number(value).toLocaleString("en-US") : "")}
-                    parser={(value) => Number((value ?? "").replace(/[^\d]/g, ""))}
-                  />
-                </Field>
-              ) : (
-                <div key={code} className="flex flex-col">
-                  <span className="text-xs text-(--ant-color-text-secondary)">
-                    {SEAT_LABELS[code] ?? code}
-                  </span>
-                  <span className="text-sm font-medium tabular-nums">
-                    {isMulti
-                      ? summarizePrices(composer.prices.map((item) => item?.pricings[code]))
-                      : formatNumber(firstPricing!.pricings[code])}
-                  </span>
-                </div>
-              )
-            )}
+            {codes.map((code) => (
+              <Field key={code} label={`${SEAT_LABELS[code] ?? code} (${code})`}>
+                <InputNumber<number>
+                  className="w-full"
+                  min={0}
+                  step={5000}
+                  controls={false}
+                  value={composer.manualPrices[code] ?? firstPricing?.pricings[code]}
+                  onChange={(value) =>
+                    composer.setManualPrices((prices) => ({
+                      ...prices,
+                      [code]: value ?? undefined
+                    }))
+                  }
+                  formatter={(value) => (value ? Number(value).toLocaleString("en-US") : "")}
+                  parser={(value) => Number((value ?? "").replace(/[^\d]/g, ""))}
+                />
+              </Field>
+            ))}
           </div>
-        )
+        ) : (
+          <div className="grid auto-cols-fr grid-flow-col divide-x divide-app-border rounded-lg border border-app-border py-2 text-center">
+            {codes.map((code) => (
+              <div key={code} className="flex min-w-0 flex-col gap-0.5 px-1">
+                <span className="text-xs text-(--ant-color-text-secondary)">
+                  {SEAT_LABELS[code] ?? code}
+                </span>
+                <span className="text-base leading-5 font-semibold whitespace-nowrap tabular-nums">
+                  {isMulti
+                    ? summarizePrices(composer.prices.map((item) => item?.pricings[code]))
+                    : formatNumber(firstPricing!.pricings[code])}
+                </span>
+              </div>
+            ))}
+          </div>
+        ))
       )}
-      {reason && priceMode !== "UNIFORM" && (
-        <span className="text-xs text-(--ant-color-text-secondary)">{reason}</span>
-      )}
-      {compact && !showDetail && priceMode === "LIST" && firstPricing && (
-        <Button
-          type="link"
-          size="small"
-          className="self-start px-0! text-xs!"
-          onClick={() => setShowDetail(true)}
-        >
-          Chi tiết giá
-        </Button>
-      )}
-      {!isMulti && priceMode === "LIST" && firstPricing && (!compact || showDetail) && (
-        <div className="text-xs">
-          <PlanPriceBreakdown pricing={firstPricing} />
-        </div>
+      {!isMulti && priceMode !== "UNIFORM" && (
+        <PlanPriceBreakdown pricing={firstPricing} dayOnly={priceMode === "MANUAL"} />
       )}
       {priceMode === "MANUAL" && isMulti && (
         <span className="text-xs text-(--ant-color-text-secondary)">

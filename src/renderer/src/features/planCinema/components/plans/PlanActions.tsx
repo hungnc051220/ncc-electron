@@ -66,6 +66,7 @@ const PlanActions = ({
     failed
   }: ConfirmOptions) =>
     modal.confirm({
+      className: "confirm-flush",
       title,
       okText,
       width,
@@ -160,13 +161,7 @@ const PlanActions = ({
           <Button danger icon={<CloseOutlined />} onClick={reject}>
             Không chấp nhận
           </Button>
-          <Button
-            type="primary"
-            // Màu của trạng thái Đã duyệt, khác màu nút tạo mới và gửi duyệt.
-            className="bg-hit! not-disabled:hover:brightness-110"
-            icon={<CheckOutlined />}
-            onClick={approve}
-          >
+          <Button type="primary" icon={<CheckOutlined />} onClick={approve}>
             Chấp nhận
           </Button>
         </>

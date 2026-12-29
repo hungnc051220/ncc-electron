@@ -1,7 +1,8 @@
 import { usePlanCinemas } from "@renderer/hooks/planCinemas/usePlanCinemas";
-import { Alert, Button, Empty, Skeleton } from "antd";
+import { Alert, Button, Empty } from "antd";
 import { useEffect, useRef, useState } from "react";
 import PlanDesk from "./components/PlanDesk";
+import { PlanDeskSkeleton, PlanHeaderSkeleton } from "./components/PlanSkeleton";
 import CreatePlanButton from "./components/plans/CreatePlanButton";
 import PlanActions from "./components/plans/PlanActions";
 import PlanMeta from "./components/plans/PlanMeta";
@@ -54,8 +55,11 @@ const PlanCinemaPage = () => {
   const ws = usePlanWorkspace(planId);
   const scheduler = usePlanScheduler(ws);
 
+  /** Chưa có cả thông tin kế hoạch: tên và thanh trạng thái cũng đang chờ. */
+  const isPlanPending = isFinding || (ws.isLoading && !ws.plan);
+
   const renderBody = () => {
-    if (isFinding || ws.isLoading) return <Skeleton active paragraph={{ rows: 8 }} />;
+    if (isFinding || ws.isLoading) return <PlanDeskSkeleton rooms={ws.rooms.length} />;
     if (planId && ws.isLoadError) {
       return <ReloadAlert ws={ws} type="error" title="Chưa tải được kế hoạch chiếu phim" />;
     }
@@ -88,8 +92,9 @@ const PlanCinemaPage = () => {
   return (
     <div className="flex h-full min-h-0 flex-col gap-2.5 overflow-hidden px-4 py-3">
       <div className="flex h-8 shrink-0 items-center gap-3">
-        <PlanSwitcher planId={planId} plan={ws.plan} onSelect={setPlanId} />
+        <PlanSwitcher planId={planId} plan={ws.plan} loading={isPlanPending} onSelect={setPlanId} />
         <CreatePlanButton onCreated={setPlanId} />
+        {isPlanPending && <PlanHeaderSkeleton />}
         {ws.plan && (
           <>
             <StatusBadge status={ws.plan.status} className="ml-1" />

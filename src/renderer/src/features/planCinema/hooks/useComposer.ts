@@ -137,6 +137,7 @@ export const useComposer = (
     if (online) return save();
     return new Promise((done) =>
       modal.confirm({
+        className: "confirm-flush",
         title: "Không bán online các suất này?",
         content: `${valid.length} suất chiếu sẽ chỉ được bán tại quầy.`,
         okText: "Xác nhận lưu",

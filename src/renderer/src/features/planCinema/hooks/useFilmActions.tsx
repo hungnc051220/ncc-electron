@@ -63,6 +63,8 @@ export const useFilmActions = (ws: PlanWorkspace) => {
           order
         }))
       });
+      // Cùng một key: kéo liên tiếp nhiều phim thì chỉ có một thông báo, không xếp chồng.
+      message.success({ key: "plan-film-order", content: "Đã lưu thứ tự phim" });
       return true;
     } catch (error) {
       message.error(getApiErrorMessage(error, "Thay đổi thứ tự phim trong kế hoạch thất bại"));
@@ -88,6 +90,7 @@ export const useFilmActions = (ws: PlanWorkspace) => {
     );
     if (removing.length === 0) {
       modal.warning({
+        className: "confirm-flush",
         title: "Chưa xóa được phim khỏi kế hoạch",
         okText: "Đã hiểu",
         width: 480,
@@ -96,6 +99,7 @@ export const useFilmActions = (ws: PlanWorkspace) => {
       return;
     }
     modal.confirm({
+      className: "confirm-flush",
       title: `Xóa ${removing.length} phim khỏi kế hoạch?`,
       okText: `Xóa ${removing.length} phim`,
       cancelText: "Hủy",

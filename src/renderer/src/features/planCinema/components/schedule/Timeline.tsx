@@ -16,6 +16,7 @@ import {
   type Screening
 } from "../../lib/schedule";
 import QuickAddPopover, { type QuickSlot } from "../composer/QuickAddPopover";
+import type { PlanMenus } from "./usePlanMenus";
 
 const percent = (minutes: number, range: TimeRange) =>
   ((minutes - range.from) / (range.to - range.from)) * 100;
@@ -36,8 +37,11 @@ const Block = memo(
     dimmed,
     dragging,
     draggable,
+    menuOpen,
+    active,
     onPointerDown,
-    onClick
+    onClick,
+    onContextMenu
   }: {
     item: Screening;
     color: string;
@@ -47,13 +51,17 @@ const Block = memo(
     dimmed: boolean;
     dragging: boolean;
     draggable: boolean;
+    /** Menu chuột phải đang mở: ẩn chú thích để không che menu. */
+    menuOpen: boolean;
+    active: boolean;
     onPointerDown: (event: React.PointerEvent) => void;
     onClick: (event: React.MouseEvent) => void;
+    onContextMenu: (event: React.MouseEvent) => void;
   }) => (
     <Tooltip
       mouseEnterDelay={0.5}
       title={
-        dragging
+        dragging || menuOpen
           ? undefined
           : `${item.filmName} (${item.versionCode}) · ${formatRange(item.start, item.end)}${item.online ? "" : " · Chỉ bán tại quầy"}${item.conflictWith ? ` · Trùng giờ với ${item.conflictWith.filmName}` : ""}`
       }
@@ -63,6 +71,7 @@ const Block = memo(
         data-screening={item.id}
         onPointerDown={draggable ? onPointerDown : undefined}
         onClick={onClick}
+        onContextMenu={onContextMenu}
         aria-pressed={selected}
         className={cn(
           "absolute inset-y-0.5 flex touch-none flex-col justify-center overflow-hidden rounded-md border border-l-3 px-1.5 text-left text-app-text transition-opacity",
@@ -70,7 +79,7 @@ const Block = memo(
           dimmed && "opacity-25",
           dragging && "opacity-30",
           item.isPastDay && "opacity-60",
-          selected && "z-10 ring-2 ring-(--ant-color-primary-text)",
+          (selected || active) && "z-10 ring-2 ring-(--ant-color-primary-text)",
           item.conflictWith && "border-(--ant-color-error)! ring-1 ring-(--ant-color-error)"
         )}
         style={{
@@ -108,6 +117,7 @@ export const Timeline = ({
   date,
   range,
   schedule,
+  menus,
   selectedIds,
   onSelect,
   highlightFilmId,
@@ -119,6 +129,7 @@ export const Timeline = ({
   date: string;
   range: TimeRange;
   schedule: ScheduleDrag;
+  menus: PlanMenus;
   selectedIds: number[];
   onSelect: (ids: number[]) => void;
   highlightFilmId?: number;
@@ -138,6 +149,15 @@ export const Timeline = ({
   const now = dayjs().hour() * 60 + dayjs().minute();
   const { drag } = schedule;
   const draggedId = drag?.source.kind === "move" ? drag.source.item.id : undefined;
+
+  /** Giờ của chỗ trống đang mở menu, giữ vạch đánh dấu trong lúc chọn. */
+  const [menuSlot, setMenuSlot] = useState<{ roomId: number; start: number } | null>(null);
+  const marker = menus.menu.isOpen ? menuSlot : hover;
+  const openAdd = (slot: QuickSlot) => {
+    onSelect([]);
+    setHover(null);
+    setAdding(slot);
+  };
 
   const startAt = (event: React.MouseEvent<HTMLElement>, roomId: number) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -179,6 +199,10 @@ export const Timeline = ({
               <button
                 type="button"
                 onClick={() => onSelect(inRoom.filter((item) => !item.isPastDay).map((i) => i.id))}
+                onContextMenu={(event) => {
+                  setMenuSlot(null);
+                  menus.slot(event, { roomId: room.id, date });
+                }}
                 title="Chọn mọi suất của phòng trong ngày"
                 className="sticky left-0 z-20 flex w-20 shrink-0 cursor-pointer flex-col justify-center border-r border-app-border bg-app-bg-container px-2 text-left hover:bg-(--ant-color-fill-tertiary)"
               >
@@ -196,6 +220,14 @@ export const Timeline = ({
                   setHover({ roomId: room.id, start: startAt(event, room.id) })
                 }
                 onMouseLeave={() => setHover(null)}
+                onContextMenu={(event) => {
+                  if (drag) return;
+                  const start = startAt(event, room.id);
+                  setMenuSlot(editable ? { roomId: room.id, start } : null);
+                  menus.slot(event, { roomId: room.id, date, start }, () =>
+                    openAdd({ roomId: room.id, date, start })
+                  );
+                }}
                 onClick={(event) => {
                   if (event.target !== event.currentTarget) return;
                   onSelect([]);
@@ -217,7 +249,11 @@ export const Timeline = ({
                   .map((item) => (
                     <Tooltip
                       key={item.id}
-                      title={drag ? undefined : `Phòng đã có suất ${blockLabel(item)}`}
+                      title={
+                        drag || menus.menu.isOpen
+                          ? undefined
+                          : `Phòng đã có suất ${blockLabel(item)}`
+                      }
                     >
                       <span
                         className="absolute inset-y-0 cursor-not-allowed border-x border-dashed border-(--ant-color-text-tertiary) bg-[repeating-linear-gradient(135deg,var(--ant-color-fill-secondary)_0_4px,transparent_4px_9px)]"
@@ -244,6 +280,16 @@ export const Timeline = ({
                     dimmed={highlightFilmId !== undefined && highlightFilmId !== item.filmId}
                     dragging={draggedId === item.id}
                     draggable={editable}
+                    menuOpen={menus.menu.isOpen}
+                    active={menus.menu.activeKey === `screening-${item.id}`}
+                    onContextMenu={(event) => {
+                      setMenuSlot(null);
+                      menus.screening(event, item, {
+                        isTimeline: true,
+                        onDetail: () => onSelect([item.id]),
+                        onAddAfter: openAdd
+                      });
+                    }}
                     onPointerDown={(event) => schedule.startMove(event, item)}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -257,13 +303,13 @@ export const Timeline = ({
                     }}
                   />
                 ))}
-                {hover?.roomId === room.id && !adding && !drag && (
+                {marker?.roomId === room.id && !adding && !drag && (
                   <span
                     className="pointer-events-none absolute inset-y-0 border-l border-dashed border-(--ant-color-primary-text)"
-                    style={{ left: `${percent(hover.start, range)}%` }}
+                    style={{ left: `${percent(marker.start, range)}%` }}
                   >
                     <span className="absolute top-1/2 left-1 -translate-y-1/2 rounded-sm bg-primary px-1 text-[11px] leading-4 whitespace-nowrap text-white tabular-nums">
-                      + {formatMinutes(hover.start)}
+                      + {formatMinutes(marker.start)}
                     </span>
                   </span>
                 )}

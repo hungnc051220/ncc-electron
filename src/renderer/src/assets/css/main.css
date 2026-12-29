@@ -1120,6 +1120,28 @@ body,
   }
 }
 
+/*
+ * Hộp xác nhận (`modal.confirm({ className: "confirm-flush" })`): nội dung trải hết bề ngang, thẳng lề với icon. Mặc
+ * định antd thụt nội dung vào sau icon nên lề trái rộng hơn lề phải.
+ */
+.confirm-flush .ant-modal-confirm-body {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  row-gap: 12px;
+}
+.confirm-flush .ant-modal-confirm-paragraph {
+  display: contents;
+}
+.confirm-flush .ant-modal-confirm-content {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+/* Dòng bảng đang mở menu chuột phải (components/useContextMenu.tsx). */
+.context-row > td {
+  background: color-mix(in srgb, var(--ant-color-primary) 14%, var(--app-bg-container)) !important;
+}
+
 /* Đồng hồ cát động (components/AnimatedHourglass.tsx). Vòng 4 s: 0–78 % cát chảy, 82–100 % lật 180°. */
 .hg {
   --hg-sand: #ffb319;
