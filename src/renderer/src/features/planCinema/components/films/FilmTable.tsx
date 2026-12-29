@@ -22,6 +22,7 @@ import { createContext, useContext, useMemo, useState } from "react";
 import { useFilmActions } from "../../hooks/useFilmActions";
 import type { PlanWorkspace } from "../../hooks/usePlanWorkspace";
 import { formatDay, includesText } from "../../lib/schedule";
+import type { PlanMenus } from "../schedule/usePlanMenus";
 import { AddFilmsButton } from "./FilmLibrary";
 import VersionTag from "./VersionTag";
 
@@ -85,9 +86,11 @@ const PlainRow = (props: React.HTMLAttributes<HTMLTableRowElement>) => <tr {...p
 /** Danh sách phim của kế hoạch: kéo đổi thứ tự, đưa lên đầu, xóa nhiều, xem số suất và khoảng ngày chiếu. */
 const FilmTable = ({
   ws,
+  menus,
   onOpenFilm
 }: {
   ws: PlanWorkspace;
+  menus: PlanMenus;
   onOpenFilm: (filmId: number) => void;
 }) => {
   const { reorder, confirmRemove } = useFilmActions(ws);
@@ -202,6 +205,17 @@ const FilmTable = ({
       loading={ws.isLoading}
       pagination={false}
       components={{ body: { row: canSort ? SortableRow : PlainRow } }}
+      rowClassName={(film) => (menus.menu.activeKey === `film-${film.filmId}` ? "context-row" : "")}
+      onRow={(film) => ({
+        onContextMenu: (event) =>
+          menus.film(event, film.filmId, {
+            onOpen: () => onOpenFilm(film.filmId),
+            onTop:
+              canSort && ordered[0] !== film
+                ? () => apply([film, ...ordered.filter((item) => item !== film)])
+                : undefined
+          })
+      })}
       rowSelection={
         ws.can.delete || ws.can.update
           ? { selectedRowKeys: validSelected, onChange: (keys) => setSelected(keys as number[]) }

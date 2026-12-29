@@ -2,8 +2,8 @@ import { initApi } from "@renderer/api/client";
 import { toVersionPricingDate } from "@renderer/api/pricingVersions.api";
 import PlanPriceBreakdown from "@renderer/features/planCinema/components/tabScheduling/PlanPriceBreakdown";
 import {
-  getPlanPricingErrorMessage,
-  getPlanPriceTableLine
+  getPlanPriceFacts,
+  getPlanPricingErrorMessage
 } from "@renderer/features/planCinema/components/tabScheduling/planPricing";
 import { queryClient } from "@renderer/lib/queryClient";
 import { usePermissionStore } from "@renderer/store/permission.store";
@@ -233,34 +233,32 @@ describe("screening preview: price table of the screening date (labels, no versi
     ...overrides
   });
 
-  it("one line: new / old table, its range, screening date, how the price is built", () => {
-    expect(getPlanPriceTableLine(pricing({}))).toBe(
-      "Bảng giá mới · Áp dụng từ 01/01/2027 · Ngày chiếu 02/01/2027 · Giá cơ bản + phụ thu"
-    );
+  it("facts: new / old table, its range, how the price is built", () => {
+    const facts = (overrides: Partial<PlanPricingProps>) =>
+      getPlanPriceFacts(pricing(overrides)).map((fact) => `${fact.label}: ${fact.value}`);
+    expect(facts({})).toEqual([
+      "Bảng giá: Mới, áp dụng từ 01/01/2027",
+      "Cách tính: Giá cơ bản + phụ thu"
+    ]);
+    expect(facts({ surchargeMode: "LEGACY", priceTable: { ...BASE } })).toEqual([
+      "Bảng giá: Cũ, áp dụng đến hết 31/12/2026",
+      "Cách tính: Giá cũ (không phụ thu)"
+    ]);
     expect(
-      getPlanPriceTableLine(
-        pricing({ dateValue: "2026-12-30", surchargeMode: "LEGACY", priceTable: { ...BASE } })
-      )
-    ).toBe(
-      "Bảng giá cũ · Áp dụng đến hết 31/12/2026 · Ngày chiếu 30/12/2026 · Giá cũ (không phụ thu)"
-    );
-    expect(
-      getPlanPriceTableLine(
-        pricing({
-          dateValue: "2026-12-30",
-          surchargeMode: "LEGACY",
-          priceTable: { ...BASE },
-          priceBreakdown: null,
-          legacyFilmAddOn: 10000
-        })
-      )
-    ).toBe(
-      "Bảng giá cũ · Áp dụng đến hết 31/12/2026 · Ngày chiếu 30/12/2026 · Giá cũ: giá bảng + giá cộng thêm của phim 10.000đ"
-    );
-    expect(getPlanPriceTableLine(pricing({ priceTable: undefined }))).toBeNull();
+      facts({
+        surchargeMode: "LEGACY",
+        priceTable: { ...BASE },
+        priceBreakdown: null,
+        legacyFilmAddOn: 10000
+      })
+    ).toEqual([
+      "Bảng giá: Cũ, áp dụng đến hết 31/12/2026",
+      "Cách tính: Giá cũ: giá bảng + giá cộng thêm của phim 10.000đ"
+    ]);
+    expect(facts({ priceTable: undefined })).toEqual([]);
   });
 
-  it("old table: the line only; new table: the line and the breakdown popover", () => {
+  it("old table: the facts only; new table: the facts and the breakdown popover; manual price: neither", () => {
     const { rerender } = render(
       <PlanPriceBreakdown
         pricing={pricing({
@@ -270,13 +268,16 @@ describe("screening preview: price table of the screening date (labels, no versi
         })}
       />
     );
-    expect(screen.getByTestId("plan-price-table")).toHaveTextContent("Bảng giá cũ");
+    expect(screen.getByTestId("plan-price-table")).toHaveTextContent("Cũ, áp dụng đến hết");
     expect(screen.queryByTestId("plan-price-breakdown-trigger")).not.toBeInTheDocument();
 
     rerender(<PlanPriceBreakdown pricing={pricing({})} />);
-    expect(screen.getByTestId("plan-price-table")).toHaveTextContent("Bảng giá mới");
+    expect(screen.getByTestId("plan-price-table")).toHaveTextContent("Mới, áp dụng từ");
     expect(screen.getByTestId("plan-price-table")).not.toHaveTextContent("Tên phiên bản bất kỳ");
     expect(screen.getByTestId("plan-price-breakdown-trigger")).toBeInTheDocument();
+
+    rerender(<PlanPriceBreakdown pricing={pricing({})} dayOnly />);
+    expect(screen.queryByTestId("plan-price-table")).not.toBeInTheDocument();
   });
 
   it("price table refusals keep the backend message", () => {

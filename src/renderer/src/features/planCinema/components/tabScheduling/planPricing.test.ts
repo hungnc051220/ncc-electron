@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildStaleComparisonRows,
   getPlanPriceBreakdownRows,
+  getPlanPriceFacts,
   getPlanPricingErrorMessage,
-  getPlanPricingReason,
   getPricingBlockReason,
   getPricingStaleDetails,
   isPlanPricingReady,
@@ -41,16 +41,21 @@ const axiosError = (status: number, data: unknown) =>
     data
   });
 
-describe("getPlanPricingReason", () => {
+/** "nhãn: giá trị" của từng dòng căn cứ giá. */
+const facts = (pricing: PlanPricingProps) =>
+  getPlanPriceFacts(pricing).map((fact) => `${fact.label}: ${fact.value}`);
+
+describe("getPlanPriceFacts: day type and day part", () => {
   it("24/11/2026 (Thứ 3, ngày lễ, Giá ngày lễ): holiday price with the day part", () => {
-    expect(getPlanPricingReason(HOLIDAY_PRICING)).toBe(
-      "Ngày lễ: Ngày văn hóa — áp dụng giá ngày lễ · Khung: Ngày lễ - Từ 17h đến trước 23:00 · Không áp U22"
-    );
+    expect(facts(HOLIDAY_PRICING)).toEqual([
+      "Loại ngày: Ngày lễ: Ngày văn hóa — áp dụng giá ngày lễ",
+      "Khung giờ: Ngày lễ - Từ 17h đến trước 23:00"
+    ]);
   });
 
-  it("20/10/2026 (Thứ 3) holiday priced by weekday: weekday price, still no U22", () => {
+  it("20/10/2026 (Thứ 3) holiday priced by weekday: weekday price", () => {
     expect(
-      getPlanPricingReason({
+      facts({
         ...HOLIDAY_PRICING,
         holidayName: "Phụ nữ Việt Nam",
         applyHolidayPrice: false,
@@ -58,14 +63,15 @@ describe("getPlanPricingReason", () => {
         pricingReason: "BASE",
         dayPartName: "Ngày thường - Từ 17h đến 23:00"
       })
-    ).toBe(
-      "Ngày lễ: Phụ nữ Việt Nam — theo giá ngày thường · Khung: Ngày thường - Từ 17h đến 23:00 · Không áp U22"
-    );
+    ).toEqual([
+      "Loại ngày: Ngày lễ: Phụ nữ Việt Nam — theo giá ngày thường",
+      "Khung giờ: Ngày thường - Từ 17h đến 23:00"
+    ]);
   });
 
   it("31/10/2026 (Thứ 7) holiday priced by weekday: weekend price", () => {
     expect(
-      getPlanPricingReason({
+      facts({
         ...HOLIDAY_PRICING,
         holidayName: "Halloween",
         baseDateTypeId: 2,
@@ -73,12 +79,12 @@ describe("getPlanPricingReason", () => {
         pricingReason: "BASE",
         dayPartName: undefined
       })
-    ).toBe("Ngày lễ: Halloween — theo giá cuối tuần · Không áp U22");
+    ).toEqual(["Loại ngày: Ngày lễ: Halloween — theo giá cuối tuần"]);
   });
 
-  it("weekend and promotion-excluded days", () => {
+  it("weekend and weekday", () => {
     expect(
-      getPlanPricingReason({
+      facts({
         dayPartId: 17,
         pricings: {},
         baseDateTypeId: 2,
@@ -87,9 +93,12 @@ describe("getPlanPricingReason", () => {
         pricingReason: "BASE",
         dayPartName: "Ngày lễ - Từ 17h đến trước 23:00"
       })
-    ).toBe("Cuối tuần — giá theo phân loại ngày · Khung: Ngày lễ - Từ 17h đến trước 23:00");
+    ).toEqual([
+      "Loại ngày: Cuối tuần — giá theo phân loại ngày",
+      "Khung giờ: Ngày lễ - Từ 17h đến trước 23:00"
+    ]);
     expect(
-      getPlanPricingReason({
+      facts({
         dayPartId: 7,
         pricings: {},
         baseDateTypeId: 1,
@@ -97,11 +106,11 @@ describe("getPlanPricingReason", () => {
         isPromotionExcluded: true,
         pricingReason: "BASE"
       })
-    ).toBe("Ngày thường — giá theo phân loại ngày · Không áp U22");
+    ).toEqual(["Loại ngày: Ngày thường — giá theo phân loại ngày"]);
   });
 
   it("old backend (no pricingReason): no claim", () => {
-    expect(getPlanPricingReason({ dayPartId: 7, pricings: { T: 80000 } })).toBeNull();
+    expect(facts({ dayPartId: 7, pricings: { T: 80000 } })).toEqual([]);
   });
 });
 

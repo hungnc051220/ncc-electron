@@ -67,6 +67,7 @@ const ScreeningU22PolicyCell = ({
     let notify: (() => void) | null = null;
 
     modal.confirm({
+      className: "confirm-flush",
       title: enabling ? "Cho phép xét U22 cho suất này?" : "Tắt ưu đãi U22 cho suất này?",
       content: (
         <div className="flex flex-col gap-1">

@@ -9,10 +9,13 @@ import PlanBrowser from "./PlanBrowser";
 const PlanSwitcher = ({
   planId,
   plan,
+  loading,
   onSelect
 }: {
   planId?: number;
   plan?: PlanCinemaProps;
+  /** Đang tải kế hoạch: chưa có tên thì để khung chờ, không ghi "Chọn kế hoạch". */
+  loading?: boolean;
   onSelect: (planId: number) => void;
 }) => {
   const [open, setOpen] = useState(false);
@@ -51,7 +54,15 @@ const PlanSwitcher = ({
         type="button"
         className="flex h-8 max-w-100 cursor-pointer items-center gap-2 rounded-md border border-app-border px-2.5 text-sm font-semibold text-app-text hover:border-primary"
       >
-        <span className="truncate">{plan?.name ?? "Chọn kế hoạch"}</span>
+        {loading ? (
+          <span
+            role="status"
+            aria-label="Đang tải tên kế hoạch"
+            className="h-3 w-52 animate-pulse rounded-sm bg-(--ant-color-fill-secondary) motion-reduce:animate-none"
+          />
+        ) : (
+          <span className="truncate">{plan?.name ?? "Chọn kế hoạch"}</span>
+        )}
         <kbd className="hidden rounded-sm border border-app-border px-1 font-sans text-[10px] leading-4 font-normal text-(--ant-color-text-secondary) min-[1500px]:inline">
           Ctrl K
         </kbd>

@@ -94,6 +94,8 @@ export const fakeWorkspace = (extra: Partial<PlanWorkspace> = {}): PlanWorkspace
     loadBusy: async () => busy,
     rooms: ROOMS,
     days: [DATE],
+    addDays: () => undefined,
+    removeDay: () => undefined,
     dayInfo: new Map(),
     rules: RULES,
     isRulesLoading: false,

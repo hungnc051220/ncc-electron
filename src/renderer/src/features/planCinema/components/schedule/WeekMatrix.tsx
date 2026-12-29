@@ -29,6 +29,7 @@ import { parseCellEntry } from "../../lib/weekEntry";
 import QuickAddPopover, { type QuickSlot } from "../composer/QuickAddPopover";
 import VersionTag from "../films/VersionTag";
 import ScreeningDetail from "./ScreeningDetail";
+import type { PlanMenus } from "./usePlanMenus";
 
 const CellInput = ({
   ws,
@@ -130,6 +131,7 @@ const WeekMatrix = ({
   rowMode,
   days,
   selection,
+  menus,
   onCopy,
   onOpenDay
 }: {
@@ -138,6 +140,7 @@ const WeekMatrix = ({
   rowMode: "film" | "room";
   days: string[];
   selection: ScreeningSelection;
+  menus: PlanMenus;
   onCopy: (items: Screening[]) => void;
   onOpenDay: (date: string) => void;
 }) => {
@@ -194,6 +197,7 @@ const WeekMatrix = ({
                 return (
                   <th
                     key={day}
+                    onContextMenu={(event) => menus.day(event, day, () => onOpenDay(day))}
                     className="sticky top-0 z-20 border-r border-b border-app-border bg-app-bg-container px-2 py-1 text-left font-normal last:border-r-0"
                   >
                     <span className="flex items-center justify-between">
@@ -257,6 +261,14 @@ const WeekMatrix = ({
                   <button
                     type="button"
                     title="Chọn mọi suất của hàng này"
+                    onContextMenu={(event) => {
+                      if (rowMode === "film") {
+                        menus.film(event, row.id, {
+                          items: itemsOf(row.id).filter((item) => days.includes(item.date)),
+                          scope: "trong tuần"
+                        });
+                      }
+                    }}
                     onClick={() =>
                       selection.set(
                         itemsOf(row.id)
@@ -291,10 +303,25 @@ const WeekMatrix = ({
                     <td
                       key={day}
                       data-cell={cellKey}
+                      onContextMenu={(event) =>
+                        menus.slot(
+                          event,
+                          rowMode === "film"
+                            ? { filmId: row.id, date: day }
+                            : { roomId: row.id, date: day },
+                          () =>
+                            rowMode === "film"
+                              ? setEditing({ row: row.id, date: day })
+                              : setAdding({ roomId: row.id, date: day })
+                        )
+                      }
                       className={cn(
                         "group h-12 border-r border-b border-(--ant-color-border-secondary) p-1 align-top last:border-r-0",
                         ws.can.update && "cursor-text",
-                        dropTarget === cellKey && "bg-primary/15"
+                        (dropTarget === cellKey ||
+                          menus.menu.activeKey ===
+                            `slot-${rowMode === "film" ? "" : row.id}-${rowMode === "film" ? row.id : ""}-${day}-`) &&
+                          "bg-primary/15"
                       )}
                       onClick={(event) => {
                         if (
@@ -358,6 +385,9 @@ const WeekMatrix = ({
                             <button
                               type="button"
                               data-screening={item.id}
+                              onContextMenu={(event) =>
+                                menus.screening(event, item, { onDetail: () => setOpened(item.id) })
+                              }
                               draggable={ws.can.update && !item.isPastDay}
                               onDragStart={(event) =>
                                 event.dataTransfer.setData("text/plain", String(item.id))
@@ -374,7 +404,8 @@ const WeekMatrix = ({
                               }}
                               className={cn(
                                 "cursor-pointer rounded-sm border px-1 text-xs leading-4.5 whitespace-nowrap tabular-nums hover:border-primary",
-                                selection.ids.includes(item.id)
+                                selection.ids.includes(item.id) ||
+                                  menus.menu.activeKey === `screening-${item.id}`
                                   ? "border-primary bg-primary/15 dark:bg-primary/35"
                                   : "border-app-border bg-(--ant-color-fill-quaternary)",
                                 clashes.has(item.id) &&

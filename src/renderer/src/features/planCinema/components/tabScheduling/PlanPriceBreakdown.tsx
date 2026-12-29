@@ -1,12 +1,14 @@
 // Giải thích giá bảng của ca chiếu khi backend tính theo "Cấu hình phụ thu vé": giá vé cơ bản + phụ thu loại ghế
-// + phụ thu phiên bản phim + phụ thu phim dài = giá cuối cùng. Chỉ hiển thị số của backend (plan-pricing).
+// + phụ thu phiên bản phim + phụ thu phim dài = giá cuối cùng. Chỉ hiển thị số của backend (plan-pricing). Khung bên
+// ngoài nêu căn cứ của giá: loại ngày, khung giờ, bảng giá, cách tính.
 import type { PlanPricingProps } from "@shared/types";
 import { Popover, Typography } from "antd";
 import { InfoIcon } from "lucide-react";
+import { Fragment } from "react";
 import { priceTableLabel } from "@renderer/features/ticketPrices/components/priceTables/priceTables";
 import {
   getPlanPriceBreakdownRows,
-  getPlanPriceTableLine,
+  getPlanPriceFacts,
   getPlanPriceTableRange
 } from "./planPricing";
 
@@ -14,10 +16,19 @@ const { Text } = Typography;
 
 const money = (value: number) => `${Number(value).toLocaleString("vi-VN")}đ`;
 
-const PlanPriceBreakdown = ({ pricing }: { pricing?: PlanPricingProps | null }) => {
-  const rows = getPlanPriceBreakdownRows(pricing);
-  const tableLine = getPlanPriceTableLine(pricing);
-  if (!rows.length && !tableLine) return null;
+const PlanPriceBreakdown = ({
+  pricing,
+  dayOnly
+}: {
+  pricing?: PlanPricingProps | null;
+  /** Giá nhập tay không theo bảng giá: chỉ nêu loại ngày và khung giờ. */
+  dayOnly?: boolean;
+}) => {
+  const rows = dayOnly ? [] : getPlanPriceBreakdownRows(pricing);
+  const facts = getPlanPriceFacts(pricing).filter(
+    (fact) => !dayOnly || fact.key === "day" || fact.key === "slot"
+  );
+  if (!rows.length && !facts.length) return null;
   const table = pricing?.priceTable;
   const tableRange = getPlanPriceTableRange(table);
   const tableInfo = table ? (
@@ -77,11 +88,19 @@ const PlanPriceBreakdown = ({ pricing }: { pricing?: PlanPricingProps | null }) 
     </div>
   );
   return (
-    <div className="flex flex-col gap-1">
-      {tableLine && (
-        <Text type="secondary" data-testid="plan-price-table">
-          {tableLine}
-        </Text>
+    <div
+      className="flex flex-col gap-1.5 rounded-lg bg-(--ant-color-fill-quaternary) px-3 py-2 text-xs"
+      data-testid="plan-price-table"
+    >
+      {facts.length > 0 && (
+        <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          {facts.map((fact) => (
+            <Fragment key={fact.key}>
+              <dt className="text-(--ant-color-text-secondary)">{fact.label}</dt>
+              <dd className="m-0 min-w-0 text-app-text">{fact.value}</dd>
+            </Fragment>
+          ))}
+        </dl>
       )}
       {rows.length > 0 && (
         <Popover

@@ -65,7 +65,7 @@ const QuickForm = ({
         </span>
       )}
       <U22AndOnline composer={composer} />
-      {composer.planned.length > 0 && <PriceSection composer={composer} compact />}
+      {composer.planned.length > 0 && <PriceSection composer={composer} />}
       <div className="flex justify-between gap-2">
         {onMore ? (
           <Button

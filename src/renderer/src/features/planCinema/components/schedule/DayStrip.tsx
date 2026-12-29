@@ -1,10 +1,10 @@
-import { CalendarOutlined, CopyOutlined, DeleteOutlined, MoreOutlined } from "@ant-design/icons";
+import { ClearOutlined, CopyOutlined, DeleteOutlined, MoreOutlined } from "@ant-design/icons";
 import { cn } from "@renderer/lib/utils";
-import { Button, DatePicker, Dropdown, Tooltip } from "antd";
-import type { Dayjs } from "dayjs";
+import { Button, Dropdown, Tooltip } from "antd";
 import { useEffect, useMemo, useRef } from "react";
 import type { PlanWorkspace } from "../../hooks/usePlanWorkspace";
 import { dayBadge, formatDay } from "../../lib/schedule";
+import AddDayButton from "./AddDayButton";
 
 /** Dải ngày: chuyển ngày một chạm, thấy ngay ngày nào đã xếp, ngày nào trống, ngày lễ, ngày có suất trùng. */
 const DayStrip = ({
@@ -13,15 +13,20 @@ const DayStrip = ({
   onChange,
   allowAll,
   onCopyDay,
-  onClearDay
+  onClearDay,
+  onRemoveDay,
+  onDayMenu
 }: {
   ws: PlanWorkspace;
+  /** `null`: đang xem tất cả các ngày. */
   date: string | null;
   onChange: (date: string | null) => void;
   /** Thêm thẻ "Tất cả" (Danh sách suất). */
   allowAll?: boolean;
   onCopyDay: () => void;
   onClearDay: () => void;
+  onRemoveDay: (date: string) => void;
+  onDayMenu: (event: React.MouseEvent, date: string) => void;
 }) => {
   const stats = useMemo(() => {
     const map = new Map<string, { count: number; conflicts: number }>();
@@ -93,6 +98,7 @@ const DayStrip = ({
                 role="tab"
                 aria-selected={selected}
                 onClick={() => onChange(day)}
+                onContextMenu={(event) => onDayMenu(event, day)}
                 className={cn(
                   "h-12 min-w-21 shrink-0 cursor-pointer rounded-md border px-3 text-left text-xs",
                   selected
@@ -123,19 +129,7 @@ const DayStrip = ({
           );
         })}
       </div>
-      <Tooltip title="Chọn ngày khác">
-        <DatePicker
-          value={null}
-          allowClear={false}
-          onChange={(value: Dayjs | null) => value && onChange(value.format("YYYY-MM-DD"))}
-          format="DD/MM/YYYY"
-          placeholder=""
-          aria-label="Chọn ngày khác"
-          // Ô nhập trong suốt phủ kín nút, icon nằm đúng giữa; nút cao bằng thẻ ngày.
-          className="relative h-12 w-11 shrink-0 justify-center p-0! [&_.ant-picker-input]:static! [&_.ant-picker-input]:w-auto! [&_.ant-picker-suffix]:m-0! [&_.ant-picker-suffix]:text-base! [&_.ant-picker-suffix]:text-app-text! [&_input]:absolute! [&_input]:inset-0 [&_input]:size-full! [&_input]:cursor-pointer! [&_input]:opacity-0"
-          suffixIcon={<CalendarOutlined />}
-        />
-      </Tooltip>
+      {ws.can.update && <AddDayButton ws={ws} onAdded={onChange} />}
       {date && (ws.can.update || ws.can.delete) && (
         <Dropdown
           trigger={["click"]}
@@ -156,14 +150,28 @@ const DayStrip = ({
                     {
                       key: "clear",
                       danger: true,
-                      icon: <DeleteOutlined />,
+                      icon: <ClearOutlined />,
                       label: `Xóa mọi suất ngày ${formatDay(date)}`,
                       disabled: !stats.get(date)
                     }
                   ]
+                : []),
+              ...(ws.days.includes(date) && (stats.get(date) ? ws.can.delete : ws.can.update)
+                ? [
+                    {
+                      key: "remove",
+                      danger: true,
+                      icon: <DeleteOutlined />,
+                      label: `Xóa ngày ${formatDay(date)}`
+                    }
+                  ]
                 : [])
             ],
-            onClick: ({ key }) => (key === "copy" ? onCopyDay() : onClearDay())
+            onClick: ({ key }) => {
+              if (key === "copy") onCopyDay();
+              else if (key === "clear") onClearDay();
+              else onRemoveDay(date);
+            }
           }}
         >
           <Button
