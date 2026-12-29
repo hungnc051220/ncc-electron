@@ -4,7 +4,7 @@ Trạng thái ngày 29/12/2026: chủ dự án đã chọn **phương án B "Bà
 
 Ngày 29/12/2026 chủ dự án yêu cầu sửa thêm backend để chặn hẳn trùng phòng: PR [#278](https://github.com/anvui-org/legacy-ncc-online-api-nestjs/pull/278) vào `develop` của `legacy-ncc-online-api-nestjs`, nhánh gốc `fix/main/plan-screening-overlap`. Không đổi database. Hai PR độc lập, lên bên nào trước cũng được.
 
-Hai PR đã merge vào `develop` ngày 29/12/2026 (POS `c08bb95`, backend `c4ff71e6`). Phần chỉnh giao diện sau khi xem dữ liệu thật vào `develop` bằng PR riêng, cũng từ nhánh tích hợp `integration/develop/plan-cinema-scheduler`.
+Hai PR đã merge vào `develop` ngày 29/12/2026 (POS `c08bb95`, backend `c4ff71e6`). Các phần chỉnh sau đó cũng đã vào `develop` cùng ngày, từ nhánh tích hợp `integration/develop/plan-cinema-scheduler`: [#53](https://github.com/hungnc051220/ncc-electron/pull/53) và [#54](https://github.com/hungnc051220/ncc-electron/pull/54) (theo dữ liệu thật), [#55](https://github.com/hungnc051220/ncc-electron/pull/55) (menu chuột phải, tự thêm ngày chiếu, khung chờ). Chưa UAT.
 
 Còn phải làm, theo thứ tự:
 
