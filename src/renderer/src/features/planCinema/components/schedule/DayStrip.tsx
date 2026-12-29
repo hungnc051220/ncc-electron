@@ -2,7 +2,7 @@ import { CalendarOutlined, CopyOutlined, DeleteOutlined, MoreOutlined } from "@a
 import { cn } from "@renderer/lib/utils";
 import { Button, DatePicker, Dropdown, Tooltip } from "antd";
 import type { Dayjs } from "dayjs";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { PlanWorkspace } from "../../hooks/usePlanWorkspace";
 import { dayBadge, formatDay } from "../../lib/schedule";
 
@@ -33,11 +33,35 @@ const DayStrip = ({
     });
     return map;
   }, [ws.screenings]);
+  const stripRef = useRef<HTMLDivElement>(null);
+  // Kế hoạch dài: ngày đang chọn (mặc định là hôm nay) có thể nằm ngoài vùng nhìn thấy, đưa nó vào giữa dải.
+  // Canh lại khi nhãn Lễ, Không ƯĐ tải xong (thẻ rộng ra) và khi dải hẹp lại (cảnh báo trùng hiện ra, đổi cỡ cửa sổ).
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const reveal = () => {
+      const tab = strip.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (!tab) return;
+      const isVisible =
+        tab.offsetLeft >= strip.scrollLeft &&
+        tab.offsetLeft + tab.offsetWidth <= strip.scrollLeft + strip.clientWidth;
+      if (!isVisible) strip.scrollLeft = tab.offsetLeft - (strip.clientWidth - tab.offsetWidth) / 2;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [date, ws.dayInfo]);
   const days = date && !ws.days.includes(date) ? [...ws.days, date].sort() : ws.days;
 
   return (
-    <div className="flex h-11 min-w-0 items-center gap-1.5">
-      <div className="flex h-full min-w-0 gap-1 overflow-x-auto" role="tablist">
+    <div className="flex min-w-0 items-start gap-1.5">
+      {/* Thẻ có chiều cao riêng để thanh cuộn ngang nằm bên dưới, không ép thấp thẻ. */}
+      <div
+        ref={stripRef}
+        className="relative flex min-w-0 gap-1.5 overflow-x-auto pb-1"
+        role="tablist"
+      >
         {allowAll && (
           <button
             type="button"
@@ -46,7 +70,7 @@ const DayStrip = ({
             onClick={() => onChange(null)}
             className={cn(
               // Đứng sau các ngày để thẻ ngày không xê dịch khi đổi chế độ xem.
-              "order-last h-full shrink-0 cursor-pointer rounded-md border px-3 text-left text-xs",
+              "order-last h-12 shrink-0 cursor-pointer rounded-md border px-3 text-left text-xs",
               date === null
                 ? "border-primary bg-primary/10 font-semibold dark:bg-primary/30"
                 : "border-app-border hover:border-primary"
@@ -70,7 +94,7 @@ const DayStrip = ({
                 aria-selected={selected}
                 onClick={() => onChange(day)}
                 className={cn(
-                  "h-full min-w-19 shrink-0 cursor-pointer rounded-md border px-2 text-left text-xs",
+                  "h-12 min-w-21 shrink-0 cursor-pointer rounded-md border px-3 text-left text-xs",
                   selected
                     ? "border-primary bg-primary/10 dark:bg-primary/30"
                     : "border-app-border hover:border-primary",
@@ -108,7 +132,7 @@ const DayStrip = ({
           placeholder=""
           aria-label="Chọn ngày khác"
           // Ô nhập trong suốt phủ kín nút, icon nằm đúng giữa; nút cao bằng thẻ ngày.
-          className="relative size-11 shrink-0 justify-center p-0! [&_.ant-picker-input]:static! [&_.ant-picker-input]:w-auto! [&_.ant-picker-suffix]:m-0! [&_.ant-picker-suffix]:text-base! [&_.ant-picker-suffix]:text-app-text! [&_input]:absolute! [&_input]:inset-0 [&_input]:size-full! [&_input]:cursor-pointer! [&_input]:opacity-0"
+          className="relative h-12 w-11 shrink-0 justify-center p-0! [&_.ant-picker-input]:static! [&_.ant-picker-input]:w-auto! [&_.ant-picker-suffix]:m-0! [&_.ant-picker-suffix]:text-base! [&_.ant-picker-suffix]:text-app-text! [&_input]:absolute! [&_input]:inset-0 [&_input]:size-full! [&_input]:cursor-pointer! [&_input]:opacity-0"
           suffixIcon={<CalendarOutlined />}
         />
       </Tooltip>
@@ -143,7 +167,7 @@ const DayStrip = ({
           }}
         >
           <Button
-            className="size-11!"
+            className="h-12! w-11! shrink-0"
             icon={<MoreOutlined />}
             aria-label="Thao tác với ngày đang chọn"
           />

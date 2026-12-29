@@ -51,7 +51,6 @@ const FilmLibrary = ({ ws, onAdded }: { ws: PlanWorkspace; onAdded: () => void }
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Segmented
-          size="small"
           value={version}
           onChange={setVersion}
           options={[
@@ -129,19 +128,17 @@ const FilmLibrary = ({ ws, onAdded }: { ws: PlanWorkspace; onAdded: () => void }
 export const AddFilmsButton = ({
   ws,
   label = "Thêm phim",
-  type = "primary",
-  size
+  type = "primary"
 }: {
   ws: PlanWorkspace;
   label?: string;
   type?: "primary" | "default";
-  size?: "small";
 }) => {
   const [open, setOpen] = useState(false);
   if (!ws.can.update) return null;
   return (
     <>
-      <Button size={size} type={type} icon={<PlusOutlined />} onClick={() => setOpen(true)}>
+      <Button type={type} icon={<PlusOutlined />} onClick={() => setOpen(true)}>
         {label}
       </Button>
       <Drawer

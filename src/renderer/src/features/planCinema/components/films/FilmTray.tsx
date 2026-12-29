@@ -35,7 +35,7 @@ const FilmTray = ({
   }, [date, ws.screenings]);
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
-      <div className="flex h-7 shrink-0 items-center gap-1">
+      <div className="flex h-8 shrink-0 items-center gap-1">
         <Tooltip title="Ẩn khay phim">
           <Button
             type="text"
@@ -46,7 +46,7 @@ const FilmTray = ({
           />
         </Tooltip>
         <span className="mr-auto text-sm font-semibold">Phim ({ws.films.length})</span>
-        <AddFilmsButton ws={ws} type="default" size="small" label="Thêm" />
+        <AddFilmsButton ws={ws} type="default" label="Thêm" />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {ws.films.map((film) => {
@@ -70,25 +70,36 @@ const FilmTray = ({
               )}
             >
               <span
-                className="h-8 w-1 shrink-0 rounded-full"
+                className="min-h-8 w-1 shrink-0 self-stretch rounded-full"
                 style={{ background: ws.colorOf(film.filmId) }}
               />
               <span className="min-w-0 flex-1">
-                <span className="line-clamp-1 text-[13px] leading-4.5">{film.film?.filmName}</span>
-                <span className="flex items-center gap-1.5 text-xs leading-4 text-(--ant-color-text-secondary)">
+                {/* Hiện đủ tên: các bản của một phim (3D, INFINITY VISION…) chỉ khác nhau ở cuối tên. */}
+                <span className="block text-[13px] leading-4.5 wrap-break-word">
+                  {film.film?.filmName}
+                </span>
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs leading-4 text-(--ant-color-text-secondary)">
                   {film.film?.duration} phút
                   {film.film?.versionCode === "3D" && <VersionTag code="3D" />}
+                  <span className="ml-auto tabular-nums">
+                    {count ? (
+                      <>
+                        Hiển thị{" "}
+                        <b
+                          className={cn(
+                            "font-bold",
+                            count.day > 0 && "text-primary dark:text-indigo-300"
+                          )}
+                        >
+                          {count.day}
+                        </b>
+                        /{count.all} suất
+                      </>
+                    ) : (
+                      <span className="text-(--ant-color-warning)">Chưa xếp suất</span>
+                    )}
+                  </span>
                 </span>
-              </span>
-              <span className="shrink-0 text-right text-xs leading-4 tabular-nums">
-                {count ? (
-                  <>
-                    <b className="font-semibold">{count.day}</b>
-                    <span className="block text-(--ant-color-text-secondary)">/{count.all}</span>
-                  </>
-                ) : (
-                  <span className="text-(--ant-color-warning)">0</span>
-                )}
               </span>
             </button>
           );
@@ -99,7 +110,7 @@ const FilmTray = ({
       </div>
       <div className="flex shrink-0 flex-col gap-1 text-xs text-(--ant-color-text-secondary)">
         <span>
-          {ws.can.update && "Kéo phim vào phòng để xếp suất. "}Số: suất trong ngày / cả kế hoạch.
+          {ws.can.update && "Kéo phim vào phòng để xếp suất. "}Số suất: ngày đang xem / cả kế hoạch.
         </span>
         <span className="flex items-center gap-1.5">
           <span className="h-3.5 w-6 shrink-0 border-x border-dashed border-(--ant-color-text-tertiary) bg-[repeating-linear-gradient(135deg,var(--ant-color-fill-secondary)_0_4px,transparent_4px_9px)]" />

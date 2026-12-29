@@ -92,12 +92,15 @@ const PlanRow = ({
 /** Tìm, lọc và chọn kế hoạch. */
 const PlanBrowser = ({
   planId,
+  initialStatusGroup,
   onSelect
 }: {
   planId?: number;
+  /** Mở đúng nhóm của kế hoạch đang xem. */
+  initialStatusGroup: PlanStatusGroup;
   onSelect: (planId: number) => void;
 }) => {
-  const [statusGroup, setStatusGroup] = useState<PlanStatusGroup>("updating");
+  const [statusGroup, setStatusGroup] = useState<PlanStatusGroup>(initialStatusGroup);
   const [search, setSearch] = useState("");
   const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
   const [current, setCurrent] = useState(1);
@@ -206,7 +209,7 @@ const PlanBrowser = ({
           <span className="text-xs whitespace-nowrap text-(--ant-color-text-secondary) tabular-nums">
             {data.total > PAGE_SIZE
               ? `${(current - 1) * PAGE_SIZE + 1}–${Math.min(current * PAGE_SIZE, data.total)} / ${data.total}`
-              : data.total}
+              : data.total}{" "}
             kế hoạch
           </span>
           <Pagination

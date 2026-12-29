@@ -1,16 +1,18 @@
 import { DownOutlined } from "@ant-design/icons";
+import type { PlanCinemaProps } from "@shared/types";
 import { Popover } from "antd";
 import { useEffect, useState } from "react";
+import { statusGroupOf } from "../../lib/planStatus";
 import PlanBrowser from "./PlanBrowser";
 
 /** Tên kế hoạch đang mở; bấm hoặc Ctrl+K để tìm và chuyển kế hoạch. */
 const PlanSwitcher = ({
   planId,
-  name,
+  plan,
   onSelect
 }: {
   planId?: number;
-  name?: string;
+  plan?: PlanCinemaProps;
   onSelect: (planId: number) => void;
 }) => {
   const [open, setOpen] = useState(false);
@@ -36,6 +38,7 @@ const PlanSwitcher = ({
         <div className="h-128 w-88">
           <PlanBrowser
             planId={planId}
+            initialStatusGroup={statusGroupOf(plan?.status)}
             onSelect={(id) => {
               onSelect(id);
               setOpen(false);
@@ -48,7 +51,7 @@ const PlanSwitcher = ({
         type="button"
         className="flex h-8 max-w-100 cursor-pointer items-center gap-2 rounded-md border border-app-border px-2.5 text-sm font-semibold text-app-text hover:border-primary"
       >
-        <span className="truncate">{name ?? "Chọn kế hoạch"}</span>
+        <span className="truncate">{plan?.name ?? "Chọn kế hoạch"}</span>
         <kbd className="hidden rounded-sm border border-app-border px-1 font-sans text-[10px] leading-4 font-normal text-(--ant-color-text-secondary) min-[1500px]:inline">
           Ctrl K
         </kbd>
