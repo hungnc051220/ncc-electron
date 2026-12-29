@@ -44,6 +44,29 @@ Thêm hàng loạt: một phim × nhiều ngày × nhiều phòng × nhiều gi�
 - **Tên phòng:** database chỉ lưu số ("1", "12"); `roomLabel` thêm chữ "Phòng" khi hiển thị, không đổi dữ liệu.
 - **Nhiều bản của một phim** (thường, 3D, INFINITY VISION, lồng tiếng): `filmEditions` lấy nhãn trong ngoặc của tên và gắn lên ô suất, chỉ khi kế hoạch có từ hai bản. 24 phim đầu không trùng màu.
 - **Bộ chọn kế hoạch:** mở đúng nhóm trạng thái của kế hoạch đang xem.
+- **Ngày chiếu do người lập tự thêm:** kế hoạch mới không có ngày nào. Dải ngày chỉ gồm ngày đã có suất và ngày người dùng thêm bằng nút lịch "Thêm ngày chiếu" (chọn liền được nhiều ngày; ngày đã qua và ngày đã có bị khóa). Không còn tự lấp khoảng trống giữa hai ngày.
+  - Backend không có chỗ lưu ngày chưa có suất (`StartDate`, `EndDate` không ghi được qua API), nên ngày trống lưu ở `addedDays` của `store/planDesk.store.ts`: **chỉ thấy trên máy đã thêm**, cho tới khi ngày đó có suất.
+  - Xóa hoặc dời hết suất thì ngày vẫn còn. "Xóa ngày" (chuột phải hoặc nút ⋮) mới bỏ ngày: ngày trống bỏ ngay, ngày còn suất thì cảnh báo và liệt kê suất; suất nào không xóa được thì ngày vẫn còn.
+- **Hộp xác nhận:** mọi `modal.confirm` / `modal.warning` của màn này đặt `className: "confirm-flush"` (`assets/css/main.css`) để nội dung thẳng lề với icon, lề trái và phải đều 24px. Hộp xác nhận mới cũng cần class này.
+- **Giá vé trong form thêm suất:** thanh Giá bảng / Nhập tay / Đồng giá cao 32px; giá ba loại ghế nằm trong một khung chia ba ô; căn cứ của giá (loại ngày, khung giờ, bảng giá, cách tính) là các dòng nhãn và giá trị do `getPlanPriceFacts` trả về. Lý do không áp U22 chỉ còn ở ô chọn Ưu đãi U22.
+- **Khung chờ khi tải kế hoạch:** `components/PlanSkeleton.tsx` vẽ đúng vị trí thanh trạng thái, dải ngày, khay phim (theo bề rộng đã lưu) và lịch phòng của tab Xếp lịch, vì màn luôn mở lại ở tab này khi đổi kế hoạch. Đổi kích thước các phần đó thì sửa cả khung chờ.
+
+## Menu chuột phải (29/12/2026)
+
+`components/useContextMenu.tsx` là menu dùng chung (mở tại con trỏ, phím Menu hoặc Shift+F10, đóng bằng Esc, cuộn, bấm ra ngoài). `components/schedule/usePlanMenus.tsx` dựng menu của màn này; mọi mục gọi lại thao tác, quyền và hộp xác nhận đã có.
+
+| Bấm vào                                          | Thao tác                                                                                                                              |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Suất chiếu (Xếp lịch, Bảng tuần, Danh sách suất) | Chi tiết, mở trong Xếp lịch, chuyển phòng, sao chép, thêm suất kế tiếp (sau 10 phút), bán online, chọn suất cùng phim trong ngày, xóa |
+| Suất trong nhóm đang chọn                        | Sao chép, bán online, bỏ chọn, xóa cả nhóm                                                                                            |
+| Chỗ trống, tên phòng, ô của Bảng tuần            | Thêm suất, thêm hàng loạt, chọn, sao chép, xóa các suất của phòng hoặc ô                                                              |
+| Thẻ ngày, đầu cột ngày của Bảng tuần             | Mở ngày, thêm hàng loạt, chọn, sao chép, xóa ngày (có cảnh báo khi còn suất)                                                          |
+| Phim (khay, Bảng tuần, Danh sách phim)           | Làm nổi, mở trong Xếp lịch, thêm suất, chọn, đưa lên đầu, xóa khỏi kế hoạch khi phim không còn suất                                   |
+
+- Mục không dùng được thì mờ và ghi lý do ("Vướng suất 08:30", "Không có phòng trống", "Còn suất"). Suất đã qua ngày không sửa, xóa được; người chỉ xem chỉ có "Xem chi tiết" và "Mở trong Xếp lịch".
+- Trong ô nhập và khi đang bôi đen chữ, menu Sao chép / Dán của ứng dụng (`configureContextMenu` ở main process) vẫn được dùng.
+- Không có menu ở danh sách của bộ chọn kế hoạch và ở chỗ kế hoạch khác giữ phòng.
+- Đã thử với backend giả: mọi menu trong Chrome; trong app Electron thật thì mở menu suất, xóa suất và menu gốc của ô nhập. Test: `usePlanMenus.test.tsx`.
 
 Dữ liệu DEV: 5 kế hoạch Production từ 04/12/2026 đến 07/01/2027 đã chép vào `CinemaTicketDev` với Id 12138–12142 (`CreatedUser = prod_import_20261229`), kèm 31 phim còn thiếu. 7 phim có sẵn trên DEV bị lệch đã được sửa tên và thời lượng theo Production; giờ kết thúc của các suất cũ không tính lại.
 
@@ -101,7 +124,8 @@ Test hỏng ở chỗ khác, nhánh này không sửa các file đó:
 
 - `orders.api.test.ts`: 3 ca, hỏng cả khi chạy riêng.
 - `PrintOnlineTicketsPage.test.tsx`: 1 ca ô tìm kiếm, vẫn quá giờ khi chạy riêng.
-- `AccessHistoryPage`, `priceTables`, `SmartPosTerminalsPage`: quá giờ khi chạy chung, đạt khi chạy riêng.
+- `AccessHistoryPage`, `SmartPosTerminalsPage`: quá giờ khi chạy chung, đạt khi chạy riêng.
+- `priceTables.test.tsx`: ca "edits and deletes go to the table shown…" hỏng cả khi chạy riêng, trên cả code chưa có menu chuột phải.
 - `planScreening/components/Actions.test.tsx`: 93 đạt, 5 ca "Lấy hóa đơn" hỏng vì còn chờ form xuất hóa đơn khi bán, đã gỡ ở 1.0.131.
 
 ## Chưa kiểm tra

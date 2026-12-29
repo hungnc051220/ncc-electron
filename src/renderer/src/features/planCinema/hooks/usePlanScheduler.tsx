@@ -356,6 +356,8 @@ export const usePlanScheduler = (ws: PlanWorkspace) => {
     try {
       const moved = await saveMove(item, slot);
       if (!moved) return false;
+      // Dời suất cuối cùng đi thì ngày cũ vẫn ở lại dải ngày, chỉ "Xóa ngày" mới bỏ ngày.
+      if (slot.date !== item.date) ws.addDays([item.date]);
       const before = parsePrice(item.raw.priceOfPosition2)?.amount;
       const after = parsePrice(moved.raw.priceOfPosition2)?.amount;
       const priceChange =
@@ -395,8 +397,10 @@ export const usePlanScheduler = (ws: PlanWorkspace) => {
   const create = (...args: Parameters<typeof runCreate>) => enqueue(() => runCreate(...args));
   const move = (...args: Parameters<typeof runMove>) => enqueue(() => runMove(...args));
 
-  /** Xóa có xác nhận, liệt kê các suất sẽ xóa. */
-  const confirmDelete = (items: Screening[], onDone?: () => void) => {
+  /**
+   * Xóa có xác nhận, liệt kê các suất sẽ xóa. Ngày hết suất vẫn ở lại dải ngày, trừ khi đang xóa cả ngày (`removingDay`).
+   */
+  const confirmDelete = (items: Screening[], onDone?: () => void, removingDay?: string) => {
     const deletable = items.filter((item) => !item.isPastDay);
     if (deletable.length === 0) {
       message.warning("Suất đã qua ngày chiếu không xóa được");
@@ -406,13 +410,21 @@ export const usePlanScheduler = (ws: PlanWorkspace) => {
       (a, b) => a.date.localeCompare(b.date) || a.start - b.start || a.roomId - b.roomId
     );
     modal.confirm({
-      title: `Xóa ${deletable.length} suất chiếu?`,
+      className: "confirm-flush",
+      title: removingDay
+        ? `Xóa ngày ${formatDay(removingDay)}?`
+        : `Xóa ${deletable.length} suất chiếu?`,
       width: 520,
-      okText: `Xóa ${deletable.length} suất`,
+      okText: `Xóa ${removingDay ? "ngày và " : ""}${deletable.length} suất`,
       cancelText: "Hủy",
       okButtonProps: { danger: true },
       content: (
         <div className="space-y-2">
+          {removingDay && (
+            <div className="text-(--ant-color-warning)">
+              Ngày này đang có {deletable.length} suất chiếu. Xóa ngày sẽ xóa luôn các suất sau:
+            </div>
+          )}
           <div className="max-h-60 overflow-y-auto rounded-md border border-(--ant-color-border-secondary)">
             {sorted.map((item) => (
               <div
@@ -435,11 +447,27 @@ export const usePlanScheduler = (ws: PlanWorkspace) => {
       ),
       onOk: async () => {
         const count = await deleteScreenings(deletable.map((item) => item.id));
+        if (!removingDay) ws.addDays([...new Set(deletable.map((item) => item.date))]);
         refresh();
         if (count > 0) message.success(`Đã xóa ${count} suất chiếu`);
         if (count === deletable.length) onDone?.();
       }
     });
+  };
+
+  /** Bỏ ngày khỏi kế hoạch. Ngày còn suất thì cảnh báo và chỉ bỏ khi đã xóa được hết suất. */
+  const confirmRemoveDay = (date: string, onDone: () => void) => {
+    const items = ws.screenings.filter((item) => item.date === date);
+    const remove = () => {
+      ws.removeDay(date);
+      onDone();
+    };
+    if (items.length) {
+      confirmDelete(items, remove, date);
+      return;
+    }
+    remove();
+    message.success(`Đã xóa ngày ${formatDay(date)}`);
   };
 
   const setOnline = async (items: Screening[], online: boolean) => {
@@ -461,6 +489,6 @@ export const usePlanScheduler = (ws: PlanWorkspace) => {
     }
   };
 
-  return { create, move, confirmDelete, setOnline };
+  return { create, move, confirmDelete, confirmRemoveDay, setOnline };
 };
 export type PlanScheduler = ReturnType<typeof usePlanScheduler>;

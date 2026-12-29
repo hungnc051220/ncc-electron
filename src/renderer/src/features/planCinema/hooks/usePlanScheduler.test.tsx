@@ -294,3 +294,43 @@ describe("xóa và bán online", () => {
     expect(api.update.mock.calls).toEqual([[1, { isOnlineSelling: 0 }]]);
   });
 });
+
+describe("xóa ngày", () => {
+  const setupDay = (ws: Partial<PlanWorkspace>) => {
+    const removeDay = vi.fn();
+    const addDays = vi.fn();
+    const onDone = vi.fn();
+    renderScheduler(fakeWorkspace({ ...ws, removeDay, addDays })).confirmRemoveDay(DATE, onDone);
+    return { removeDay, addDays, onDone };
+  };
+
+  it("ngày trống: bỏ ngay, không hỏi", () => {
+    const { removeDay, onDone } = setupDay({});
+    expect(removeDay).toHaveBeenCalledWith(DATE);
+    expect(onDone).toHaveBeenCalled();
+    expect(api.delete).not.toHaveBeenCalled();
+  });
+
+  it("ngày còn suất: cảnh báo trước, xác nhận mới xóa suất rồi bỏ ngày", async () => {
+    const { removeDay, addDays } = setupDay({
+      screenings: [screening(1, "09:00"), screening(2, "14:00")]
+    });
+    expect(await screen.findByText(/Ngày này đang có 2 suất chiếu/)).toBeInTheDocument();
+    expect(removeDay).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Xóa ngày và 2 suất" }));
+    await waitFor(() => expect(removeDay).toHaveBeenCalledWith(DATE));
+    expect(api.delete).toHaveBeenCalled();
+    expect(addDays).not.toHaveBeenCalled();
+  });
+
+  it("backend từ chối xóa suất: ngày vẫn còn", async () => {
+    api.delete.mockRejectedValue(httpError(400, { message: "Suất đã bán vé" }));
+    const { removeDay } = setupDay({ screenings: [screening(1, "09:00")] });
+    fireEvent.click(await screen.findByRole("button", { name: "Xóa ngày và 1 suất" }));
+    await waitFor(() => expect(api.delete).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Xóa ngày và 1 suất" })).not.toBeInTheDocument()
+    );
+    expect(removeDay).not.toHaveBeenCalled();
+  });
+});

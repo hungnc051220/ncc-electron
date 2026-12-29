@@ -9,7 +9,7 @@ import {
   ZoomInOutlined,
   ZoomOutOutlined
 } from "@ant-design/icons";
-import { Button, Drawer, Segmented, Space, Tooltip } from "antd";
+import { Button, Drawer, Empty, Segmented, Space, Tooltip } from "antd";
 import dayjs from "dayjs";
 import { useEffect, useState } from "react";
 import type { ComposerInitial } from "../hooks/useComposer";
@@ -21,6 +21,7 @@ import { findBlocking, shiftDate, type Screening } from "../lib/schedule";
 import ComposerForm from "./composer/ComposerForm";
 import FilmTable from "./films/FilmTable";
 import FilmTray from "./films/FilmTray";
+import AddDayButton from "./schedule/AddDayButton";
 import CopyModal from "./schedule/CopyModal";
 import DayStrip from "./schedule/DayStrip";
 import RepricingButton from "./schedule/RepricingButton";
@@ -29,6 +30,7 @@ import ScreeningTable from "./schedule/ScreeningTable";
 import SelectionBar from "./schedule/SelectionBar";
 import { DragHint, Timeline } from "./schedule/Timeline";
 import TraySplit from "./schedule/TraySplit";
+import { usePlanMenus } from "./schedule/usePlanMenus";
 import WeekMatrix from "./schedule/WeekMatrix";
 
 type View = "timeline" | "week" | "table" | "films";
@@ -41,10 +43,11 @@ const weekOf = (first: string, date: string) => {
 
 const PlanDesk = ({ ws, scheduler }: { ws: PlanWorkspace; scheduler: PlanScheduler }) => {
   // Component được mount lại theo từng kế hoạch: mặc định hôm nay nếu nằm trong kế hoạch, không thì ngày đầu tiên.
+  // Kế hoạch mới chưa có ngày nào thì `date` trống cho tới khi người dùng thêm ngày.
   const { watchDays } = ws;
   const [picked, setPicked] = useState<string>();
   const today = dayjs().format("YYYY-MM-DD");
-  const date = picked ?? (ws.days.includes(today) ? today : ws.days[0]);
+  const date: string | undefined = picked ?? (ws.days.includes(today) ? today : ws.days[0]);
   const setDate = setPicked;
   const [view, setView] = useState<View>("timeline");
   const [rowMode, setRowMode] = useState<"film" | "room">("film");
@@ -62,18 +65,38 @@ const PlanDesk = ({ ws, scheduler }: { ws: PlanWorkspace; scheduler: PlanSchedul
     date,
     range,
     onMove: (item, target) => void scheduler.move(item, target),
-    onCreate: (filmId, target) => void scheduler.create([{ filmId, date, ...target }])
+    onCreate: (filmId, target) => date && void scheduler.create([{ filmId, date, ...target }])
   });
-  const week = weekOf(ws.days[0], date);
+  const weekDate = date ?? shiftDate(today, 1);
+  const week = weekOf(ws.days[0] ?? weekDate, weekDate);
   const [weekStart, weekEnd] = [week[0], week[6]];
   useEffect(() => {
     if (view === "week") watchDays(weekStart, weekEnd);
-    else watchDays(date);
+    else if (date) watchDays(date);
   }, [date, view, watchDays, weekEnd, weekStart]);
   const inView = view === "week" ? ws.screenings : ofDay;
   const conflicts = inView.filter((item) => item.conflictWith);
   const overlapped = inView.filter((item) => findBlocking(ws.others, item));
   const { items: selected, clear } = selection;
+  const menus = usePlanMenus({
+    ws,
+    scheduler,
+    selection,
+    onCopy: setCopying,
+    onBulkAdd: setBulk,
+    onOpenDay: (day) => {
+      setDate(day);
+      setView("timeline");
+      setPanelOpen(true);
+    },
+    onRemoveDay: (day) => removeDay(day)
+  });
+  const removeDay = (day: string) =>
+    scheduler.confirmRemoveDay(day, () => {
+      // Bảng tuần đang đứng ở tuần này thì giữ nguyên tuần.
+      if (view !== "week") setPicked((current) => (current === day ? undefined : current));
+      clear();
+    });
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -108,6 +131,14 @@ const PlanDesk = ({ ws, scheduler }: { ws: PlanWorkspace; scheduler: PlanSchedul
     .sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start || a.roomId - b.roomId);
   const single = view === "timeline" && selected.length === 1 ? selected[0] : null;
 
+  const emptyDays = (
+    <div className="flex h-full items-center justify-center rounded-md border border-app-border">
+      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Kế hoạch chưa có ngày chiếu nào">
+        {ws.can.update && <AddDayButton ws={ws} onAdded={setDate} labeled />}
+      </Empty>
+    </div>
+  );
+
   return (
     <>
       {/* Hàng chế độ xem: chiều cao cố định, thẻ ngày nằm ở hàng riêng nên đổi chế độ không làm nút xê dịch. */}
@@ -118,6 +149,8 @@ const PlanDesk = ({ ws, scheduler }: { ws: PlanWorkspace; scheduler: PlanSchedul
           onChange={(next) => {
             setView(next);
             clear();
+            // Bảng tuần xem được tuần ngoài kế hoạch: rời đi thì về ngày của kế hoạch, không tự thêm ngày.
+            if (picked && !ws.days.includes(picked)) setPicked(undefined);
           }}
           options={[
             { value: "timeline", label: "Xếp lịch" },
@@ -144,7 +177,7 @@ const PlanDesk = ({ ws, scheduler }: { ws: PlanWorkspace; scheduler: PlanSchedul
               {ws.can.update && (
                 <Button
                   icon={<PlusOutlined />}
-                  onClick={() => setBulk(view === "week" ? {} : { dates: [date] })}
+                  onClick={() => setBulk(view === "week" || !date ? {} : { dates: [date] })}
                 >
                   Thêm hàng loạt
                 </Button>
@@ -152,7 +185,7 @@ const PlanDesk = ({ ws, scheduler }: { ws: PlanWorkspace; scheduler: PlanSchedul
             </div>
           ))}
       </div>
-      {view !== "films" && (
+      {view !== "films" && (view === "week" || date) && (
         <div className="flex min-h-12 shrink-0 items-center justify-between gap-6">
           {view === "week" && (
             <div className="flex shrink-0 items-center gap-6">
@@ -190,7 +223,7 @@ const PlanDesk = ({ ws, scheduler }: { ws: PlanWorkspace; scheduler: PlanSchedul
               </div>
             </div>
           )}
-          {view !== "week" && (
+          {view !== "week" && date && (
             <DayStrip
               ws={ws}
               date={view === "table" && allDays ? null : date}
@@ -202,6 +235,20 @@ const PlanDesk = ({ ws, scheduler }: { ws: PlanWorkspace; scheduler: PlanSchedul
               }}
               onCopyDay={() => setCopying(ofDay)}
               onClearDay={() => scheduler.confirmDelete(ofDay)}
+              onRemoveDay={removeDay}
+              onDayMenu={(event, day) =>
+                menus.day(
+                  event,
+                  day,
+                  day === date && !(view === "table" && allDays)
+                    ? undefined
+                    : () => {
+                        setAllDays(false);
+                        setDate(day);
+                        clear();
+                      }
+                )
+              }
             />
           )}
           {view !== "table" && (
@@ -263,6 +310,7 @@ const PlanDesk = ({ ws, scheduler }: { ws: PlanWorkspace; scheduler: PlanSchedul
         <div className="min-h-0 flex-1">
           <FilmTable
             ws={ws}
+            menus={menus}
             onOpenFilm={(filmId) => {
               setHighlighted(filmId);
               setView("timeline");
@@ -279,6 +327,7 @@ const PlanDesk = ({ ws, scheduler }: { ws: PlanWorkspace; scheduler: PlanSchedul
             rowMode={rowMode}
             days={week}
             selection={selection}
+            menus={menus}
             onCopy={setCopying}
             onOpenDay={(day) => {
               setDate(day);
@@ -290,19 +339,24 @@ const PlanDesk = ({ ws, scheduler }: { ws: PlanWorkspace; scheduler: PlanSchedul
       )}
       {view === "table" && (
         <div className="min-h-0 flex-1">
-          <ScreeningTable
-            ws={ws}
-            scheduler={scheduler}
-            items={tableItems}
-            showDate={allDays}
-            selectedIds={selection.ids}
-            onSelect={selection.set}
-            onOpen={(item) => {
-              setDate(item.date);
-              setView("timeline");
-              selection.set([item.id]);
-            }}
-          />
+          {date ? (
+            <ScreeningTable
+              ws={ws}
+              scheduler={scheduler}
+              items={tableItems}
+              menus={menus}
+              showDate={allDays}
+              selectedIds={selection.ids}
+              onSelect={selection.set}
+              onOpen={(item) => {
+                setDate(item.date);
+                setView("timeline");
+                selection.set([item.id]);
+              }}
+            />
+          ) : (
+            emptyDays
+          )}
         </div>
       )}
       {view === "timeline" && (
@@ -338,37 +392,44 @@ const PlanDesk = ({ ws, scheduler }: { ws: PlanWorkspace; scheduler: PlanSchedul
                 date={date}
                 schedule={schedule}
                 highlighted={highlighted}
+                menus={menus}
                 onHighlight={setHighlighted}
                 onCollapse={() => setPanelOpen(false)}
               />
             )
           }
         >
-          <Timeline
-            ws={ws}
-            scheduler={scheduler}
-            date={date}
-            range={range}
-            schedule={schedule}
-            selectedIds={selection.ids}
-            onSelect={(ids) => {
-              selection.set(ids);
-              if (ids.length === 1) setPanelOpen(true);
-            }}
-            highlightFilmId={highlighted}
-            zoom={zoom}
-            onMore={(slot) =>
-              setBulk({
-                filmId: slot.filmId,
-                dates: [slot.date],
-                roomIds: [slot.roomId],
-                times: slot.start === undefined ? [] : [slot.start]
-              })
-            }
-          />
+          {date ? (
+            <Timeline
+              ws={ws}
+              scheduler={scheduler}
+              date={date}
+              range={range}
+              schedule={schedule}
+              menus={menus}
+              selectedIds={selection.ids}
+              onSelect={(ids) => {
+                selection.set(ids);
+                if (ids.length === 1) setPanelOpen(true);
+              }}
+              highlightFilmId={highlighted}
+              zoom={zoom}
+              onMore={(slot) =>
+                setBulk({
+                  filmId: slot.filmId,
+                  dates: [slot.date],
+                  roomIds: [slot.roomId],
+                  times: slot.start === undefined ? [] : [slot.start]
+                })
+              }
+            />
+          ) : (
+            emptyDays
+          )}
         </TraySplit>
       )}
       <DragHint ws={ws} schedule={schedule} />
+      {menus.menu.node}
       <CopyModal ws={ws} scheduler={scheduler} items={copying} onClose={() => setCopying(null)} />
       <Drawer
         open={Boolean(bulk)}

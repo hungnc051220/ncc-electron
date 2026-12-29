@@ -5,30 +5,23 @@ import {
   getApiErrorDetails,
   getSafeApiErrorMessage
 } from "@renderer/lib/apiError";
-import { priceTableLabel } from "@renderer/features/ticketPrices/components/priceTables/priceTables";
 import { formatNumber } from "@renderer/lib/utils";
 import type { PlanPricingProps, PlanScreeningPriceMode, PricingStaleDetails } from "@shared/types";
 
 const BASE_TYPE_LABELS: Record<number, string> = { 1: "Ngày thường", 2: "Cuối tuần" };
 
 /**
- * Dòng lý do giá từ plan-pricing (contract V3.2 mục 3), vd. "Ngày lễ: Ngày văn hóa — áp dụng giá ngày lễ · Khung:
- * …" hoặc "Ngày lễ: Phụ nữ Việt Nam — theo giá ngày thường · …". Backend cũ (không có `pricingReason`) → `null`:
- * không khẳng định điều backend chưa xác nhận.
+ * Loại ngày và lý do giá từ plan-pricing (contract V3.2 mục 3), vd. "Ngày lễ: Ngày văn hóa — áp dụng giá ngày lễ"
+ * hoặc "Ngày lễ: Phụ nữ Việt Nam — theo giá ngày thường". Backend cũ (không có `pricingReason`) → `null`: không khẳng
+ * định điều backend chưa xác nhận.
  */
-export const getPlanPricingReason = (pricing?: PlanPricingProps | null): string | null => {
-  if (!pricing?.pricingReason) return null;
+const getPlanDayReason = (pricing: PlanPricingProps): string | null => {
+  if (!pricing.pricingReason) return null;
   const baseLabel = BASE_TYPE_LABELS[pricing.baseDateTypeId ?? 0] ?? "Phân loại gốc";
-  const slot = pricing.dayPartName ? ` · Khung: ${pricing.dayPartName}` : "";
   const holidayName = pricing.holidayName?.trim() ? `: ${pricing.holidayName.trim()}` : "";
-  const blocked = pricing.isHoliday || pricing.isPromotionExcluded ? " · Không áp U22" : "";
-  if (pricing.pricingReason === "HOLIDAY") {
-    return `Ngày lễ${holidayName} — áp dụng giá ngày lễ${slot}${blocked}`;
-  }
-  if (pricing.isHoliday) {
-    return `Ngày lễ${holidayName} — theo giá ${baseLabel.toLowerCase()}${slot}${blocked}`;
-  }
-  return `${baseLabel} — giá theo phân loại ngày${slot}${blocked}`;
+  if (pricing.pricingReason === "HOLIDAY") return `Ngày lễ${holidayName} — áp dụng giá ngày lễ`;
+  if (pricing.isHoliday) return `Ngày lễ${holidayName} — theo giá ${baseLabel.toLowerCase()}`;
+  return `${baseLabel} — giá theo phân loại ngày`;
 };
 
 /** Thông báo cho các lỗi tra giá nghiệp vụ (400/503 của plan-pricing); không fallback giá 0đ. */
@@ -133,18 +126,6 @@ export const getPlanPriceTableRange = (table: PlanPricingProps["priceTable"]): s
   return table.effectiveTo ? `Áp dụng đến hết ${formatDay(table.effectiveTo)}` : null;
 };
 
-/**
- * Một dòng giải thích bảng giá backend đã dùng cho ngày chiếu, vd. "Bảng giá mới · Áp dụng từ 01/01/2027 · Ngày chiếu
- * 02/01/2027 · Giá cơ bản + phụ thu". Không hiện tên phiên bản bảng giá. `null` khi backend chưa trả bảng giá.
- */
-export const getPlanPriceTableLine = (pricing?: PlanPricingProps | null): string | null => {
-  const table = pricing?.priceTable;
-  if (!table) return null;
-  const range = getPlanPriceTableRange(table);
-  const day = pricing?.dateValue ? ` · Ngày chiếu ${formatDay(pricing.dateValue)}` : "";
-  return `${priceTableLabel(table)}${range ? ` · ${range}` : ""}${day} · ${getPlanPriceMechanismText(pricing)}`;
-};
-
 /** Cách tính giá của dòng bảng giá; bảng giá cũ nêu giá cộng thêm của phim mà backend đã cộng vào mọi giá. */
 const getPlanPriceMechanismText = (pricing: PlanPricingProps): string => {
   if (pricing.priceTable?.priceMechanism === "CONFIG") return "Giá cơ bản + phụ thu";
@@ -152,6 +133,43 @@ const getPlanPriceMechanismText = (pricing: PlanPricingProps): string => {
   if (addOn > 0)
     return `Giá cũ: giá bảng + giá cộng thêm của phim ${addOn.toLocaleString("vi-VN")}đ`;
   return "Giá cũ (không phụ thu)";
+};
+
+export type PlanPriceFact = {
+  key: "day" | "slot" | "table" | "mechanism";
+  label: string;
+  value: string;
+};
+
+/**
+ * Căn cứ của giá đang hiển thị, theo từng dòng nhãn và giá trị: loại ngày, khung giờ, bảng giá, cách tính. Không hiện tên
+ * phiên bản bảng giá. Điều backend chưa trả thì bỏ dòng đó. Lý do không áp U22 nằm ở ô chọn Ưu đãi U22.
+ */
+export const getPlanPriceFacts = (pricing?: PlanPricingProps | null): PlanPriceFact[] => {
+  if (!pricing) return [];
+  const day = getPlanDayReason(pricing);
+  const table = pricing.priceTable;
+  const range = getPlanPriceTableRange(table);
+  return [
+    ...(day ? [{ key: "day" as const, label: "Loại ngày", value: day }] : []),
+    ...(day && pricing.dayPartName
+      ? [{ key: "slot" as const, label: "Khung giờ", value: pricing.dayPartName }]
+      : []),
+    ...(table
+      ? [
+          {
+            key: "table" as const,
+            label: "Bảng giá",
+            value: `${table.priceMechanism === "CONFIG" ? "Mới" : "Cũ"}${range ? `, ${range.toLowerCase()}` : ""}`
+          },
+          {
+            key: "mechanism" as const,
+            label: "Cách tính",
+            value: getPlanPriceMechanismText(pricing)
+          }
+        ]
+      : [])
+  ];
 };
 
 /** Có được phép lưu theo giá đang hiển thị không (không lưu giá đang tải, giá cũ giữ chỗ, giá lỗi). */

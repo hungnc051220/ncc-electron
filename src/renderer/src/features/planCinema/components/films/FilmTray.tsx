@@ -4,6 +4,7 @@ import { Button, Empty, Tooltip } from "antd";
 import { useMemo } from "react";
 import type { PlanWorkspace } from "../../hooks/usePlanWorkspace";
 import type { ScheduleDrag } from "../../hooks/useScheduleDrag";
+import type { PlanMenus } from "../schedule/usePlanMenus";
 import { AddFilmsButton } from "./FilmLibrary";
 import VersionTag from "./VersionTag";
 
@@ -13,13 +14,15 @@ const FilmTray = ({
   date,
   schedule,
   highlighted,
+  menus,
   onHighlight,
   onCollapse
 }: {
   ws: PlanWorkspace;
-  date: string;
+  date?: string;
   schedule: ScheduleDrag;
   highlighted?: number;
+  menus: PlanMenus;
   onHighlight: (filmId?: number) => void;
   onCollapse: () => void;
 }) => {
@@ -61,10 +64,21 @@ const FilmTray = ({
                 ws.can.update && schedule.startNew(event, film.filmId, film.film?.duration ?? 0)
               }
               onClick={() => onHighlight(active ? undefined : film.filmId)}
+              onContextMenu={(event) =>
+                menus.film(event, film.filmId, {
+                  items: ws.screenings.filter(
+                    (item) => item.filmId === film.filmId && item.date === date
+                  ),
+                  scope: "trong ngày",
+                  dates: date ? [date] : [],
+                  highlighted: active,
+                  onHighlight: () => onHighlight(active ? undefined : film.filmId)
+                })
+              }
               className={cn(
                 "mb-1 flex w-full touch-none items-center gap-2 rounded-md border px-2 py-1 text-left select-none",
                 ws.can.update ? "cursor-grab" : "cursor-pointer",
-                active
+                active || menus.menu.activeKey === `film-${film.filmId}`
                   ? "border-primary bg-primary/10 dark:bg-primary/30"
                   : "border-(--ant-color-border-secondary) hover:border-primary"
               )}
