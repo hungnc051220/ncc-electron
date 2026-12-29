@@ -4,7 +4,14 @@ Trạng thái ngày 29/12/2026: chủ dự án đã chọn **phương án B "Bà
 
 Ngày 29/12/2026 chủ dự án yêu cầu sửa thêm backend để chặn hẳn trùng phòng: PR [#278](https://github.com/anvui-org/legacy-ncc-online-api-nestjs/pull/278) vào `develop` của `legacy-ncc-online-api-nestjs`, nhánh gốc `fix/main/plan-screening-overlap`. Không đổi database. Hai PR độc lập, lên bên nào trước cũng được.
 
-Còn phải làm: merge hai PR, DevOps deploy backend DEV, UAT với nhân viên rạp (xem [Chưa kiểm tra](#chưa-kiểm-tra)), sau đó mới phát hành theo Gitflow.
+Hai PR đã merge vào `develop` ngày 29/12/2026 (POS `c08bb95`, backend `c4ff71e6`).
+
+Còn phải làm, theo thứ tự:
+
+1. DevOps deploy backend DEV. POS bản DEV do GitHub Actions tự build khi merge.
+2. UAT với nhân viên rạp trên DEV (xem [Chưa kiểm tra](#chưa-kiểm-tra)). Sửa lỗi thì commit vào nhánh gốc trước, rồi mới đưa sang `develop`.
+3. UAT đạt: mở PR từ hai nhánh gốc `feat/plan-cinema-scheduler` và `fix/main/plan-screening-overlap` vào `main` của từng repo.
+4. Trước khi backend lên Production: xem log `Audit log error` của `PlanScreenings`. Từ PR #278, lỗi ghi nhật ký làm hỏng cả lần thêm hoặc dời suất, trước đây bị bỏ qua.
 
 ## Màn mới có gì
 
