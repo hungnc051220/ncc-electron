@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DATE, FILMS, screening } from "../testUtils";
 import {
+  filmColor,
+  filmEditions,
   findBlocking,
   formatEnd,
   formatMinutes,
@@ -9,6 +11,8 @@ import {
   markConflicts,
   parseTime,
   planSlots,
+  roomLabel,
+  roomShort,
   slotDateTime,
   toDateRanges,
   type SlotDraft
@@ -21,6 +25,40 @@ const slot = (start: number, extra: Partial<SlotDraft> = {}): SlotDraft => ({
   date: DATE,
   start,
   ...extra
+});
+
+describe("tên phòng", () => {
+  it.each([
+    ["1", "Phòng 1", "P1"],
+    ["12", "Phòng 12", "P12"],
+    ["Phòng 3", "Phòng 3", "P3"],
+    ["Nhà hát Star Galaxy", "Nhà hát Star Galaxy", "Nhà hát Star Galaxy"]
+  ])("%s → %s, viết tắt %s", (name, label, short) => {
+    expect(roomLabel(name)).toBe(label);
+    expect(roomShort(roomLabel(name))).toBe(short);
+  });
+});
+
+describe("phân biệt phim", () => {
+  it("24 phim đầu không trùng màu", () => {
+    expect(new Set(Array.from({ length: 24 }, (_, index) => filmColor(index))).size).toBe(24);
+  });
+
+  it("chỉ gắn nhãn khi có nhiều bản của cùng một phim, bỏ qua 3D", () => {
+    const editions = filmEditions([
+      "AVENGERS: NGÀY TẬN THẾ - T13",
+      "AVENGERS: NGÀY TẬN THẾ (3D) - T13",
+      "AVENGERS: NGÀY TẬN THẾ (INFINITY VISION) - T13",
+      "PHIM ANGRY BIRDS 3-P (LỒNG TIẾNG)",
+      "PHIM ANGRY BIRDS 3-P (PHỤ ĐỀ)",
+      "MUÔNG THÚ BÁNH QUY-P (LỒNG TIẾNG)"
+    ]);
+    expect(Object.fromEntries(editions)).toEqual({
+      "AVENGERS: NGÀY TẬN THẾ (INFINITY VISION) - T13": "INFINITY VISION",
+      "PHIM ANGRY BIRDS 3-P (LỒNG TIẾNG)": "LỒNG TIẾNG",
+      "PHIM ANGRY BIRDS 3-P (PHỤ ĐỀ)": "PHỤ ĐỀ"
+    });
+  });
 });
 
 describe("giờ chiếu", () => {

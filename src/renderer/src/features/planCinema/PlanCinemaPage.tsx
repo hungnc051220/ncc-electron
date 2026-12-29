@@ -88,7 +88,7 @@ const PlanCinemaPage = () => {
   return (
     <div className="flex h-full min-h-0 flex-col gap-2.5 overflow-hidden px-4 py-3">
       <div className="flex h-8 shrink-0 items-center gap-3">
-        <PlanSwitcher planId={planId} name={ws.plan?.name} onSelect={setPlanId} />
+        <PlanSwitcher planId={planId} plan={ws.plan} onSelect={setPlanId} />
         <CreatePlanButton onCreated={setPlanId} />
         {ws.plan && (
           <>

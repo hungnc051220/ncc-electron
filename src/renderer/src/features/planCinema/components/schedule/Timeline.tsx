@@ -30,6 +30,7 @@ const Block = memo(
   ({
     item,
     color,
+    edition,
     range,
     selected,
     dimmed,
@@ -40,6 +41,7 @@ const Block = memo(
   }: {
     item: Screening;
     color: string;
+    edition?: string;
     range: TimeRange;
     selected: boolean;
     dimmed: boolean;
@@ -85,7 +87,15 @@ const Block = memo(
           {item.versionCode === "3D" && <span className="font-medium opacity-80">3D</span>}
           <span className="font-normal opacity-70">{formatMinutes(item.end)}</span>
         </span>
-        <span className="truncate text-xs leading-4">{item.filmName}</span>
+        <span className="flex min-w-0 items-center gap-1 text-xs leading-4">
+          <span className="truncate">{item.filmName}</span>
+          {/* Tên bị cắt ở cuối, đúng chỗ các bản của một phim khác nhau, nên bản phim có nhãn riêng. */}
+          {edition && (
+            <span className="max-w-3/5 shrink-0 truncate rounded-sm bg-app-bg-container/70 px-1 text-[10px] leading-3.5 font-semibold">
+              {edition}
+            </span>
+          )}
+        </span>
       </button>
     </Tooltip>
   )
@@ -228,6 +238,7 @@ export const Timeline = ({
                     key={item.id}
                     item={item}
                     color={ws.colorOf(item.filmId)}
+                    edition={ws.editionOf(item.filmId)}
                     range={range}
                     selected={selectedIds.includes(item.id)}
                     dimmed={highlightFilmId !== undefined && highlightFilmId !== item.filmId}

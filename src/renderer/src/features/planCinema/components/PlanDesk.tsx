@@ -28,6 +28,7 @@ import ScreeningDetail from "./schedule/ScreeningDetail";
 import ScreeningTable from "./schedule/ScreeningTable";
 import SelectionBar from "./schedule/SelectionBar";
 import { DragHint, Timeline } from "./schedule/Timeline";
+import TraySplit from "./schedule/TraySplit";
 import WeekMatrix from "./schedule/WeekMatrix";
 
 type View = "timeline" | "week" | "table" | "films";
@@ -152,7 +153,7 @@ const PlanDesk = ({ ws, scheduler }: { ws: PlanWorkspace; scheduler: PlanSchedul
           ))}
       </div>
       {view !== "films" && (
-        <div className="flex h-11 shrink-0 items-center justify-between gap-6">
+        <div className="flex min-h-12 shrink-0 items-center justify-between gap-6">
           {view === "week" && (
             <div className="flex shrink-0 items-center gap-6">
               <Segmented<"film" | "room">
@@ -204,7 +205,7 @@ const PlanDesk = ({ ws, scheduler }: { ws: PlanWorkspace; scheduler: PlanSchedul
             />
           )}
           {view !== "table" && (
-            <div className="flex shrink-0 items-center gap-3">
+            <div className="flex h-12 shrink-0 items-center gap-3 self-start">
               {conflicts.length > 0 && (
                 <Button
                   type="text"
@@ -305,69 +306,67 @@ const PlanDesk = ({ ws, scheduler }: { ws: PlanWorkspace; scheduler: PlanSchedul
         </div>
       )}
       {view === "timeline" && (
-        <div className="flex min-h-0 flex-1 gap-3">
-          {!panelOpen && (
+        <TraySplit
+          open={panelOpen}
+          collapsed={
             <Tooltip title="Hiện khay phim" placement="right">
               <Button
-                className="h-full! shrink-0"
+                className="h-full!"
                 icon={<MenuUnfoldOutlined />}
                 onClick={() => setPanelOpen(true)}
                 aria-label="Hiện khay phim"
               />
             </Tooltip>
-          )}
-          {panelOpen && (
-            <aside className="w-58 shrink-0">
-              {single ? (
-                <div className="flex h-full flex-col gap-2 overflow-y-auto">
-                  <Button
-                    type="text"
-                    size="small"
-                    className="self-start"
-                    icon={<ArrowLeftOutlined />}
-                    onClick={clear}
-                  >
-                    Danh sách phim
-                  </Button>
-                  <ScreeningDetail key={single.id} ws={ws} scheduler={scheduler} item={single} />
-                </div>
-              ) : (
-                <FilmTray
-                  ws={ws}
-                  date={date}
-                  schedule={schedule}
-                  highlighted={highlighted}
-                  onHighlight={setHighlighted}
-                  onCollapse={() => setPanelOpen(false)}
-                />
-              )}
-            </aside>
-          )}
-          <div className="min-w-0 flex-1">
-            <Timeline
-              ws={ws}
-              scheduler={scheduler}
-              date={date}
-              range={range}
-              schedule={schedule}
-              selectedIds={selection.ids}
-              onSelect={(ids) => {
-                selection.set(ids);
-                if (ids.length === 1) setPanelOpen(true);
-              }}
-              highlightFilmId={highlighted}
-              zoom={zoom}
-              onMore={(slot) =>
-                setBulk({
-                  filmId: slot.filmId,
-                  dates: [slot.date],
-                  roomIds: [slot.roomId],
-                  times: slot.start === undefined ? [] : [slot.start]
-                })
-              }
-            />
-          </div>
-        </div>
+          }
+          tray={
+            single ? (
+              <div className="flex h-full flex-col gap-2 overflow-y-auto">
+                <Button
+                  type="text"
+                  size="small"
+                  className="self-start"
+                  icon={<ArrowLeftOutlined />}
+                  onClick={clear}
+                >
+                  Danh sách phim
+                </Button>
+                <ScreeningDetail key={single.id} ws={ws} scheduler={scheduler} item={single} />
+              </div>
+            ) : (
+              <FilmTray
+                ws={ws}
+                date={date}
+                schedule={schedule}
+                highlighted={highlighted}
+                onHighlight={setHighlighted}
+                onCollapse={() => setPanelOpen(false)}
+              />
+            )
+          }
+        >
+          <Timeline
+            ws={ws}
+            scheduler={scheduler}
+            date={date}
+            range={range}
+            schedule={schedule}
+            selectedIds={selection.ids}
+            onSelect={(ids) => {
+              selection.set(ids);
+              if (ids.length === 1) setPanelOpen(true);
+            }}
+            highlightFilmId={highlighted}
+            zoom={zoom}
+            onMore={(slot) =>
+              setBulk({
+                filmId: slot.filmId,
+                dates: [slot.date],
+                roomIds: [slot.roomId],
+                times: slot.start === undefined ? [] : [slot.start]
+              })
+            }
+          />
+        </TraySplit>
       )}
       <DragHint ws={ws} schedule={schedule} />
       <CopyModal ws={ws} scheduler={scheduler} items={copying} onClose={() => setCopying(null)} />

@@ -36,7 +36,9 @@ import { useCallback, useMemo, useState } from "react";
 import { isPlanHoldingRooms } from "../lib/planStatus";
 import {
   filmColor,
+  filmEditions,
   markConflicts,
+  roomLabel,
   shiftDate,
   toDateRanges,
   toScreening,
@@ -96,7 +98,10 @@ export const usePlanWorkspace = (planId: number | undefined) => {
   const rules = usePricingRules();
 
   const rooms = useMemo(
-    () => [...(roomsQuery.data?.data ?? [])].sort((a, b) => compareNaturalText(a.name, b.name)),
+    () =>
+      (roomsQuery.data?.data ?? [])
+        .map((room) => ({ ...room, name: roomLabel(room.name) }))
+        .sort((a, b) => compareNaturalText(a.name, b.name)),
     [roomsQuery.data]
   );
   const films = filmsQuery.data ?? NO_FILMS;
@@ -161,7 +166,7 @@ export const usePlanWorkspace = (planId: number | undefined) => {
   );
 
   // Màu theo tên phim: bản 2D và 3D của một phim cùng màu, kéo sắp xếp phim không làm đổi màu.
-  const colorOf = useMemo(() => {
+  const { colorOf, editionOf } = useMemo(() => {
     const names = new Map(
       [
         ...films.map((item) => [item.filmId, item.film?.filmName ?? `#${item.filmId}`] as const),
@@ -169,7 +174,12 @@ export const usePlanWorkspace = (planId: number | undefined) => {
       ].sort(([left], [right]) => left - right)
     );
     const unique = [...new Set(names.values())];
-    return (filmId: number) => filmColor(unique.indexOf(names.get(filmId) ?? ""));
+    const editions = filmEditions(unique);
+    return {
+      colorOf: (filmId: number) => filmColor(unique.indexOf(names.get(filmId) ?? "")),
+      /** Nhãn bản phim khi kế hoạch có nhiều bản của cùng một phim. */
+      editionOf: (filmId: number) => editions.get(names.get(filmId) ?? "")
+    };
   }, [films, screenings]);
 
   /** Các ngày của kế hoạch: ngày có suất + khoảng ngày của kế hoạch (nếu có), tối thiểu 7 ngày để lập mới. */
@@ -278,6 +288,7 @@ export const usePlanWorkspace = (planId: number | undefined) => {
     rules: rules.data ?? null,
     isRulesLoading: rules.isLoading,
     colorOf,
+    editionOf,
     can: {
       view: can("plan_cinema", "view"),
       update: canUpdate,
