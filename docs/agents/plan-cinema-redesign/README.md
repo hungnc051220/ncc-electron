@@ -40,7 +40,7 @@ Thêm hàng loạt: một phim × nhiều ngày × nhiều phòng × nhiều gi�
 ## Chỉnh giao diện sau khi xem dữ liệu thật (29/12/2026)
 
 - **Dải ngày:** thẻ cao 48px, padding rộng hơn, thanh cuộn nằm dưới thẻ; ngày đang chọn luôn được đưa vào vùng nhìn thấy.
-- **Khay phim:** kéo vạch giữa khay và lịch để đổi bề rộng (200px đến 50% màn), bấm đúp để về 248px. Bề rộng lưu ở `store/planDesk.store.ts`, giữ khi đổi kế hoạch và mở lại app. Tên phim hiện đủ, không cắt. Dòng "Hiển thị 6/12 suất": 6 suất trong ngày đang xem, 12 suất cả kế hoạch. Ẩn/hiện khay có chuyển động 200ms (`TraySplit.tsx`), tắt khi đang kéo vạch và khi máy bật giảm chuyển động.
+- **Khay phim:** kéo vạch giữa khay và lịch để đổi bề rộng (200px đến 50% màn), bấm đúp để về 248px. Cửa sổ nhỏ hơn thì khay tự thu còn tối đa một nửa. Bề rộng lưu ở `store/planDesk.store.ts`, giữ khi đổi kế hoạch và mở lại app. Tên phim hiện đủ, không cắt. Dòng "Hiển thị 6/12 suất": 6 suất trong ngày đang xem, 12 suất cả kế hoạch. Ẩn/hiện khay có chuyển động 200ms (`TraySplit.tsx`), tắt khi đang kéo vạch và khi máy bật giảm chuyển động.
 - **Tên phòng:** database chỉ lưu số ("1", "12"); `roomLabel` thêm chữ "Phòng" khi hiển thị, không đổi dữ liệu.
 - **Nhiều bản của một phim** (thường, 3D, INFINITY VISION, lồng tiếng): `filmEditions` lấy nhãn trong ngoặc của tên và gắn lên ô suất, chỉ khi kế hoạch có từ hai bản. 24 phim đầu không trùng màu.
 - **Bộ chọn kế hoạch:** mở đúng nhóm trạng thái của kế hoạch đang xem.
