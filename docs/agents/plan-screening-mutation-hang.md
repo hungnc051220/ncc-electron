@@ -100,3 +100,6 @@ khác nhau giữa các lần chạy). Các file chạm vào phần sửa chạy 
   phần sửa danh sách suất áp dụng cho mọi bản và chỉ bỏ việc chờ / xóa cache thừa.
 - Hướng khác đã cân nhắc: bỏ tự mở DevTools ở bản DEV (`release-dev.yml`) — không đủ vì người kiểm thử vẫn mở F12 và
   `npm run dev` vẫn có DevTools.
+- Từ 29/12/2026 (nhánh `feat/plan-cinema-scheduler`), `tabScheduling/index.tsx` và `AddSchedulingDialog` được thay bằng
+  màn "Bàn xếp lịch", xem [plan-cinema-redesign/README.md](plan-cinema-redesign/README.md). `plan-screening-mutation.spec.ts`
+  đã sửa theo giao diện mới và vẫn kiểm lỗi treo popup này.

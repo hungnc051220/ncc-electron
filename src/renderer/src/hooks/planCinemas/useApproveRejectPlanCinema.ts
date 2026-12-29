@@ -12,6 +12,9 @@ export const useApproveRejectPlanCinema = () => {
       queryClient.invalidateQueries({
         queryKey: planCinemasKeys.all
       });
+      queryClient.invalidateQueries({
+        queryKey: planCinemasKeys.allDetails
+      });
     }
   });
 };
