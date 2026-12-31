@@ -31,12 +31,12 @@ Thiếu quyền thì ẩn nút và không gọi API. Backend kiểm lại toàn 
 
 - **Hạng và quyền U22 là hai thứ.** Khách VIP được duyệt hiện `VIP` và `+ U22`. Màn bán vé xét `u22Eligible` của backend, không xét hạng (`VipCardDialog`). Backend cũ chưa trả trường này thì dùng cách cũ `currentCardId === 12`.
 - **Ngày hết hạn chỉ hiện cho U22**, là ngày sinh nhật 22 tuổi. Thẻ thành viên không có hạn.
-- **Chưa có thẻ không phải MEMBER.** Hiện "Chưa có thẻ".
+- **Chưa có hạng không phải MEMBER.** Hiện "Chưa có hạng"; phần lớn khách này vẫn có mã thẻ.
 - **Form sửa chỉ gửi ô đã sửa**, kèm `revision`. Hồ sơ bị người khác sửa trước thì backend trả 409 và form yêu cầu tải lại.
 - **Danh sách che CCCD và mã HSSV.** Mở form sửa thì đọc chi tiết trước.
 - **Duyệt U22 phải tích "Đã đối chiếu…"** và gửi `revision` đang xem. Nút duyệt bị khoá khi thiếu ngày sinh, thiếu CCCD, đủ 22 tuổi, hoặc CCCD đã có thẻ U22 ở khách khác. Từ chối phải có lý do, chỉ lưu nội bộ.
 - **Hạng hai bên khác nhau** thì báo "Hạng trên CRM là …, chưa khớp với NCC" và không hiện tiến độ lên hạng. Chỉ đối soát mới đổi được.
-- **Khóa tài khoản** (`AccountLockModal`) bắt buộc lý do. Khách đang khóa hiện nhãn "Đã khóa", dòng báo ai khóa, vì sao, và tab Lịch sử khóa. Khác cột `active` của dữ liệu cũ, vốn chỉ để xem.
+- **Khóa tài khoản** (`AccountLockModal`) bắt buộc lý do. Khách đang khóa hiện nhãn "Đã khóa", dòng báo ai khóa, vì sao, và tab Lịch sử khóa. Trạng thái chỉ có "Hoạt động" và "Đã khóa": cột `active` của dữ liệu cũ không hiện, vì khách có `false` vẫn mua vé và tích điểm.
 - **Màn bán vé không nhận thẻ của tài khoản bị khóa** (`accountLocked`). Backend cũ không trả trường này; backend mới vẫn từ chối lúc tạo đơn kèm câu giải thích.
 - **Bảo lưu hạng** chỉ hiện ("Hạng được bảo lưu đến hết ngày …"), đặt ở CRM Admin.
 - **Từ khoá tìm kiếm không nằm trong URL** vì có thể là SĐT hoặc CCCD. Bộ lọc, trang và tab thì có.

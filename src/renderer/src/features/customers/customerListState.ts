@@ -10,8 +10,8 @@ import { useLocation, useSearchParams } from "react-router";
 import { CUSTOMERS_ROUTE, SYNC_STATUS_LABEL } from "./customer.utils";
 
 export type TierFilter = CustomerTier | "NONE";
-/** `true`, `false`: cột trạng thái của dữ liệu cũ. `locked`: tài khoản nhân viên đã khóa. */
-export type ActiveFilter = "true" | "false" | "locked";
+/** `locked`: tài khoản nhân viên đã khóa. `active`: mọi khách còn lại. */
+export type StatusFilter = "active" | "locked";
 
 export const CUSTOMER_PAGE_SIZES = [20, 50, 100];
 const SORTS: CustomerSort[] = [
@@ -23,7 +23,7 @@ const SORTS: CustomerSort[] = [
 
 export interface CustomerListState {
   tier?: TierFilter;
-  active?: ActiveFilter;
+  status?: StatusFilter;
   sync?: CustomerSyncStatus;
   sort?: CustomerSort;
   current: number;
@@ -42,7 +42,7 @@ const readState = (params: URLSearchParams): CustomerListState => {
   const pageSize = toPositiveInt(params.get("pageSize"), CUSTOMER_PAGE_SIZES[0]);
   return {
     tier: oneOf<TierFilter>(params.get("tier"), [...CUSTOMER_TIERS, "NONE"]),
-    active: oneOf<ActiveFilter>(params.get("active"), ["true", "false", "locked"]),
+    status: oneOf<StatusFilter>(params.get("status"), ["active", "locked"]),
     sync: oneOf(params.get("sync"), Object.keys(SYNC_STATUS_LABEL) as CustomerSyncStatus[]),
     sort: oneOf(params.get("sort"), SORTS),
     current: toPositiveInt(params.get("current"), 1),
@@ -74,13 +74,12 @@ export const useCustomerListState = () => {
 };
 
 export const toCustomerListQuery = (
-  { tier, active, sync, sort, current, pageSize }: CustomerListState,
+  { tier, status, sync, sort, current, pageSize }: CustomerListState,
   keyword: string
 ): CustomerListQuery => ({
   keyword: keyword || undefined,
   tier,
-  active: active === undefined || active === "locked" ? undefined : active === "true",
-  locked: active === "locked" ? true : undefined,
+  locked: status === undefined ? undefined : status === "locked",
   syncStatus: sync,
   sort,
   current,

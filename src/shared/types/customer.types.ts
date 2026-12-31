@@ -174,7 +174,6 @@ export type CustomerSort =
 export interface CustomerListQuery extends CustomerPageQuery {
   keyword?: string;
   tier?: CustomerTier | "NONE";
-  active?: boolean;
   locked?: boolean;
   syncStatus?: CustomerSyncStatus;
   sort?: CustomerSort;

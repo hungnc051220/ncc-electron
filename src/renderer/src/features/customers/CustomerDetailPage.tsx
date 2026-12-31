@@ -12,7 +12,7 @@ import { useAntdApp } from "@renderer/hooks/useAntdApp";
 import { usePermission } from "@renderer/permissions/usePermission";
 import type { MemberCustomer } from "@shared/types";
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Dropdown, Result, Spin, type MenuProps, type TabsProps } from "antd";
+import { Alert, Button, Dropdown, Result, type MenuProps, type TabsProps } from "antd";
 import {
   ArrowLeft,
   IdCard,
@@ -27,6 +27,7 @@ import { useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import AccountLockModal from "./components/AccountLockModal";
 import CustomerDeleteModal from "./components/CustomerDeleteModal";
+import CustomerDetailSkeleton from "./components/CustomerDetailSkeleton";
 import CustomerFormModal from "./components/CustomerFormModal";
 import {
   orderColumns,
@@ -41,7 +42,6 @@ import CustomerPasswordModal from "./components/CustomerPasswordModal";
 import CustomerProfileTab from "./components/CustomerProfileTab";
 import CustomerSyncHeader from "./components/CustomerSyncHeader";
 import {
-  CustomerActiveTag,
   CustomerLockedTag,
   CustomerSyncTag,
   CustomerTierTag,
@@ -50,6 +50,7 @@ import {
 import U22ReviewModal from "./components/U22ReviewModal";
 import {
   classifyCustomerError,
+  CUSTOMER_TAB_LABELS,
   customerDetailPath,
   CUSTOMERS_ROUTE,
   formatDateTime,
@@ -133,7 +134,7 @@ const CustomerDetailPage = () => {
   const getTabs = (current: MemberCustomer): NonNullable<TabsProps["items"]> => [
     {
       key: "profile",
-      label: "Hồ sơ và thẻ",
+      label: CUSTOMER_TAB_LABELS.profile,
       children: (
         <CustomerProfileTab
           customer={current}
@@ -151,7 +152,7 @@ const CustomerDetailPage = () => {
     },
     {
       key: "tiers",
-      label: "Lịch sử hạng",
+      label: CUSTOMER_TAB_LABELS.tiers,
       children: (
         <CustomerHistoryTab
           kind="tierHistory"
@@ -166,7 +167,7 @@ const CustomerDetailPage = () => {
     },
     {
       key: "points",
-      label: "Lịch sử điểm",
+      label: CUSTOMER_TAB_LABELS.points,
       children: (
         <CustomerHistoryTab
           kind="points"
@@ -180,7 +181,7 @@ const CustomerDetailPage = () => {
     },
     {
       key: "orders",
-      label: "Lịch sử mua vé",
+      label: CUSTOMER_TAB_LABELS.orders,
       children: (
         <CustomerHistoryTab
           kind="orders"
@@ -194,7 +195,7 @@ const CustomerDetailPage = () => {
     },
     {
       key: "vouchers",
-      label: "Voucher",
+      label: CUSTOMER_TAB_LABELS.vouchers,
       children: (
         <CustomerHistoryTab
           kind="vouchers"
@@ -210,7 +211,7 @@ const CustomerDetailPage = () => {
       ? [
           {
             key: "locks",
-            label: "Lịch sử khóa",
+            label: CUSTOMER_TAB_LABELS.locks,
             children: <CustomerLocksTab locks={current.locks} />
           }
         ]
@@ -219,7 +220,7 @@ const CustomerDetailPage = () => {
       ? [
           {
             key: "sync",
-            label: "Đồng bộ CRM",
+            label: CUSTOMER_TAB_LABELS.sync,
             children: (
               <CustomerHistoryTab
                 kind="syncLogs"
@@ -259,6 +260,18 @@ const CustomerDetailPage = () => {
     );
   };
 
+  const changeTab = (tab: string) =>
+    setSearchParams({ tab }, { replace: true, state: { returnTo, keyword } });
+  const backButton = (
+    <Button
+      type="text"
+      size="small"
+      aria-label="Về danh sách"
+      icon={<ArrowLeft size={16} strokeWidth={1.75} />}
+      onClick={backToList}
+    />
+  );
+
   const renderBody = () => {
     if (!permissions.canView)
       return (
@@ -269,29 +282,30 @@ const CustomerDetailPage = () => {
           description="Liên hệ quản trị viên cấp quyền “Chi tiết” của mục Danh sách khách hàng."
         />
       );
-    if (customerId && detail.isPending) return <Spin className="mt-10 block" />;
+    const requestedTab = searchParams.get("tab");
+    if (customerId && detail.isPending)
+      return (
+        <CustomerDetailSkeleton
+          permissions={permissions}
+          requestedTab={requestedTab}
+          onTabChange={changeTab}
+          backButton={backButton}
+        />
+      );
     if (!customer) return renderUnavailable();
 
     const tabs = getTabs(customer);
-    const requestedTab = searchParams.get("tab");
     const activeTab = tabs.find(({ key }) => key === requestedTab)?.key ?? "profile";
     const openLock = customer.locked ? customer.locks.find(({ unlockedAt }) => !unlockedAt) : null;
 
     return (
       <>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="text"
-            size="small"
-            aria-label="Về danh sách"
-            icon={<ArrowLeft size={16} strokeWidth={1.75} />}
-            onClick={backToList}
-          />
+          {backButton}
           <h2 className="m-0 text-lg font-semibold">{customer.fullName}</h2>
           <CustomerTierTag tier={customer.tier} tierName={customer.tierName} />
           <CustomerU22Tag tier={customer.tier} u22={customer.u22} />
           {customer.locked && <CustomerLockedTag />}
-          {!customer.active && <CustomerActiveTag active={false} />}
           <CustomerSyncTag sync={customer.sync} />
           <div className="ms-auto flex flex-wrap items-center gap-2">
             {permissions.canResync && (
@@ -359,14 +373,7 @@ const CustomerDetailPage = () => {
         )}
         {/* key: sang khách hàng khác thì không giữ lại số liệu của khách trước trong lúc chờ */}
         <div key={customer.id} className="min-h-0 flex-1">
-          <FullHeightTabs
-            activeKey={activeTab}
-            items={tabs}
-            destroyOnHidden
-            onChange={(tab) =>
-              setSearchParams({ tab }, { replace: true, state: { returnTo, keyword } })
-            }
-          />
+          <FullHeightTabs activeKey={activeTab} items={tabs} destroyOnHidden onChange={changeTab} />
         </div>
         {editing && (
           <CustomerFormModal
