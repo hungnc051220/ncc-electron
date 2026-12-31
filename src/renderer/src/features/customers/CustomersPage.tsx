@@ -14,7 +14,7 @@ import { usePermission } from "@renderer/permissions/usePermission";
 import {
   CUSTOMER_TIERS,
   type CustomerSort,
-  type CustomerSyncStatus,
+  type CustomerSyncState,
   type MemberCustomer,
   type MemberCustomerListItem
 } from "@shared/types";
@@ -43,6 +43,7 @@ import {
   formatDay,
   getCustomerErrorMessage,
   resolveCustomerPermissions,
+  standardPhone,
   SYNC_STATUS_LABEL
 } from "./customer.utils";
 import {
@@ -50,8 +51,8 @@ import {
   toCustomerListQuery,
   useCustomerListState,
   useCustomerReturnState,
-  type ActiveFilter,
   type CustomerReturnState,
+  type StatusFilter,
   type TierFilter
 } from "./customerListState";
 
@@ -59,14 +60,13 @@ const { Text } = Typography;
 
 const TIER_OPTIONS: { value: TierFilter; label: string }[] = [
   ...CUSTOMER_TIERS.map((tier) => ({ value: tier, label: tier })),
-  { value: "NONE", label: "Chưa có thẻ" }
+  { value: "NONE", label: "Chưa có hạng" }
 ];
-const ACTIVE_OPTIONS: { value: ActiveFilter; label: string }[] = [
-  { value: "true", label: "Hoạt động" },
-  { value: "false", label: "Ngừng hoạt động" },
+const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
+  { value: "active", label: "Hoạt động" },
   { value: "locked", label: "Đã khóa" }
 ];
-const SYNC_OPTIONS = (Object.entries(SYNC_STATUS_LABEL) as [CustomerSyncStatus, string][]).map(
+const SYNC_OPTIONS = (Object.entries(SYNC_STATUS_LABEL) as [CustomerSyncState, string][]).map(
   ([value, label]) => ({ value, label })
 );
 
@@ -82,7 +82,7 @@ const SecondLine = ({ children }: { children: string }) => (
   </Text>
 );
 
-/** Danh sách khách hàng: một ô tìm cho tên, SĐT, email, CCCD/HSSV và mã thẻ (quét thẻ vào ô này được luôn). */
+/** Danh sách khách hàng: một ô tìm cho tên, mã khách hàng, SĐT, email, CCCD/HSSV và mã thẻ (quét thẻ vào ô này được luôn). */
 const CustomersPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -105,7 +105,7 @@ const CustomersPage = () => {
   // Tự đọc lại trong lúc chờ gửi sang CRM thì không che bảng bằng biểu tượng tải
   const isAutoReading = !page.isPlaceholderData && !!page.data?.data.some(isWaitingForSync);
   const isLoading = page.isFetching && !isAutoReading;
-  const hasFilter = !!(debouncedKeyword || state.tier || state.active || state.sync);
+  const hasFilter = !!(debouncedKeyword || state.tier || state.status || state.sync);
 
   const openDetail = (id: number) => {
     const returnState: CustomerReturnState = {
@@ -184,6 +184,20 @@ const CustomersPage = () => {
     return sortField === field ? ANTD_ORDER[direction as keyof typeof ANTD_ORDER] : null;
   };
 
+  /** Mã và tên khách đều mở chi tiết. */
+  const detailLink = (id: number, text: string | number) =>
+    permissions.canView ? (
+      <button
+        type="button"
+        className="cursor-pointer border-0 bg-transparent p-0 text-left font-medium text-inherit hover:text-blue-600 dark:hover:text-blue-400"
+        onClick={() => openDetail(id)}
+      >
+        {text}
+      </button>
+    ) : (
+      <span className="font-medium">{text}</span>
+    );
+
   // Mọi cột đều có bề rộng: màn hình rộng hơn thì chỗ thừa chia đều, không dồn hết vào cột Khách hàng
   const columns: TableProps<MemberCustomerListItem>["columns"] = [
     {
@@ -192,6 +206,13 @@ const CustomersPage = () => {
       align: "center",
       width: 46,
       render: (_, __, index) => (state.current - 1) * state.pageSize + index + 1
+    },
+    {
+      title: "Mã khách hàng",
+      key: "id",
+      width: 118,
+      className: "whitespace-nowrap",
+      render: (_, { id }) => detailLink(id, id)
     },
     {
       title: "Thẻ thành viên",
@@ -217,17 +238,7 @@ const CustomersPage = () => {
       sortOrder: sortOrderOf("fullName"),
       render: (_, customer) => (
         <div className="flex min-w-0 flex-col items-start">
-          {permissions.canView ? (
-            <button
-              type="button"
-              className="cursor-pointer border-0 bg-transparent p-0 text-left font-medium text-inherit hover:text-blue-600 dark:hover:text-blue-400"
-              onClick={() => openDetail(customer.id)}
-            >
-              {customer.fullName}
-            </button>
-          ) : (
-            <span className="font-medium">{customer.fullName}</span>
-          )}
+          {detailLink(customer.id, customer.fullName)}
           {customer.email && <SecondLine>{customer.email}</SecondLine>}
         </div>
       )
@@ -236,7 +247,7 @@ const CustomersPage = () => {
       title: "Số điện thoại",
       key: "phone",
       width: 110,
-      render: (_, customer) => customer.phone ?? EMPTY
+      render: (_, customer) => standardPhone(customer.phone) ?? EMPTY
     },
     {
       title: "CCCD / HSSV",
@@ -267,9 +278,9 @@ const CustomersPage = () => {
     },
     {
       title: "Trạng thái",
-      key: "active",
-      width: 136,
-      render: (_, { active, locked }) => <CustomerStatusTag active={active} locked={locked} />
+      key: "status",
+      width: 104,
+      render: (_, { locked }) => <CustomerStatusTag locked={locked} />
     },
     {
       title: "Đồng bộ CRM",
@@ -369,8 +380,8 @@ const CustomersPage = () => {
               allowClear
               autoFocus
               aria-label="Tìm khách hàng"
-              placeholder="Tên, SĐT, email, CCCD/HSSV, mã thẻ"
-              className="w-80! max-w-full"
+              placeholder="Tên, mã khách hàng, SĐT, email, CCCD/HSSV, mã thẻ"
+              className="w-96! max-w-full"
               maxLength={100}
               value={keyword}
               onChange={(event) => changeKeyword(event.target.value)}
@@ -384,16 +395,16 @@ const CustomersPage = () => {
               options={TIER_OPTIONS}
               onChange={(tier) => update({ tier })}
             />
-            <Select<ActiveFilter>
+            <Select<StatusFilter>
               allowClear
               aria-label="Lọc theo trạng thái"
               placeholder="Mọi trạng thái"
               className="w-44"
-              value={state.active}
-              options={ACTIVE_OPTIONS}
-              onChange={(active) => update({ active })}
+              value={state.status}
+              options={STATUS_OPTIONS}
+              onChange={(status) => update({ status })}
             />
-            <Select<CustomerSyncStatus>
+            <Select<CustomerSyncState>
               allowClear
               aria-label="Lọc theo đồng bộ CRM"
               placeholder="Đồng bộ CRM"
@@ -411,7 +422,7 @@ const CustomersPage = () => {
             size="small"
             loading={isLoading}
             locale={{ emptyText }}
-            scroll={{ x: 1158 }}
+            scroll={{ x: 1244 }}
             onChange={onTableChange}
             pagination={{
               current: state.current,

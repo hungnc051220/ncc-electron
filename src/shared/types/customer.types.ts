@@ -10,6 +10,8 @@ export type CustomerSyncStatus =
   | "SYNCED"
   | "NEEDS_ATTENTION"
   | "INCOMPLETE";
+/** `NOT_APPLICABLE`: chưa là thành viên và chưa từng gửi sang CRM, không có gì phải làm. */
+export type CustomerSyncState = CustomerSyncStatus | "NOT_APPLICABLE";
 
 /** Quyền U22 tách khỏi hạng: khách VIP vẫn có thể `ACTIVE`. */
 export type CustomerU22Status = "NONE" | "PENDING" | "ACTIVE" | "EXPIRED";
@@ -22,6 +24,8 @@ export interface CustomerU22 {
 
 export interface CustomerSync {
   status: CustomerSyncStatus;
+  /** CRM đã có hồ sơ chưa; tư cách thành viên xem ở `tier`. Backend cũ chỉ trả `status`. */
+  state?: CustomerSyncState;
   errorCode: string | null;
   errorField: string | null;
   warning: string | null;
@@ -39,7 +43,7 @@ export interface MemberCustomerListItem {
   idCardMasked: string | null;
   studentIdCardMasked: string | null;
   cardCode: string | null;
-  /** `null`: chưa có thẻ. */
+  /** `null`: chưa là thành viên, dù có thể đã có mã thẻ. */
   tier: CustomerTier | null;
   tierName: string | null;
   u22: CustomerU22;
@@ -174,9 +178,8 @@ export type CustomerSort =
 export interface CustomerListQuery extends CustomerPageQuery {
   keyword?: string;
   tier?: CustomerTier | "NONE";
-  active?: boolean;
   locked?: boolean;
-  syncStatus?: CustomerSyncStatus;
+  syncStatus?: CustomerSyncState;
   sort?: CustomerSort;
 }
 

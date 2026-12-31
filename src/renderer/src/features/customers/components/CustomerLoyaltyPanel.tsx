@@ -12,6 +12,29 @@ const Figure = ({ label, children }: { label: ReactNode; children: ReactNode }) 
   </div>
 );
 
+/** Lúc đang đọc CRM: đúng chỗ của hai con số và thanh tiến độ. */
+export const CustomerLoyaltySkeleton = () => (
+  <div className="flex flex-col gap-3">
+    <div className="grid grid-cols-2 gap-4">
+      {["Điểm hiện có", "Chi tiêu năm"].map((label) => (
+        <Figure key={label} label={label}>
+          <span className="flex h-7 items-center">
+            <Skeleton.Node active style={{ width: 96, height: 18 }} />
+          </span>
+        </Figure>
+      ))}
+    </div>
+    <div>
+      <div className="flex h-5.5 items-center">
+        <Skeleton.Node active rootClassName="w-full" style={{ width: "100%", height: 6 }} />
+      </div>
+      <div className="flex h-4 items-center">
+        <Skeleton.Node active style={{ width: 156, height: 12 }} />
+      </div>
+    </div>
+  </div>
+);
+
 /**
  * Điểm, chi tiêu và tiến độ lên hạng do CRM quản lý: chỉ xem. CRM không trả lời thì hiện số liệu lần đọc gần nhất. Hạng
  * hai bên đang khác nhau thì không hiện tiến độ, vì nó tính từ hạng của CRM.
@@ -19,7 +42,7 @@ const Figure = ({ label, children }: { label: ReactNode; children: ReactNode }) 
 const CustomerLoyaltyPanel = ({ customer }: { customer: MemberCustomer }) => {
   const { data, error, isPending, isError, refetch } = useCustomerLoyalty(customer);
 
-  if (isPending) return <Skeleton active title={false} paragraph={{ rows: 3 }} />;
+  if (isPending) return <CustomerLoyaltySkeleton />;
   if (isError)
     return (
       <Alert

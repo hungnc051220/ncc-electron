@@ -12,7 +12,7 @@ import type {
   CustomerResyncResult,
   CustomerSync,
   CustomerSyncLogItem,
-  CustomerSyncStatus,
+  CustomerSyncState,
   CustomerTier,
   CustomerVoucherItem,
   MemberCustomer,
@@ -84,22 +84,28 @@ export const TIER_COLOR: Record<CustomerTier, string> = {
   VVIP: "magenta"
 };
 
-export const SYNC_STATUS_LABEL: Record<CustomerSyncStatus, string> = {
+/** Thẻ, bộ lọc và chi tiết đều đọc trạng thái qua đây. */
+export const syncStateOf = ({ state, status }: Pick<CustomerSync, "state" | "status">) =>
+  state ?? status;
+
+export const SYNC_STATUS_LABEL: Record<CustomerSyncState, string> = {
   NOT_SYNCED: "Chưa đồng bộ",
-  WAITING: "Đang chờ gửi",
+  WAITING: "Chờ đồng bộ",
   RETRYING: "Đang thử lại",
   SYNCED: "Đã đồng bộ",
   NEEDS_ATTENTION: "Cần xử lý",
-  INCOMPLETE: "Thiếu thông tin"
+  INCOMPLETE: "Thiếu thông tin",
+  NOT_APPLICABLE: "Không thuộc diện đồng bộ"
 };
 
-export const SYNC_STATUS_COLOR: Record<CustomerSyncStatus, string> = {
+export const SYNC_STATUS_COLOR: Record<CustomerSyncState, string> = {
   NOT_SYNCED: "default",
   WAITING: "processing",
   RETRYING: "warning",
   SYNCED: "success",
   NEEDS_ATTENTION: "error",
-  INCOMPLETE: "orange"
+  INCOMPLETE: "orange",
+  NOT_APPLICABLE: "default"
 };
 
 export const ORDER_CHANNEL_LABEL: Record<CustomerOrderChannel, string> = {
@@ -196,8 +202,10 @@ const describeSyncCode = (code: string, field: string | null): string => {
 export const describeSync = (sync: CustomerSync): string | null => {
   const code = sync.errorCode ?? sync.warning;
   if (code) return describeSyncCode(code, sync.errorField);
-  if (sync.status === "NOT_SYNCED")
+  const state = syncStateOf(sync);
+  if (state === "NOT_SYNCED")
     return "Khách hàng chưa có trên CRM. Hệ thống tự gửi khi hồ sơ có thay đổi.";
+  if (state === "NOT_APPLICABLE") return "Chưa có hạng nên chưa gửi sang CRM. Không cần xử lý.";
   return null;
 };
 
@@ -224,6 +232,18 @@ const TIER_HOLD_REASON: Record<string, string> = {
   UNKNOWN_LEVEL: "Hạng tại NCC chưa hỗ trợ"
 };
 
+/** Các tab của chi tiết khách hàng, theo thứ tự hiện. */
+export const CUSTOMER_TAB_LABELS = {
+  profile: "Hồ sơ và thẻ",
+  tiers: "Lịch sử hạng",
+  points: "Lịch sử điểm",
+  orders: "Lịch sử mua vé",
+  vouchers: "Voucher",
+  locks: "Lịch sử khóa",
+  sync: "Đồng bộ CRM"
+} as const;
+export type CustomerTabKey = keyof typeof CUSTOMER_TAB_LABELS;
+
 const SYNC_CODE = /^[A-Z][A-Z0-9_]+$/;
 
 /** Kết quả và chi tiết của một dòng lịch sử, không để lộ mã kỹ thuật. */
@@ -232,7 +252,8 @@ export const describeSyncLog = ({ outcome, detail }: CustomerSyncLogItem) => {
   if (!detail) return { label, detail: "" };
   if (outcome.startsWith("TIER_")) {
     const [, reason, rest] = detail.match(/^([A-Z0-9_]+): (.*)$/) ?? [null, null, detail];
-    const text = rest.replaceAll("chưa có thẻ", "Chưa có thẻ");
+    // Backend ghi "chưa có thẻ" cho khách chưa có hạng
+    const text = rest.replaceAll("chưa có thẻ", "Chưa có hạng");
     const why = reason ? TIER_HOLD_REASON[reason] : undefined;
     return { label, detail: why ? `${why}. ${text}` : text };
   }
@@ -415,7 +436,7 @@ export const toCustomerFormValues = (
   customer?: MemberCustomerProfile | null
 ): CustomerFormValues => ({
   fullName: customer?.fullName ?? "",
-  phone: customer?.phone ?? "",
+  phone: standardPhone(customer?.phone) ?? "",
   email: customer?.email ?? "",
   birthDay: customer?.birthDay ? dayjs(customer.birthDay) : null,
   // Thêm mới chọn sẵn Nam; khách cũ chưa khai giới tính thì để trống, không tự đoán
@@ -441,13 +462,19 @@ const toCreateDto = (values: CustomerFormValues): Required<CreateMemberCustomerD
 export const toCreateCustomerDto = (values: CustomerFormValues): CreateMemberCustomerDto =>
   toCreateDto(values);
 
-/** Chỉ gửi ô nhân viên đã sửa: dữ liệu cũ chưa đúng định dạng ở ô khác không chặn việc lưu. */
+/**
+ * Chỉ gửi ô nhân viên đã sửa: dữ liệu cũ chưa đúng định dạng ở ô khác không chặn việc lưu. SĐT so với giá trị đang lưu:
+ * số cũ thiếu số 0 đầu hoặc viết kiểu 84 được gửi lại đúng như form đang hiện.
+ */
 export const toUpdateCustomerDto = (
   values: CustomerFormValues,
   baseline: MemberCustomer
 ): UpdateMemberCustomerDto => {
-  const next = toCreateDto(values);
-  const before = toCreateDto(toCustomerFormValues(baseline));
+  const next = { ...toCreateDto(values), phone: standardPhone(values.phone.trim()) ?? "" };
+  const before = {
+    ...toCreateDto(toCustomerFormValues(baseline)),
+    phone: baseline.phone?.trim() ?? ""
+  };
   const changed = CUSTOMER_FORM_FIELDS.filter((field) => next[field] !== before[field]);
   return {
     revision: baseline.revision,
@@ -466,6 +493,11 @@ export const normalizePhone = (value: string) => {
 };
 
 export const isValidPhone = (value: string) => /^0\d{9,10}$/.test(normalizePhone(value));
+
+/** SĐT hiện trên màn hình: dữ liệu cũ thiếu số 0 đầu hoặc viết kiểu 84 thì hiện dạng chuẩn, số lạ giữ nguyên. */
+export const standardPhone = (value: string | null | undefined) =>
+  value && isValidPhone(value) ? normalizePhone(value) : (value ?? null);
+
 export const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 export const isValidIdCard = (value: string) =>
   /^[a-z0-9]{8,20}$/i.test(value.replace(/[\s.-]/g, ""));

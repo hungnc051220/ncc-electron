@@ -96,7 +96,7 @@ afterEach(() => {
 });
 
 describe("CustomersPage", { timeout: 60_000 }, () => {
-  it("shows contact, masked identity, card, tier with the U22 right, points and sync state", async () => {
+  it("shows the customer code, contact, masked identity, card, tier with the U22 right, points and sync state", async () => {
     grant(ALL_GRANTS);
     renderPage();
 
@@ -104,8 +104,14 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     const rowOf = (name: string) => within(screen.getByText(name).closest("tr")!);
     const an = rowOf("Nguyễn Văn An");
     const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
-    expect(headers.slice(0, 4)).toEqual(["STT", "Thẻ thành viên", "Khách hàng", "Số điện thoại"]);
-    expect(an.queryByRole("cell", { name: String(listItem().id) })).not.toBeInTheDocument();
+    expect(headers.slice(0, 5)).toEqual([
+      "STT",
+      "Mã khách hàng",
+      "Thẻ thành viên",
+      "Khách hàng",
+      "Số điện thoại"
+    ]);
+    expect(an.getByRole("cell", { name: String(listItem().id) })).toBeInTheDocument();
     expect(an.getByRole("cell", { name: "0912000001" })).toBeInTheDocument();
     expect(an.getByText("an@example.com")).toBeInTheDocument();
     expect(an.getByText("0792••••1234")).toBeInTheDocument();
@@ -115,8 +121,9 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     expect(an.queryByText(/Hết hạn/)).not.toBeInTheDocument();
 
     const binh = rowOf("Trần Thị Bình");
-    expect(binh.getByText("Chưa có thẻ")).toBeInTheDocument();
-    expect(binh.getByText("Ngừng hoạt động")).toBeInTheDocument();
+    expect(binh.getByText("Chưa có hạng")).toBeInTheDocument();
+    // `active: false` của dữ liệu cũ không chặn khách nên không phải một trạng thái riêng
+    expect(binh.getByText("Hoạt động")).toBeInTheDocument();
     expect(binh.getByText("Thiếu thông tin")).toBeInTheDocument();
 
     const cuong = rowOf("Lê Cường");
@@ -126,15 +133,46 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     expect(screen.getByText("Tổng 3 khách hàng")).toBeInTheDocument();
   });
 
+  it("tells a member never sent from a customer the CRM is not owed, and reads the older backend", async () => {
+    grant(ALL_GRANTS);
+    const never = { ...listItem().sync, status: "NOT_SYNCED" as const, lastSyncedAt: null };
+    server.use(
+      http.get(BASE, () =>
+        HttpResponse.json(
+          page([
+            listItem({ id: 201, fullName: "Thành Viên", sync: { ...never, state: "NOT_SYNCED" } }),
+            listItem({
+              id: 202,
+              fullName: "Chưa Hạng",
+              tier: null,
+              tierName: null,
+              sync: { ...never, state: "NOT_APPLICABLE" }
+            }),
+            listItem({ id: 203, fullName: "Backend Cũ", sync: never })
+          ])
+        )
+      )
+    );
+    renderPage("/customers?sync=NOT_APPLICABLE");
+
+    await screen.findByText("Chưa Hạng", undefined, slow);
+    const rowOf = (name: string) => within(screen.getByText(name).closest("tr")!);
+    expect(rowOf("Thành Viên").getByText("Chưa đồng bộ")).toBeInTheDocument();
+    expect(rowOf("Chưa Hạng").getByText("Không thuộc diện đồng bộ")).toBeInTheDocument();
+    expect(rowOf("Chưa Hạng").getByText("Chưa có hạng")).toBeInTheDocument();
+    expect(rowOf("Backend Cũ").getByText("Chưa đồng bộ")).toBeInTheDocument();
+    expect(lastQuery()).toMatchObject({ syncStatus: "NOT_APPLICABLE" });
+  });
+
   it("filters, sorts and pages on the server; filters stay in the address, the keyword does not", async () => {
     grant(ALL_GRANTS);
     server.use(http.get(BASE, () => HttpResponse.json(page([listItem()], 45))));
-    renderPage("/customers?tier=VIP&active=true&sync=NEEDS_ATTENTION");
+    renderPage("/customers?tier=VIP&status=active&sync=NEEDS_ATTENTION");
 
     await screen.findByText("Nguyễn Văn An", undefined, slow);
     expect(lastQuery()).toMatchObject({
       tier: "VIP",
-      active: "true",
+      locked: "false",
       syncStatus: "NEEDS_ATTENTION",
       current: "1",
       pageSize: "20"
@@ -156,10 +194,27 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     await waitFor(() => expect(lastQuery()).toMatchObject({ sort: "fullName.asc" }), slow);
   });
 
-  it("finds the accounts staff locked and marks them apart from the old status", async () => {
+  it("searches by customer code", async () => {
+    grant(ALL_GRANTS);
+    renderPage();
+    await screen.findByText("Nguyễn Văn An", undefined, slow);
+
+    expect(screen.getByLabelText("Tìm khách hàng")).toHaveAttribute(
+      "placeholder",
+      expect.stringContaining("mã khách hàng")
+    );
+    fireEvent.change(screen.getByLabelText("Tìm khách hàng"), { target: { value: " 28901234 " } });
+
+    await waitFor(
+      () => expect(lastQuery()).toMatchObject({ keyword: "28901234", current: "1" }),
+      slow
+    );
+  });
+
+  it("finds the accounts staff locked", async () => {
     grant(ALL_GRANTS);
     server.use(http.get(BASE, () => HttpResponse.json(page([listItem({ locked: true })]))));
-    renderPage("/customers?active=locked");
+    renderPage("/customers?status=locked");
 
     const row = within((await screen.findByText("Nguyễn Văn An", undefined, slow)).closest("tr")!);
     expect(row.getByText("Đã khóa")).toBeInTheDocument();
@@ -167,6 +222,33 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     expect(lastQuery()).toMatchObject({ locked: "true" });
     expect(lastQuery()).not.toHaveProperty("active");
   });
+
+  it("offers two statuses, and calls a customer without a tier Chưa có hạng", async () => {
+    grant(ALL_GRANTS);
+    renderPage();
+    await screen.findByText("Nguyễn Văn An", undefined, slow);
+    const optionsOf = (label: string) => {
+      fireEvent.mouseDown(screen.getByLabelText(label));
+      return [...document.querySelectorAll(".ant-select-item-option-content")].map(
+        (option) => option.textContent
+      );
+    };
+
+    expect(optionsOf("Lọc theo trạng thái")).toEqual(["Hoạt động", "Đã khóa"]);
+    expect(optionsOf("Lọc theo hạng")).toContain("Chưa có hạng");
+  });
+
+  it.each(["101", "Nguyễn Văn An"])(
+    "opens the detail from the customer code or the name: %s",
+    async (name) => {
+      grant(ALL_GRANTS);
+      renderPage();
+
+      fireEvent.click(await screen.findByRole("button", { name }, slow));
+
+      expect(await screen.findByText("Chi tiết 101", undefined, slow)).toBeInTheDocument();
+    }
+  );
 
   it("comes back from the detail with the same filters and keyword", async () => {
     grant(ALL_GRANTS);
@@ -202,6 +284,7 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     await screen.findByText("Nguyễn Văn An", undefined, slow);
     expect(screen.queryByLabelText("Thao tác Nguyễn Văn An")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Nguyễn Văn An" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "101" })).not.toBeInTheDocument();
     expect(screen.queryByText("Thêm khách hàng")).not.toBeInTheDocument();
     unmount();
 
@@ -263,13 +346,43 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     expect(
       await screen.findByText("Nguyễn Văn An: Đang đồng bộ dữ liệu khách hàng.", undefined, slow)
     ).toBeInTheDocument();
-    expect(await screen.findByText("Đang chờ gửi", undefined, slow)).toBeInTheDocument();
+    expect(await screen.findByText("Chờ đồng bộ", undefined, slow)).toBeInTheDocument();
     expect(await screen.findByText("Đã đồng bộ", undefined, slow)).toBeInTheDocument();
     // Gửi xong thì thôi đọc lại, sau đúng một lần đọc lại vì lúc bấm còn việc đang chạy
     await new Promise((resolve) => setTimeout(resolve, 5_500));
     const reads = listRequests().length;
     await new Promise((resolve) => setTimeout(resolve, 3_500));
     expect(listRequests()).toHaveLength(reads);
+  });
+
+  it("shows an old phone in the standard way and sends it when the profile is saved", async () => {
+    grant(ALL_GRANTS);
+    const old = customerDetail({ id: 104, fullName: "Nhung Thử", phone: "912000104" });
+    server.use(
+      http.get(BASE, () =>
+        HttpResponse.json(page([listItem({ id: 104, fullName: old.fullName, phone: old.phone })]))
+      ),
+      http.get(`${BASE}/104`, () => HttpResponse.json(old)),
+      http.patch(`${BASE}/104`, () => HttpResponse.json(old))
+    );
+    renderPage();
+    expect(await screen.findByText("0912000104", undefined, slow)).toBeInTheDocument();
+    expect(screen.queryByText("912000104")).not.toBeInTheDocument();
+
+    await openRowMenu("Nhung Thử");
+    fireEvent.click(await screen.findByText("Sửa hồ sơ", undefined, slow));
+    const modal = await findModal("Sửa hồ sơ Nhung Thử");
+    expect(within(modal).getByLabelText("Số điện thoại")).toHaveValue("0912000104");
+    clickButton(modal, "Lưu");
+
+    await waitFor(
+      () =>
+        expect(requests.find(({ method }) => method === "PATCH")?.body).toEqual({
+          revision: old.revision,
+          phone: "0912000104"
+        }),
+      slow
+    );
   });
 
   describe("adding a customer", () => {

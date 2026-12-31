@@ -1,7 +1,7 @@
 import { server } from "@renderer/test/msw/server";
 import type { CustomerLoyalty, CustomerSyncLogItem, MemberCustomer } from "@shared/types";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CustomerDetailPage from "./CustomerDetailPage";
 import {
@@ -107,6 +107,57 @@ describe("CustomerDetailPage", { timeout: 60_000 }, () => {
     expect(screen.getByText("Hạng trên CRM là MEMBER, NCC chưa cập nhật.")).toBeInTheDocument();
     // Tiến độ tính từ hạng của CRM, không có nghĩa với khách đang VIP tại NCC
     expect(screen.queryByText(/để lên VIP/)).not.toBeInTheDocument();
+  });
+
+  it("shows the customer code right above the name, and no status from the old data", async () => {
+    await open({ active: false });
+
+    const rows = screen
+      .getAllByRole("row")
+      .map((row) => [...row.children].map((cell) => cell.textContent));
+    expect(rows.slice(0, 2)).toEqual([
+      ["Mã khách hàng", "101"],
+      ["Họ và tên", current.fullName]
+    ]);
+    expect(screen.getByText("Hoạt động")).toBeInTheDocument();
+    expect(screen.queryByText("Ngừng hoạt động")).not.toBeInTheDocument();
+  });
+
+  it("holds the place of every field while loading, then fills it without moving anything", async () => {
+    const labels = () => screen.getAllByRole("columnheader").map((label) => label.textContent);
+    const tabs = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
+    let answer = () => {};
+    server.use(
+      http.get(`${BASE}/:id`, async () => {
+        await new Promise<void>((resolve) => (answer = resolve));
+        return HttpResponse.json(current);
+      })
+    );
+    current = customerDetail();
+    renderPage();
+
+    const loading = await screen.findByRole("status", { name: "Đang tải khách hàng" }, slow);
+    expect(loading.querySelector(".ant-spin")).toBeNull();
+    const [loadingLabels, loadingTabs] = [labels(), tabs()];
+    expect(loadingLabels).toContain("Mã khách hàng");
+    expect(within(loading).getByText("Điểm hiện có")).toBeInTheDocument();
+
+    await waitFor(() => expect(requests.length).toBeGreaterThan(0), slow);
+    await delay(0);
+    answer();
+    await screen.findByRole("heading", { name: current.fullName }, slow);
+    expect(screen.queryByRole("status", { name: "Đang tải khách hàng" })).not.toBeInTheDocument();
+    expect(labels()).toEqual(loadingLabels);
+    expect(tabs()).toEqual(loadingTabs);
+  });
+
+  it("lets staff go back while the customer is still loading", async () => {
+    server.use(http.get(`${BASE}/:id`, () => delay("infinite")));
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Về danh sách" }, slow));
+
+    expect(await screen.findByText("Danh sách", undefined, slow)).toBeInTheDocument();
   });
 
   it("shows how far the next tier is when NCC and the CRM agree", async () => {

@@ -5,12 +5,13 @@ import {
   formatDay,
   SYNC_STATUS_COLOR,
   SYNC_STATUS_LABEL,
+  syncStateOf,
   TIER_COLOR
 } from "../customer.utils";
 
 type TierOwner = Pick<MemberCustomerListItem, "tier" | "tierName" | "u22">;
 
-/** Hạng đang giữ. Khách chưa có thẻ không được coi là MEMBER. */
+/** Hạng đang giữ. Khách chưa có hạng (có thể đã có mã thẻ) không được coi là MEMBER. */
 export const CustomerTierTag = ({ tier, tierName }: Omit<TierOwner, "u22">) => {
   if (tier)
     return (
@@ -18,7 +19,7 @@ export const CustomerTierTag = ({ tier, tierName }: Omit<TierOwner, "u22">) => {
         {tier}
       </Tag>
     );
-  return <Tag className="m-0! border-dashed!">{tierName ?? "Chưa có thẻ"}</Tag>;
+  return <Tag className="m-0! border-dashed!">{tierName ?? "Chưa có hạng"}</Tag>;
 };
 
 /** Quyền U22 đứng cạnh hạng: khách VIP được duyệt vẫn có ưu đãi U22. */
@@ -61,23 +62,20 @@ export const CustomerLockedTag = () => (
   </Tag>
 );
 
-/** Khóa của nhân viên quan trọng hơn cột trạng thái của dữ liệu cũ. */
-export const CustomerStatusTag = ({
-  active,
-  locked
-}: Pick<MemberCustomerListItem, "active" | "locked">) =>
-  locked ? <CustomerLockedTag /> : <CustomerActiveTag active={active} />;
-
-export const CustomerActiveTag = ({ active }: { active: boolean }) => (
-  <Tag className="m-0!" color={active ? "success" : "default"}>
-    {active ? "Hoạt động" : "Ngừng hoạt động"}
-  </Tag>
-);
+/** Chỉ khóa của nhân viên mới chặn được khách. Không hiện cột `active` của dữ liệu cũ: khách có `false` vẫn mua vé, tích điểm. */
+export const CustomerStatusTag = ({ locked }: Pick<MemberCustomerListItem, "locked">) =>
+  locked ? (
+    <CustomerLockedTag />
+  ) : (
+    <Tag className="m-0!" color="success">
+      Hoạt động
+    </Tag>
+  );
 
 export const CustomerSyncTag = ({ sync }: { sync: CustomerSync }) => (
   <Tooltip title={describeSync(sync)}>
-    <Tag className="m-0!" color={SYNC_STATUS_COLOR[sync.status]}>
-      {SYNC_STATUS_LABEL[sync.status]}
+    <Tag className="m-0!" color={SYNC_STATUS_COLOR[syncStateOf(sync)]}>
+      {SYNC_STATUS_LABEL[syncStateOf(sync)]}
     </Tag>
   </Tooltip>
 );

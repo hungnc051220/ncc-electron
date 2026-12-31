@@ -17,6 +17,7 @@ import {
   isValidPhone,
   normalizePhone,
   resolveCustomerPermissions,
+  standardPhone,
   toCustomerFormValues,
   toUpdateCustomerDto
 } from "./customer.utils";
@@ -133,6 +134,29 @@ describe("profile form", () => {
     ]);
   });
 
+  it.each([
+    ["912000105", "0912000105"],
+    ["+84912000106", "0912000106"],
+    ["84912000107", "0912000107"],
+    ["0912000108", "0912000108"],
+    ["12345", "12345"],
+    [null, null]
+  ])("shows the stored phone %s as %s", (stored, shown) => {
+    expect(standardPhone(stored)).toBe(shown);
+  });
+
+  it("sends the phone again when the stored one lacks its leading 0, and only then", () => {
+    const old = customerDetail({ phone: "912000105" });
+    const values = toCustomerFormValues(old);
+    const current = customerDetail({ phone: "0912000105" });
+
+    expect(values.phone).toBe("0912000105");
+    expect(toUpdateCustomerDto(values, old)).toEqual({ revision: "rev-1", phone: "0912000105" });
+    expect(toUpdateCustomerDto({ ...values, phone: "+84 912 000 105" }, current)).toEqual({
+      revision: "rev-1"
+    });
+  });
+
   it("sends only the fields that were changed, so old data in other fields never blocks a save", () => {
     const customer = customerDetail({ phone: "12345", studentIdCard: "SV1" });
     const values = toCustomerFormValues(customer);
@@ -197,6 +221,10 @@ describe("CRM synchronisation texts", () => {
       "CRM không nhận địa chỉ của khách hàng này."
     );
     expect(describeSync(sync({ warning: "CARD_CODE_MISMATCH" }))).toContain("Mã thẻ trên CRM khác");
+    expect(describeSync(sync({ status: "NOT_SYNCED" }))).toContain("Hệ thống tự gửi");
+    expect(describeSync(sync({ status: "NOT_SYNCED", state: "NOT_APPLICABLE" }))).toBe(
+      "Chưa có hạng nên chưa gửi sang CRM. Không cần xử lý."
+    );
   });
 
   it("never shows a technical code to staff", () => {
