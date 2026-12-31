@@ -205,8 +205,7 @@ export const describeSync = (sync: CustomerSync): string | null => {
   const state = syncStateOf(sync);
   if (state === "NOT_SYNCED")
     return "Khách hàng chưa có trên CRM. Hệ thống tự gửi khi hồ sơ có thay đổi.";
-  if (state === "NOT_APPLICABLE")
-    return "Chưa có hạng nên chưa gửi sang CRM. Không cần xử lý.";
+  if (state === "NOT_APPLICABLE") return "Chưa có hạng nên chưa gửi sang CRM. Không cần xử lý.";
   return null;
 };
 
