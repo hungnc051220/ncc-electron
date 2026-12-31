@@ -13,6 +13,7 @@ import {
   PASSWORD_STRENGTH_LABEL,
   passwordStrength,
   REASON_MAX_LENGTH,
+  standardPhone,
   type PasswordStrength
 } from "../customer.utils";
 
@@ -129,7 +130,7 @@ const CustomerPasswordModal = ({ customer, onClose }: CustomerPasswordModalProps
           <b>{customer.fullName}</b>
           {customer.cardCode && ` · ${customer.cardCode}`}
           <div className="text-slate-500 dark:text-slate-400">
-            {[customer.phone, customer.email].filter(Boolean).join(" · ") || EMPTY}
+            {[standardPhone(customer.phone), customer.email].filter(Boolean).join(" · ") || EMPTY}
           </div>
         </div>
         {detail.isLoading && (

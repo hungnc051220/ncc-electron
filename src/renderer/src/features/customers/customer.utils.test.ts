@@ -17,6 +17,7 @@ import {
   isValidPhone,
   normalizePhone,
   resolveCustomerPermissions,
+  standardPhone,
   toCustomerFormValues,
   toUpdateCustomerDto
 } from "./customer.utils";
@@ -131,6 +132,29 @@ describe("profile form", () => {
       true,
       false
     ]);
+  });
+
+  it.each([
+    ["973589637", "0973589637"],
+    ["+84976128597", "0976128597"],
+    ["84975981895", "0975981895"],
+    ["0985611949", "0985611949"],
+    ["12345", "12345"],
+    [null, null]
+  ])("shows the stored phone %s as %s", (stored, shown) => {
+    expect(standardPhone(stored)).toBe(shown);
+  });
+
+  it("sends the phone again when the stored one lacks its leading 0, and only then", () => {
+    const old = customerDetail({ phone: "973589637" });
+    const values = toCustomerFormValues(old);
+    const current = customerDetail({ phone: "0973589637" });
+
+    expect(values.phone).toBe("0973589637");
+    expect(toUpdateCustomerDto(values, old)).toEqual({ revision: "rev-1", phone: "0973589637" });
+    expect(toUpdateCustomerDto({ ...values, phone: "+84 973 589 637" }, current)).toEqual({
+      revision: "rev-1"
+    });
   });
 
   it("sends only the fields that were changed, so old data in other fields never blocks a save", () => {

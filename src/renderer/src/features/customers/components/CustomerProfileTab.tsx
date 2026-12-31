@@ -1,7 +1,13 @@
 import { formatNumber } from "@renderer/lib/utils";
 import type { CustomerU22Review, MemberCustomer } from "@shared/types";
 import { Button, Typography } from "antd";
-import { EMPTY, formatDateTime, formatDay, type CustomerPermissions } from "../customer.utils";
+import {
+  EMPTY,
+  formatDateTime,
+  formatDay,
+  standardPhone,
+  type CustomerPermissions
+} from "../customer.utils";
 import CustomerLoyaltyPanel from "./CustomerLoyaltyPanel";
 import CustomerProfileLayout from "./CustomerProfileLayout";
 import { CustomerStatusTag, CustomerTierCell } from "./CustomerTags";
@@ -101,7 +107,7 @@ const CustomerProfileTab = ({
       personal={{
         id: customer.id,
         name: customer.fullName,
-        phone: customer.phone ?? EMPTY,
+        phone: standardPhone(customer.phone) ?? EMPTY,
         email: <span className="break-all">{customer.email ?? EMPTY}</span>,
         birthDay: formatDay(customer.birthDay),
         sex: SEX_LABEL[String(customer.sex) as keyof typeof SEX_LABEL],

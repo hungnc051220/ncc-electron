@@ -43,6 +43,7 @@ import {
   formatDay,
   getCustomerErrorMessage,
   resolveCustomerPermissions,
+  standardPhone,
   SYNC_STATUS_LABEL
 } from "./customer.utils";
 import {
@@ -246,7 +247,7 @@ const CustomersPage = () => {
       title: "Số điện thoại",
       key: "phone",
       width: 110,
-      render: (_, customer) => customer.phone ?? EMPTY
+      render: (_, customer) => standardPhone(customer.phone) ?? EMPTY
     },
     {
       title: "CCCD / HSSV",
