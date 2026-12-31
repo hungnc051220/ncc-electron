@@ -428,7 +428,7 @@ export const toCustomerFormValues = (
   customer?: MemberCustomerProfile | null
 ): CustomerFormValues => ({
   fullName: customer?.fullName ?? "",
-  phone: customer?.phone ?? "",
+  phone: standardPhone(customer?.phone) ?? "",
   email: customer?.email ?? "",
   birthDay: customer?.birthDay ? dayjs(customer.birthDay) : null,
   // Thêm mới chọn sẵn Nam; khách cũ chưa khai giới tính thì để trống, không tự đoán
@@ -454,13 +454,19 @@ const toCreateDto = (values: CustomerFormValues): Required<CreateMemberCustomerD
 export const toCreateCustomerDto = (values: CustomerFormValues): CreateMemberCustomerDto =>
   toCreateDto(values);
 
-/** Chỉ gửi ô nhân viên đã sửa: dữ liệu cũ chưa đúng định dạng ở ô khác không chặn việc lưu. */
+/**
+ * Chỉ gửi ô nhân viên đã sửa: dữ liệu cũ chưa đúng định dạng ở ô khác không chặn việc lưu. SĐT so với giá trị đang lưu:
+ * số cũ thiếu số 0 đầu hoặc viết kiểu 84 được gửi lại đúng như form đang hiện.
+ */
 export const toUpdateCustomerDto = (
   values: CustomerFormValues,
   baseline: MemberCustomer
 ): UpdateMemberCustomerDto => {
-  const next = toCreateDto(values);
-  const before = toCreateDto(toCustomerFormValues(baseline));
+  const next = { ...toCreateDto(values), phone: standardPhone(values.phone.trim()) ?? "" };
+  const before = {
+    ...toCreateDto(toCustomerFormValues(baseline)),
+    phone: baseline.phone?.trim() ?? ""
+  };
   const changed = CUSTOMER_FORM_FIELDS.filter((field) => next[field] !== before[field]);
   return {
     revision: baseline.revision,
@@ -479,6 +485,11 @@ export const normalizePhone = (value: string) => {
 };
 
 export const isValidPhone = (value: string) => /^0\d{9,10}$/.test(normalizePhone(value));
+
+/** SĐT hiện trên màn hình: dữ liệu cũ thiếu số 0 đầu hoặc viết kiểu 84 thì hiện dạng chuẩn, số lạ giữ nguyên. */
+export const standardPhone = (value: string | null | undefined) =>
+  value && isValidPhone(value) ? normalizePhone(value) : (value ?? null);
+
 export const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 export const isValidIdCard = (value: string) =>
   /^[a-z0-9]{8,20}$/i.test(value.replace(/[\s.-]/g, ""));
