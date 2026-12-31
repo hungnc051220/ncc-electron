@@ -5,6 +5,7 @@ import {
   formatDay,
   SYNC_STATUS_COLOR,
   SYNC_STATUS_LABEL,
+  syncStateOf,
   TIER_COLOR
 } from "../customer.utils";
 
@@ -73,8 +74,8 @@ export const CustomerStatusTag = ({ locked }: Pick<MemberCustomerListItem, "lock
 
 export const CustomerSyncTag = ({ sync }: { sync: CustomerSync }) => (
   <Tooltip title={describeSync(sync)}>
-    <Tag className="m-0!" color={SYNC_STATUS_COLOR[sync.status]}>
-      {SYNC_STATUS_LABEL[sync.status]}
+    <Tag className="m-0!" color={SYNC_STATUS_COLOR[syncStateOf(sync)]}>
+      {SYNC_STATUS_LABEL[syncStateOf(sync)]}
     </Tag>
   </Tooltip>
 );

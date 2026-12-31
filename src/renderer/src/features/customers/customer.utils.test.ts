@@ -197,6 +197,10 @@ describe("CRM synchronisation texts", () => {
       "CRM không nhận địa chỉ của khách hàng này."
     );
     expect(describeSync(sync({ warning: "CARD_CODE_MISMATCH" }))).toContain("Mã thẻ trên CRM khác");
+    expect(describeSync(sync({ status: "NOT_SYNCED" }))).toContain("Hệ thống tự gửi");
+    expect(describeSync(sync({ status: "NOT_SYNCED", state: "NOT_APPLICABLE" }))).toBe(
+      "Chưa có hạng nên chưa gửi sang CRM. Không cần xử lý."
+    );
   });
 
   it("never shows a technical code to staff", () => {

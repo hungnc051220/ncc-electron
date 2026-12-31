@@ -14,7 +14,7 @@ import { usePermission } from "@renderer/permissions/usePermission";
 import {
   CUSTOMER_TIERS,
   type CustomerSort,
-  type CustomerSyncStatus,
+  type CustomerSyncState,
   type MemberCustomer,
   type MemberCustomerListItem
 } from "@shared/types";
@@ -65,7 +65,7 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: "active", label: "Hoạt động" },
   { value: "locked", label: "Đã khóa" }
 ];
-const SYNC_OPTIONS = (Object.entries(SYNC_STATUS_LABEL) as [CustomerSyncStatus, string][]).map(
+const SYNC_OPTIONS = (Object.entries(SYNC_STATUS_LABEL) as [CustomerSyncState, string][]).map(
   ([value, label]) => ({ value, label })
 );
 
@@ -403,7 +403,7 @@ const CustomersPage = () => {
               options={STATUS_OPTIONS}
               onChange={(status) => update({ status })}
             />
-            <Select<CustomerSyncStatus>
+            <Select<CustomerSyncState>
               allowClear
               aria-label="Lọc theo đồng bộ CRM"
               placeholder="Đồng bộ CRM"
