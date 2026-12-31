@@ -10,6 +10,7 @@ import {
   formatDay,
   isU22Blocking,
   REASON_MAX_LENGTH,
+  standardPhone,
   U22_REJECT_SUGGESTIONS,
   type CustomerError
 } from "../customer.utils";
@@ -174,7 +175,11 @@ const U22ReviewModal = ({ customer, request, onClose, onOpenCustomer }: U22Revie
             },
             { key: "idCard", label: "Số CCCD", children: <b>{customer.idCard ?? EMPTY}</b> },
             { key: "student", label: "Mã HSSV", children: customer.studentIdCard ?? EMPTY },
-            { key: "phone", label: "Số điện thoại", children: customer.phone ?? EMPTY },
+            {
+              key: "phone",
+              label: "Số điện thoại",
+              children: standardPhone(customer.phone) ?? EMPTY
+            },
             { key: "address", label: "Địa chỉ", children: customer.address ?? EMPTY },
             {
               key: "tier",

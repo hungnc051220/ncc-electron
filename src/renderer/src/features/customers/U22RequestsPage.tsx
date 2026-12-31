@@ -20,6 +20,7 @@ import {
   formatDay,
   getCustomerErrorMessage,
   resolveCustomerPermissions,
+  standardPhone,
   U22_NOTICE_LABEL,
   U22_REQUESTS_ROUTE,
   u22NoticeColor
@@ -75,7 +76,7 @@ const U22RequestsPage = () => {
             <span className="font-medium">{request.fullName}</span>
           )}
           <Text type="secondary" className="text-xs">
-            {request.phone ?? EMPTY}
+            {standardPhone(request.phone) ?? EMPTY}
           </Text>
         </div>
       )

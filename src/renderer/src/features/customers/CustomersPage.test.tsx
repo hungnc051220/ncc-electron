@@ -355,6 +355,36 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     expect(listRequests()).toHaveLength(reads);
   });
 
+  it("shows an old phone in the standard way and sends it when the profile is saved", async () => {
+    grant(ALL_GRANTS);
+    const old = customerDetail({ id: 104, fullName: "Nhung Thử", phone: "912000104" });
+    server.use(
+      http.get(BASE, () =>
+        HttpResponse.json(page([listItem({ id: 104, fullName: old.fullName, phone: old.phone })]))
+      ),
+      http.get(`${BASE}/104`, () => HttpResponse.json(old)),
+      http.patch(`${BASE}/104`, () => HttpResponse.json(old))
+    );
+    renderPage();
+    expect(await screen.findByText("0912000104", undefined, slow)).toBeInTheDocument();
+    expect(screen.queryByText("912000104")).not.toBeInTheDocument();
+
+    await openRowMenu("Nhung Thử");
+    fireEvent.click(await screen.findByText("Sửa hồ sơ", undefined, slow));
+    const modal = await findModal("Sửa hồ sơ Nhung Thử");
+    expect(within(modal).getByLabelText("Số điện thoại")).toHaveValue("0912000104");
+    clickButton(modal, "Lưu");
+
+    await waitFor(
+      () =>
+        expect(requests.find(({ method }) => method === "PATCH")?.body).toEqual({
+          revision: old.revision,
+          phone: "0912000104"
+        }),
+      slow
+    );
+  });
+
   describe("adding a customer", () => {
     const openForm = async () => {
       renderPage();
