@@ -4,7 +4,7 @@ import { useAntdApp } from "@renderer/hooks/useAntdApp";
 import type { MemberCustomerListItem } from "@shared/types";
 import { Alert, Button, Input, Modal, Spin } from "antd";
 import { useId, useState } from "react";
-import { classifyCustomerError, EMPTY, REASON_MAX_LENGTH } from "../customer.utils";
+import { classifyCustomerError, EMPTY, REASON_MAX_LENGTH, standardPhone } from "../customer.utils";
 
 interface CustomerDeleteModalProps {
   customer: Pick<
@@ -103,7 +103,7 @@ const CustomerDeleteModal = ({ customer, onClose, onDeleted }: CustomerDeleteMod
           {customer.cardCode && ` · ${customer.cardCode}`}
           {customer.tierName && ` · ${customer.tierName}`}
           <div className="text-slate-500 dark:text-slate-400">
-            {[customer.phone, customer.email].filter(Boolean).join(" · ") || EMPTY}
+            {[standardPhone(customer.phone), customer.email].filter(Boolean).join(" · ") || EMPTY}
           </div>
         </div>
 
