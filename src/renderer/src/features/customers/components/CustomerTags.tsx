@@ -5,12 +5,13 @@ import {
   formatDay,
   SYNC_STATUS_COLOR,
   SYNC_STATUS_LABEL,
+  syncStateOf,
   TIER_COLOR
 } from "../customer.utils";
 
 type TierOwner = Pick<MemberCustomerListItem, "tier" | "tierName" | "u22">;
 
-/** Hạng đang giữ. Khách chưa có thẻ không được coi là MEMBER. */
+/** Hạng đang giữ. Khách chưa có hạng không được coi là MEMBER, dù đã có mã thẻ. */
 export const CustomerTierTag = ({ tier, tierName }: Omit<TierOwner, "u22">) => {
   if (tier)
     return (
@@ -18,7 +19,7 @@ export const CustomerTierTag = ({ tier, tierName }: Omit<TierOwner, "u22">) => {
         {tier}
       </Tag>
     );
-  return <Tag className="m-0! border-dashed!">{tierName ?? "Chưa có thẻ"}</Tag>;
+  return <Tag className="m-0! border-dashed!">{tierName ?? "Chưa là thành viên"}</Tag>;
 };
 
 /** Quyền U22 đứng cạnh hạng: khách VIP được duyệt vẫn có ưu đãi U22. */
@@ -76,8 +77,8 @@ export const CustomerActiveTag = ({ active }: { active: boolean }) => (
 
 export const CustomerSyncTag = ({ sync }: { sync: CustomerSync }) => (
   <Tooltip title={describeSync(sync)}>
-    <Tag className="m-0!" color={SYNC_STATUS_COLOR[sync.status]}>
-      {SYNC_STATUS_LABEL[sync.status]}
+    <Tag className="m-0!" color={SYNC_STATUS_COLOR[syncStateOf(sync)]}>
+      {SYNC_STATUS_LABEL[syncStateOf(sync)]}
     </Tag>
   </Tooltip>
 );

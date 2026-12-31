@@ -12,7 +12,7 @@ import type {
   CustomerResyncResult,
   CustomerSync,
   CustomerSyncLogItem,
-  CustomerSyncStatus,
+  CustomerSyncState,
   CustomerTier,
   CustomerVoucherItem,
   MemberCustomer,
@@ -84,22 +84,28 @@ export const TIER_COLOR: Record<CustomerTier, string> = {
   VVIP: "magenta"
 };
 
-export const SYNC_STATUS_LABEL: Record<CustomerSyncStatus, string> = {
+/** Thẻ, bộ lọc và chi tiết đều đọc trạng thái qua đây. */
+export const syncStateOf = ({ state, status }: Pick<CustomerSync, "state" | "status">) =>
+  state ?? status;
+
+export const SYNC_STATUS_LABEL: Record<CustomerSyncState, string> = {
   NOT_SYNCED: "Chưa đồng bộ",
-  WAITING: "Đang chờ gửi",
+  WAITING: "Chờ đồng bộ",
   RETRYING: "Đang thử lại",
   SYNCED: "Đã đồng bộ",
   NEEDS_ATTENTION: "Cần xử lý",
-  INCOMPLETE: "Thiếu thông tin"
+  INCOMPLETE: "Thiếu thông tin",
+  NOT_APPLICABLE: "Không thuộc diện đồng bộ"
 };
 
-export const SYNC_STATUS_COLOR: Record<CustomerSyncStatus, string> = {
+export const SYNC_STATUS_COLOR: Record<CustomerSyncState, string> = {
   NOT_SYNCED: "default",
   WAITING: "processing",
   RETRYING: "warning",
   SYNCED: "success",
   NEEDS_ATTENTION: "error",
-  INCOMPLETE: "orange"
+  INCOMPLETE: "orange",
+  NOT_APPLICABLE: "default"
 };
 
 export const ORDER_CHANNEL_LABEL: Record<CustomerOrderChannel, string> = {
@@ -196,8 +202,11 @@ const describeSyncCode = (code: string, field: string | null): string => {
 export const describeSync = (sync: CustomerSync): string | null => {
   const code = sync.errorCode ?? sync.warning;
   if (code) return describeSyncCode(code, sync.errorField);
-  if (sync.status === "NOT_SYNCED")
+  const state = syncStateOf(sync);
+  if (state === "NOT_SYNCED")
     return "Khách hàng chưa có trên CRM. Hệ thống tự gửi khi hồ sơ có thay đổi.";
+  if (state === "NOT_APPLICABLE")
+    return "Chưa là thành viên nên chưa gửi sang CRM. Không cần xử lý.";
   return null;
 };
 

@@ -2,7 +2,7 @@ import {
   CUSTOMER_TIERS,
   type CustomerListQuery,
   type CustomerSort,
-  type CustomerSyncStatus,
+  type CustomerSyncState,
   type CustomerTier
 } from "@shared/types";
 import { useMemo } from "react";
@@ -24,7 +24,7 @@ const SORTS: CustomerSort[] = [
 export interface CustomerListState {
   tier?: TierFilter;
   active?: ActiveFilter;
-  sync?: CustomerSyncStatus;
+  sync?: CustomerSyncState;
   sort?: CustomerSort;
   current: number;
   pageSize: number;
@@ -43,7 +43,7 @@ const readState = (params: URLSearchParams): CustomerListState => {
   return {
     tier: oneOf<TierFilter>(params.get("tier"), [...CUSTOMER_TIERS, "NONE"]),
     active: oneOf<ActiveFilter>(params.get("active"), ["true", "false", "locked"]),
-    sync: oneOf(params.get("sync"), Object.keys(SYNC_STATUS_LABEL) as CustomerSyncStatus[]),
+    sync: oneOf(params.get("sync"), Object.keys(SYNC_STATUS_LABEL) as CustomerSyncState[]),
     sort: oneOf(params.get("sort"), SORTS),
     current: toPositiveInt(params.get("current"), 1),
     pageSize: CUSTOMER_PAGE_SIZES.includes(pageSize) ? pageSize : CUSTOMER_PAGE_SIZES[0]
