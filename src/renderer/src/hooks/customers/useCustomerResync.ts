@@ -9,7 +9,7 @@ import { useCallback, useRef, useState } from "react";
 import { customerKeys } from "./keys";
 import { useResyncCustomer } from "./useCustomerMutations";
 
-/** Còn một chiều đang chạy ở máy chủ: đọc lại một lần sau chừng này. Chi tiết "Đang chờ gửi" còn tự đọc lại riêng. */
+/** Còn một chiều đang chạy ở máy chủ: đọc lại một lần sau chừng này. Chi tiết "Chờ đồng bộ" còn tự đọc lại riêng. */
 const RECHECK_MS = 5_000;
 const NOTICE_SECONDS = 6;
 

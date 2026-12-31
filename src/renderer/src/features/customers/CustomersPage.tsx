@@ -14,7 +14,7 @@ import { usePermission } from "@renderer/permissions/usePermission";
 import {
   CUSTOMER_TIERS,
   type CustomerSort,
-  type CustomerSyncStatus,
+  type CustomerSyncState,
   type MemberCustomer,
   type MemberCustomerListItem
 } from "@shared/types";
@@ -59,14 +59,14 @@ const { Text } = Typography;
 
 const TIER_OPTIONS: { value: TierFilter; label: string }[] = [
   ...CUSTOMER_TIERS.map((tier) => ({ value: tier, label: tier })),
-  { value: "NONE", label: "Chưa có thẻ" }
+  { value: "NONE", label: "Chưa là thành viên" }
 ];
 const ACTIVE_OPTIONS: { value: ActiveFilter; label: string }[] = [
   { value: "true", label: "Hoạt động" },
   { value: "false", label: "Ngừng hoạt động" },
   { value: "locked", label: "Đã khóa" }
 ];
-const SYNC_OPTIONS = (Object.entries(SYNC_STATUS_LABEL) as [CustomerSyncStatus, string][]).map(
+const SYNC_OPTIONS = (Object.entries(SYNC_STATUS_LABEL) as [CustomerSyncState, string][]).map(
   ([value, label]) => ({ value, label })
 );
 
@@ -393,7 +393,7 @@ const CustomersPage = () => {
               options={ACTIVE_OPTIONS}
               onChange={(active) => update({ active })}
             />
-            <Select<CustomerSyncStatus>
+            <Select<CustomerSyncState>
               allowClear
               aria-label="Lọc theo đồng bộ CRM"
               placeholder="Đồng bộ CRM"

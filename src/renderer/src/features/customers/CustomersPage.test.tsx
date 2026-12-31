@@ -115,7 +115,7 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     expect(an.queryByText(/Hết hạn/)).not.toBeInTheDocument();
 
     const binh = rowOf("Trần Thị Bình");
-    expect(binh.getByText("Chưa có thẻ")).toBeInTheDocument();
+    expect(binh.getByText("Chưa là thành viên")).toBeInTheDocument();
     expect(binh.getByText("Ngừng hoạt động")).toBeInTheDocument();
     expect(binh.getByText("Thiếu thông tin")).toBeInTheDocument();
 
@@ -124,6 +124,37 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     expect(cuong.getByText("+ U22")).toBeInTheDocument();
     expect(cuong.getByText("Hết hạn 15/06/2027")).toBeInTheDocument();
     expect(screen.getByText("Tổng 3 khách hàng")).toBeInTheDocument();
+  });
+
+  it("tells a member never sent from a customer the CRM is not owed, and reads the older backend", async () => {
+    grant(ALL_GRANTS);
+    const never = { ...listItem().sync, status: "NOT_SYNCED" as const, lastSyncedAt: null };
+    server.use(
+      http.get(BASE, () =>
+        HttpResponse.json(
+          page([
+            listItem({ id: 201, fullName: "Thành Viên", sync: { ...never, state: "NOT_SYNCED" } }),
+            listItem({
+              id: 202,
+              fullName: "Chưa Hạng",
+              tier: null,
+              tierName: null,
+              sync: { ...never, state: "NOT_APPLICABLE" }
+            }),
+            listItem({ id: 203, fullName: "Backend Cũ", sync: never })
+          ])
+        )
+      )
+    );
+    renderPage("/customers?sync=NOT_APPLICABLE");
+
+    await screen.findByText("Chưa Hạng", undefined, slow);
+    const rowOf = (name: string) => within(screen.getByText(name).closest("tr")!);
+    expect(rowOf("Thành Viên").getByText("Chưa đồng bộ")).toBeInTheDocument();
+    expect(rowOf("Chưa Hạng").getByText("Không thuộc diện đồng bộ")).toBeInTheDocument();
+    expect(rowOf("Chưa Hạng").getByText("Chưa là thành viên")).toBeInTheDocument();
+    expect(rowOf("Backend Cũ").getByText("Chưa đồng bộ")).toBeInTheDocument();
+    expect(lastQuery()).toMatchObject({ syncStatus: "NOT_APPLICABLE" });
   });
 
   it("filters, sorts and pages on the server; filters stay in the address, the keyword does not", async () => {
@@ -263,7 +294,7 @@ describe("CustomersPage", { timeout: 60_000 }, () => {
     expect(
       await screen.findByText("Nguyễn Văn An: Đang đồng bộ dữ liệu khách hàng.", undefined, slow)
     ).toBeInTheDocument();
-    expect(await screen.findByText("Đang chờ gửi", undefined, slow)).toBeInTheDocument();
+    expect(await screen.findByText("Chờ đồng bộ", undefined, slow)).toBeInTheDocument();
     expect(await screen.findByText("Đã đồng bộ", undefined, slow)).toBeInTheDocument();
     // Gửi xong thì thôi đọc lại, sau đúng một lần đọc lại vì lúc bấm còn việc đang chạy
     await new Promise((resolve) => setTimeout(resolve, 5_500));
