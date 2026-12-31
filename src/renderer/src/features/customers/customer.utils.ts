@@ -224,6 +224,18 @@ const TIER_HOLD_REASON: Record<string, string> = {
   UNKNOWN_LEVEL: "Hạng tại NCC chưa hỗ trợ"
 };
 
+/** Các tab của chi tiết khách hàng, theo thứ tự hiện. */
+export const CUSTOMER_TAB_LABELS = {
+  profile: "Hồ sơ và thẻ",
+  tiers: "Lịch sử hạng",
+  points: "Lịch sử điểm",
+  orders: "Lịch sử mua vé",
+  vouchers: "Voucher",
+  locks: "Lịch sử khóa",
+  sync: "Đồng bộ CRM"
+} as const;
+export type CustomerTabKey = keyof typeof CUSTOMER_TAB_LABELS;
+
 const SYNC_CODE = /^[A-Z][A-Z0-9_]+$/;
 
 /** Kết quả và chi tiết của một dòng lịch sử, không để lộ mã kỹ thuật. */
@@ -232,7 +244,8 @@ export const describeSyncLog = ({ outcome, detail }: CustomerSyncLogItem) => {
   if (!detail) return { label, detail: "" };
   if (outcome.startsWith("TIER_")) {
     const [, reason, rest] = detail.match(/^([A-Z0-9_]+): (.*)$/) ?? [null, null, detail];
-    const text = rest.replaceAll("chưa có thẻ", "Chưa có thẻ");
+    // Backend ghi "chưa có thẻ" cho khách chưa có hạng
+    const text = rest.replaceAll("chưa có thẻ", "Chưa có hạng");
     const why = reason ? TIER_HOLD_REASON[reason] : undefined;
     return { label, detail: why ? `${why}. ${text}` : text };
   }
